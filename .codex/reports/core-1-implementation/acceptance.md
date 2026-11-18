@@ -36,7 +36,8 @@ reviewed interfaces are preserved in `source-excerpts.md` and the B3 contract do
 | G5 review | PASS | All three independent role verdicts APPROVED; historical advisory blocker resolved by S1-D12 |
 | G6 delivery integrity | PASS | Exact staging allowlist, byte-preserving artifact hashes, whitespace and source identity checks; commit subjects and remote identity rechecked during publication |
 
-S1 is READY_TO_PUSH, not yet DELIVERED. S2–S5 remain unstarted. S1-D12 records explicit
+S1 is DELIVERED as draft PR #2; remote readback is in `stages/S1.md`. S2–S5 remain unstarted.
+S1-D12 records explicit
 authorization for the dependency change; the prior advisory conflict and failed receipts
 remain historical. B1/B2/B3 plan adoption remains distinct from pending technical acceptance
 and runtime/profile approval.

@@ -1,7 +1,7 @@
 # Core 1 staged implementation plan
 
-Status: S1 is READY_TO_PUSH: S1-D12, current checks and independent reviews are accepted.
-Remote publication and readback remain pending. S2–S5 are unstarted.
+Status: S1 is DELIVERED as [draft PR #2](https://github.com/cyberbono3/b-spartan/pull/2).
+S1-D12, current checks and independent reviews are accepted. S2–S5 are unstarted.
 Prepared 2026-11-18 from the local workstream and the user's staged-delivery requirements.
 Delivery constraint updated 2026-11-18 during S1: the user requires no Python code in
 pushed changes. This applies to implementation, generators, validation and evidence helpers.
@@ -550,7 +550,7 @@ recorded in [S1's stage record](../reports/core-1-implementation/stages/S1.md).
 
 | Stage | State | Outstanding prerequisite |
 | --- | --- | --- |
-| S1 | READY_TO_PUSH | S1-D12 and all current checks/reviews accepted; publication and remote readback pending in the stage record |
+| S1 | DELIVERED | [Draft PR #2](https://github.com/cyberbono3/b-spartan/pull/2); all S1 checks/reviews accepted; remote identity recorded in the stage record |
 | S2 | NOT_STARTED | Delivered S1 contracts |
 | S3 | NOT_STARTED | Delivered S1–S2 and reviewed provisional transcript contract |
 | S4 | NOT_STARTED | Delivered S1–S3 and reviewed budget contract |

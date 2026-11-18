@@ -319,6 +319,11 @@
       "path": ".codex/reports/paste-remediation/adoption.md",
       "sha256": "1d6ae9363e9d56a2d0de0aa8592a06cc93607dedc7f739d9a8e49ea92e1156ad",
       "reason": "Final independent implementation, staff and security reviews approved the adopted dependency graph; delivery remains separate."
+    },
+    {
+      "path": ".codex/plans/implement-core-1.md",
+      "sha256": "7c1da37f02c0ab914eac9b74f3b0516e0b24289c37c338e4a7afb9277a4635ed",
+      "reason": "S1 delivered as draft PR #2 after remote readback of the reviewed implementation commit; documentation-only delivery receipt follows the plan prescribed review path."
     }
   ]
 }

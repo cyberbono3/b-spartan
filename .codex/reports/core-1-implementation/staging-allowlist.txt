@@ -27,6 +27,7 @@
 .codex/reports/core-1-implementation/raw/manifest-whitespace.txt
 .codex/reports/core-1-implementation/raw/paste-adoption/fork-commit.json
 .codex/reports/core-1-implementation/raw/paste-adoption/fork-ref.json
+.codex/reports/core-1-implementation/raw/paste-adoption/initial-delivery.json
 .codex/reports/core-1-implementation/raw/paste-adoption/measure/complexity-0288cf1b54b17164f392d6d2398007b3329362fd14dee30676b33cf23c51d96c-parse.txt
 .codex/reports/core-1-implementation/raw/paste-adoption/measure/complexity-0f9db6e563a6623c260daefbc51c214e1a7486751e4dc3d146371d75aca4f5fa-parse.txt
 .codex/reports/core-1-implementation/raw/paste-adoption/measure/complexity-0f9db6e563a6623c260daefbc51c214e1a7486751e4dc3d146371d75aca4f5fa.json
@@ -68,6 +69,7 @@
 .codex/reports/core-1-implementation/raw/paste-adoption/metadata.json
 .codex/reports/core-1-implementation/raw/paste-adoption/qualification.md
 .codex/reports/core-1-implementation/raw/paste-adoption/reviews/code.json
+.codex/reports/core-1-implementation/raw/paste-adoption/reviews/packaging.md
 .codex/reports/core-1-implementation/raw/paste-adoption/reviews/security.json
 .codex/reports/core-1-implementation/raw/paste-adoption/reviews/staff.json
 .codex/reports/core-1-implementation/raw/paste-adoption/upstream-field-128.txt.gz

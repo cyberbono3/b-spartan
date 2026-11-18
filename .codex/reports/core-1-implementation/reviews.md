@@ -110,3 +110,8 @@ artifact-manifest SHA256 `e65e93586ba558cc1a525cbd29202a09570960a1ab59f980d6f506
 The final assembly adds these returned receipts and status updates and compresses six raw
 logs with trailing blank lines without changing their bytes. Final inventory/hash checks
 and the bounded metadata review establish G6 separately; no Rust or dependency content changes.
+
+All three reviewers completed that bounded packaging review with APPROVED and no findings.
+The exact 296-path source delivery snapshot and checks are recorded in
+`raw/paste-adoption/reviews/packaging.md`. Publication readback and the subsequent
+documentation-only delivery receipt remain separately identified in `stages/S1.md`.
