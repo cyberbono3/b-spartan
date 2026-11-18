@@ -5,8 +5,10 @@
 - [BREAKING] Replaced the greeting binary with a four-member component workspace; use
   `b-spartan-core` for canonical tower-field bytes. The `b-spartan` library is a scaffold,
   and `cargo run` has no executable until the later CLI phase.
+  ([#3](https://github.com/cyberbono3/b-spartan/pull/3))
 - Added independent field representation and arithmetic vectors, inherited lint policy,
   dependency checks and reproducible S1 validation and complexity measurement tooling.
+  ([#3](https://github.com/cyberbono3/b-spartan/pull/3))
 - Adapted repository agents for ChatGPT/Codex with inherited model settings, explicit invocation,
   validated review handoffs, and standalone artifact checks.
 - Updated the documented PCS benchmark layout to `crates/pcs/benches/pcs.rs`, retaining root
