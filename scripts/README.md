@@ -1,8 +1,8 @@
-# S1 checks
+# Core component checks
 
 Run the [pre-PR checks](../.agents/skills/RUST-RULES.md#before-a-pr) and applicable
 [isolated feature lanes](../AGENTS.md#commands-and-validation) with Rust 1.98.1.
-Core currently has seven field tests; the other libraries are empty scaffolds.
+Core has field, layout and packed claim tests; the other libraries are empty scaffolds.
 There are no maintenance binaries or `tooling` feature. No Python or Node source is required.
 
 Install the qualified tools locally:
@@ -31,15 +31,19 @@ jq -e '.workspace_members as $members | [.packages[] |
 cargo llvm-cov --workspace --all-features --locked --json --output-path target/s1/coverage.json
 rust-code-analysis-cli -m -p crates/core/src/field.rs -O json > target/s1/field-complexity.json
 rust-code-analysis-cli -m -p crates/core/tests/field.rs -O json > target/s1/tests-complexity.json
+rust-code-analysis-cli -m -p crates/core/src/layout.rs -O json > target/s1/layout-complexity.json
+rust-code-analysis-cli -m -p crates/core/src/claim.rs -O json > target/s1/claim-complexity.json
+rust-code-analysis-cli -m -p crates/core/tests/layout.rs -O json > target/s1/layout-tests-complexity.json
+rust-code-analysis-cli -m -p crates/core/tests/claim.rs -O json > target/s1/claim-tests-complexity.json
 ```
 
-Measure all 16 named functions, including the test helpers. Use RCA 0.0.25 cognitive complexity
+Measure every changed named function, including the test helpers. Use RCA 0.0.25 cognitive complexity
 and LLVM executed/total CodeRegions matched by source coordinates, joining equivalent compiled
 copies. Include anonymous closures once in their named owner and exclude separately measured
 nested named functions. Record instrumentation gaps; missing or ambiguous measurements fail.
 Calculate `C*C*(1-coverage)^3+C` per function; every score must be at most 15.
 RCA does not expand macros or detect recursive-call complexity; review those limits separately.
-All S1 functions are new, with no surviving starter-function baseline. These commands produce
+Field, layout and claim functions were introduced as new contracts. These commands produce
 raw inputs; their success alone does not establish the per-function acceptance result.
 
 The frozen `tower-ghash-v1.tsv` fixture contains 128 basis records (13,125 bytes), with SHA256

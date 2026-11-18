@@ -4,7 +4,8 @@ Contributions can include bug reports, feature proposals, documentation, tests, 
 For larger changes, open an issue describing the problem and proposed approach before starting work.
 
 The project contains a four-member component workspace at an early stage of development.
-Core field contracts are implemented; PCS, protocol and testing are scaffolds. Keep changes
+Core field, layout and packed claim contracts are implemented; PCS, protocol and testing
+are scaffolds. Keep changes
 focused, explain their purpose, and include enough context for review.
 
 ## Getting started
@@ -25,7 +26,8 @@ Rust source components. Use that toolchain for development and validation.
 The virtual workspace configuration is in [Cargo.toml](Cargo.toml); its default member is
 the `b-spartan` protocol library. No executable targets exist yet. Use `cargo build --locked`
 with the checked-in root lockfile. Core's public field contract is in
-[crates/core/src/field.rs](crates/core/src/field.rs).
+[crates/core/src/field.rs](crates/core/src/field.rs); layout and claim contracts are documented in
+[crates/core/README.md](crates/core/README.md).
 
 ## Contribution workflow
 

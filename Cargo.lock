@@ -23,6 +23,8 @@ dependencies = [
  "p3-binary-field",
  "p3-challenger",
  "p3-field",
+ "p3-multilinear-util",
+ "thiserror",
 ]
 
 [[package]]
@@ -162,9 +164,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "p3-matrix"
+version = "0.8.0"
+source = "git+https://github.com/cyberbono3/Plonky3?rev=f09676cc247dca9ab257314ed89ae9284540a03f#f09676cc247dca9ab257314ed89ae9284540a03f"
+dependencies = [
+ "itertools",
+ "p3-field",
+ "p3-maybe-rayon",
+ "p3-util",
+ "rand",
+ "serde",
+ "tracing",
+]
+
+[[package]]
 name = "p3-maybe-rayon"
 version = "0.8.0"
 source = "git+https://github.com/cyberbono3/Plonky3?rev=f09676cc247dca9ab257314ed89ae9284540a03f#f09676cc247dca9ab257314ed89ae9284540a03f"
+
+[[package]]
+name = "p3-multilinear-util"
+version = "0.8.0"
+source = "git+https://github.com/cyberbono3/Plonky3?rev=f09676cc247dca9ab257314ed89ae9284540a03f#f09676cc247dca9ab257314ed89ae9284540a03f"
+dependencies = [
+ "itertools",
+ "p3-field",
+ "p3-matrix",
+ "p3-maybe-rayon",
+ "p3-util",
+ "rand",
+ "serde",
+]
 
 [[package]]
 name = "p3-symmetric"

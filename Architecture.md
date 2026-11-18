@@ -8,7 +8,9 @@ organizes them into component responsibilities and integration contracts. It doe
 resolve the specification's research gates or define a final interoperable wire format.
 
 S1 implements a four-member component workspace and the core tower-field byte contract,
-with independent field tests and the existing Rust 1.98.1 toolchain pin. PCS, protocol and
+with independent field tests and the existing Rust 1.98.1 toolchain pin. S2 adds allocation-free
+checked layouts and borrowed packed claims, documented in [core contracts](crates/core/README.md).
+PCS, protocol and
 testing remain empty scaffolds. The CLI and remaining APIs and execution paths below are
 target designs. B1–B3 technical acceptance remains pending.
 

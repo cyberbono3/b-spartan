@@ -11,8 +11,9 @@ This is non-zero-knowledge research. Commitments and proofs may expose witness-d
 small instances may reveal the entire witness. Make no production, audit, knowledge-soundness,
 end-to-end 100-bit security or quantum-security claims.
 
-The repository contains the S1 four-member Rust 2024 component workspace, version 0.1.0.
-Core supplies public tower-field bytes and independent field tests; PCS, protocol and testing
+The repository contains the S1–S2 four-member Rust 2024 component workspace, version 0.1.0.
+Core supplies public tower-field bytes, checked layouts, packed claims and component tests;
+PCS, protocol and testing
 are scaffolds. CLI, protocol operations and benchmarks below remain planned. Local proving
 features only forward scaffold markers; no native proving functionality is present.
 Dependency compilation and field tests do not establish composed protocol correctness.
@@ -367,7 +368,7 @@ marker does not disable defaults. Testing must explicitly enable its own `prover
 
 ## Required future test coverage
 
-Core field tests exist; no protocol suite currently exists. Build meaningful regression coverage
+Core field/layout/claim tests exist; no protocol suite currently exists. Build meaningful coverage
 with independent Boolean, dense and MLE oracles using matching field/encoding conventions;
 do not mirror production summands or trust the generator as its own oracle. Keep runtime,
 parser and compile-only evidence distinct.
