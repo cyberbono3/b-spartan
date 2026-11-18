@@ -1,0 +1,17 @@
+# Changelog
+
+## Unreleased
+
+- Adapted repository agents for ChatGPT/Codex with inherited model settings, explicit invocation,
+  validated review handoffs, and standalone artifact checks.
+- Updated the documented PCS benchmark layout to `crates/pcs/benches/pcs.rs`, retaining root
+  protocol benchmarks and examples; benchmark implementation remains planned.
+- Marked B1 resolved in Spec's decision register and linked its implementation and
+  closure follow-up plans, while retaining pending implementation, review and acceptance requirements.
+- Marked B3 resolved in Spec's decision register and linked its implementation plan,
+  while retaining pending contract, conformance and runtime/profile approval requirements.
+- Marked B2 resolved in Spec's decision register and linked its resolution plan, while
+  retaining pending technical security work and runtime/profile approval requirements.
+- Recorded O2 as the selected remediation route for Spec §10.2, aligned its small-input
+  schedule and draft profile version, and retained the open correctness, security and
+  transcript/format gates.

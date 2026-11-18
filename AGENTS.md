@@ -1,0 +1,466 @@
+# b-spartan — Agent Instructions
+
+## Purpose and current status
+
+Build an experimental proof system for ordered batches of Boolean R1CS assignments sharing one
+sparse A/B/C matrix set. The intended composition is Spartan sumchecks, bit ring switching and
+a native Ligerito polynomial commitment scheme (PCS). The verifier evaluates the shared matrices
+directly.
+
+This is non-zero-knowledge research. Commitments and proofs may expose witness-dependent data;
+small instances may reveal the entire witness. Make no production, audit, knowledge-soundness,
+end-to-end 100-bit security or quantum-security claims.
+
+The repository currently contains one dependency-free Rust 2024 binary package, `b-spartan` 0.1.0,
+with a starter program. The workspace, protocol, features, tests and benchmarks below are planned.
+Dependency compilation and utility probes do not establish composed protocol correctness.
+
+Preserve these distinctions when describing decisions:
+
+- **PAPER REQUIREMENT:** an explicit requirement of the underlying research paper.
+- **DERIVED CONSEQUENCE:** a mathematical consequence with its assumptions stated.
+- **ENGINEERING CHOICE:** a selected implementation convention.
+- **OPEN QUESTION:** missing evidence or an unresolved technical contract.
+
+Use current accepted decisions over superseded research plans. Source, manifests and automation
+establish what exists; a requirement alone does not establish implementation or enforcement.
+Preserve exact source revisions, checksums and evidence scope. Updating agent guidance does not
+authorize dependency-pin changes or replacement of research evidence. Report direct policy
+conflicts without silently weakening either rule or inventing precedence.
+
+## Readiness and pending technical acceptance
+
+B1, B2 and B3 are resolved in the decision register through plan adoption. Their technical
+acceptance requirements remain pending and continue to gate runtime/profile approval and full
+implementation. Preserve both facts; plan adoption does not supply implementation evidence.
+
+- **B1 — PCS correctness and retained state:** review the complete arbitrary-point recurrence,
+  native encoder/tensor correspondence, generalized equality pairs, initial claim coefficient,
+  powers-of-alpha row batching and beta gluing. Establish binding to the original root for
+  direct/scalar and recursive branches, including both recursive terminal checks. Deliver a
+  reviewed external extension with an immutable pin, retained-state APIs and independent positive
+  and adversarial tests through real native paths.
+- **B2 — security and model:** justify fixed-candidate binding/extraction, theorem applicability
+  and adaptive composition. Account for every executed algebraic event and separate hash and
+  Fiat–Shamir budgets. Approve the precise claimed property, dimensions, assumptions and bound.
+  A 128-bit field, candidate schedule or conditional arithmetic does not establish the target.
+- **B3 — transcript and bytes:** freeze the branch grammar, messages, labels, encodings, bounded
+  unbiased query sampling, shared-transcript adapter, field conversion and native commitment
+  layout. Require hand-derived cross-layer vectors for every selected branch and reviewed
+  version/profile mapping. Typed P3, native and outer codecs remain distinct.
+
+Start with ordinary sumcheck and sequential orchestration. Spark, zero-knowledge masking and
+grinding are excluded. Skipping, chaining, advanced equality/byte-table optimizations, parallelism
+and explicit hardware tuning remain deferred. These instructions do not approve a runtime profile.
+
+## Planned architecture and dependency reuse
+
+The planned workspace has five members:
+
+| Member / package | Responsibility |
+| --- | --- |
+| `core` / `b-spartan-core` | Field, layout, claim, transcript and bounded byte contracts. |
+| `pcs` / `b-spartan-pcs` | Native adapter, profile, opening codec, retained state and scratch. |
+| `protocol` / `b-spartan` | Facade, Boolean R1CS, composition, policy and prover workspace. |
+| `cli` / `b-spartan-cli` | Thin facade consumer for arguments, I/O and presentation. |
+| `testing` / `b-spartan-tests` | Unpublished integration, E2E, negative and verifier fixtures. |
+
+- Library dependencies run `protocol -> pcs -> core`, with `protocol -> core`. The CLI calls the
+  facade. Core owns no R1CS, PCS implementation, whole proof, backend or CLI dependency. PCS never
+  imports the facade, circuit or statement. Keep native field/proof types inside PCS.
+- Testing consumes the three libraries. No application member or benchmark/example target
+  may depend back on testing, including through dev-dependencies. Keep private invariants with
+  their owner; do not expose unsafe constructors, bypass features or native types for tests.
+- Keep the facade in protocol, errors beside their owning contracts and error mapping at the
+  facade. Add no separate facade/errors crate or generic backend/plugin framework.
+- Use a virtual workspace with resolver 3, protocol as the default member, shared dependency pins,
+  inherited edition/version, one lockfile and one build directory. Keep profiles and intentional
+  development patches at the root. A local override is not a reproducible dependency pin.
+- Keep PCS benchmark sources in `crates/pcs/benches/`; register `pcs.rs` in the PCS manifest
+  with `path = "benches/pcs.rs"`. Keep protocol benchmarks in root `benches/` and examples in
+  root `examples/`, explicitly registered by protocol. Disable automatic benchmark/example
+  discovery in members. Benchmark runners use `harness = false`; prover-only targets require
+  `prover`. Development dependencies must not enable proving implicitly. Examples use the
+  facade and verify their produced proofs.
+- Library and testing defaults are empty. PCS `prover` enables commit/open state and upstream
+  prover/encoder functionality; facade `prover` forwards it. Testing `prover` explicitly forwards
+  facade/PCS proving and enables integration/E2E. The demo CLI enables facade proving. Cargo
+  features are additive: enabling the CLI does not enable testing's own `prover` feature.
+
+Reuse selected primitives rather than rewriting their algorithms. Classify work as direct reuse,
+adapter, external extension, new application code, inactive alternative or deferred utility.
+
+- Reuse P3 binary fields and existing tower/GHASH conversions; `Poly`, `Point`, `SplitEq` and
+  equality utilities; generic-degree and product sumchecks; bit packing and the complete bit
+  ring-switch reduction; Keccak256 and compatible challenger interfaces. New Spartan summands,
+  caller checks, canonical frontend, policy, bounded codecs and composition remain local work.
+- Keep all P3 dependencies on revision `0d803737b681774186cd283b1fd2d8e493655c82` until an explicit
+  dependency decision changes it. Disable defaults and add dependencies only to their owners.
+  Do not mix Git/registry copies that create duplicate same-ecosystem field or proof types.
+- The native selection extends `ligerito 0.8.0`, retaining its binary-field arithmetic, additive
+  Reed–Solomon encoder, generator machinery, recursive driver, row batching and Merkle stack.
+  Its audited components are binary-fields 0.7.2, reed-solomon 0.7.0 and merkle 0.7.1. Stock
+  indexed claims lack the required arbitrary-point and retained-state APIs. The extension stays
+  external and needs its own reviewed immutable pin; do not invent a revision or copy its engine.
+- The P3-only PCS route is inactive. Do not substitute its normalized encoder, Keccak commitment,
+  independent row coefficients or BaseFold accounting into the native profile. BaseFold, WHIR,
+  prime-field Spartan engines and multiplicative-domain ZK encoders are not replacements.
+- Arkworks field/frontend/PCS replacements are unselected. Narrow `ark-serialize` and Spongefish
+  reader utilities remain candidates, not runtime dependencies or complete bounded codecs.
+  A full Spongefish transcript would require a different reviewed profile. Generic security
+  calculators and test helpers remain conditional; none establishes the composed bound.
+- Do not add CLI, GPU, test-helper or forced native-CPU settings to library dependencies. Optional
+  future parallelism shares the application's thread budget and preserves transcript order.
+
+## Boolean relation, layout and fields
+
+For each real assignment `z_t`, require `(A*z_t)[i]*(B*z_t)[i] + (C*z_t)[i] = 0` over GF(2).
+Addition is XOR and multiplication is AND. Coefficients and assignment inputs must be bits.
+Use one shared sparse matrix set and ordered assignments; odd-prime R1CS is not an equivalent
+relation or an independent satisfiability oracle.
+
+- Input order is `[1, public, private]`. Normalize construction-time duplicate indices by parity,
+  remove cancellations/zero entries and sort each row. Canonical decoding requires sorted unique
+  indices with no explicit zeros and rejects alternate encodings. Reject invalid indices,
+  non-bit values, inconsistent lengths and overflow.
+- Let `b>=1` be batch size, `m>=1` rows, `l>=0` public bits and `v>=0` private bits per instance.
+  Derive `B=next_power_of_two(b)`, `M=next_power_of_two(m)`,
+  `H=next_power_of_two(max(128,l+1,v))`, `N=2*H` and `P=B*H/128` with checked arithmetic.
+  Set `d_t=log2(B)`, `d_x=log2(M)`, `d_y=log2(N)` and `n_p=log2(P)`.
+  Reject empty batches and zero-row circuits; support singleton and zero-public/private shapes
+  only through an approved PCS branch. Apply limits before padding or allocation.
+- Put constant/public columns in the first H columns and private columns in the second H.
+  Zero-pad matrix rows and unused columns. Public table X is `[1, public, 0...]` for real
+  instances and zero for padded instances. Private table W is row-major at `t*H+k`.
+  Define `Z[t,h,k]=(1-h)*X[t,k]+h*W[t,k]`. Honest private padding is zero, but unconstrained
+  padding is not proved zero. Padded instances still satisfy the homogeneous relation.
+- Store witness bits LSB-first within each byte. Multilinear points are MSB-first: the first
+  coordinate selects the high half. Outer sumcheck binds batch then row coordinates; inner
+  sumcheck binds selector then half-table coordinates. Ring switching packs the low seven index
+  bits, which are the last seven point coordinates. Preserve its returned MSB-order point.
+- Use public GF(2^128) `BinaryField128` tower coordinates with basis `beta_j`, `beta_0=1`, and
+  `T[q]=sum_{j=0}^{127} beta_j*W[128*q+j]`. Reuse the existing isomorphism to `Ghash128`, whose
+  modulus is `x^128+x^7+x^2+x+1`; implement and test conversion to native `BinaryElem128` values.
+  Never reinterpret tower, GHASH and native values by raw bitcasts. Reverse point coordinates
+  only at the native LSB-fold boundary; do not reorder the flat table.
+- Use `eq(a,b)=product_i((1-a_i)*(1-b_i)+a_i*b_i)` and ordinary Boolean-table MLEs. Never aggregate
+  row failures by plain XOR. Boolean extraction depends on binding and a sound ring reduction;
+  prover-side bit validation alone does not establish it against malicious proofs.
+
+## Verifier trust and composed reductions
+
+The caller owns the expected canonical circuit, ordered public inputs, batch identity, allowed
+version/profile, security model/minimum and resource limits. Derive the circuit digest, padded
+shape, round counts, PCS geometry, challenges and opening points from trusted context. Proof
+echoes cannot authorize a different statement, weaker policy or larger allocation.
+
+Circuit identity binds versioned `m,l,v`, row lengths and normalized A/B/C indices in that order,
+then layout/basis identifiers. Bind public inputs and batch identity separately in their order.
+Typed proof construction must not bypass validation. Verification needs no witness and must not
+allocate the full witness table. Prevalidate dependency calls that can assert; do not catch panics
+as a malformed-proof rejection strategy.
+
+Preserve the complete reduction sequence:
+
+1. Commit to T before witness-dependent challenges. Bind the original root and public context.
+2. Sample tau and run the outer degree-three sumcheck for expected sum zero over
+   `eq(tau,(t,x))*(a(t,x)*b(t,x)+c(t,x))`, where a, b and c are the A/B/C products with Z.
+   Require exactly `D=d_t+d_x` rounds. At `r=(r_t,r_x)`, absorb `(a_star,b_star,c_star)`
+   and check `eq(tau,r)*(a_star*b_star+c_star)` against the returned terminal claim.
+3. Sample rho only after that triple is fixed. Define `K(y)=A(r_x,y)+rho*B(r_x,y)+rho^2*C(r_x,y)`.
+   Run the inner degree-two sumcheck for `K(y)*Z(r_t,y)`, exactly `d_y` rounds, with expected
+   initial sum `a_star+rho*b_star+rho^2*c_star`.
+4. At `r_y=(h,u)`, evaluate K directly from the shared sparse matrices and X from the expected
+   public inputs. Absorb `w=W(r_t,u)` and check `K(r_y)*((1-h)*X(r_t,u)+h*w)`.
+5. Reuse the complete P3 bit reduction for that exact witness claim. Bind its whole tensor before
+   seven tensor-batching challenges; check tensor consistency, its degree-two product sumcheck
+   and terminal factor. Open exactly its outgoing `T(z)=t` against the original commitment.
+
+For every sumcheck, check the expected initial sum, exact rounds/degrees/message counts, zero
+grinding witnesses, `g(0)+g(1)=running_sum`, and every terminal identity. Zero outer rounds and
+the scalar ring case still require terminal checks and the outgoing opening. Never divide by
+`eq(tau,r)`, h or K: each may be zero. Use P3's distinct interpolation-node APIs in characteristic
+two; integer conversion or repeated addition of one gives incorrect nodes. Select nodes in the
+public tower field before conversion to GHASH.
+
+## Native PCS contract and selected branches
+
+Keep the native unnormalized novel basis, domain `from_bits(q)` and generator factors
+`(1,s_k(from_bits(q)))`. Compare them with unit-vector encodings and an independent tiny native
+oracle. P3's normalized Cantor generator is not that oracle. Treat message vectors as MLE
+evaluations for sumcheck and novel-basis coefficients for encoding; do not insert an inverse NTT.
+Keep verifier generator-row functionals factored; do not materialize every full generator row.
+Verifier storage is limited to bounded queries, claims and terminal data.
+
+- An arbitrary-point opening uses equality pairs `(1-z_i,z_i)` without division, including zero
+  and one. The recursive initial claim retains an independent coefficient:
+  `Q_0=alpha_eval*eq(z,.)`, `claim_0=alpha_eval*t`. A standalone evaluation sumcheck followed by
+  a no-claim PCS proof does not discharge this opening.
+- At each level, reshape `X[row,col]=f[col+C*row]`, with R rows and C columns, and commit to rows
+  of `G*X`. Run a partial degree-two product sumcheck over column variables, fold X and restrict
+  the existing functional by the same challenges exactly once.
+- Bind the next root, or the complete terminal table, before querying the previous commitment.
+  Sample the configured distinct sorted row indices, authenticate complete rows, and evaluate
+  their fold inner products. Duplicate indices are not independent checks.
+- For nonfinal row batches, preserve powers of one alpha, absorb the combined row value s, then
+  sample fresh beta and glue `B_next=B_restricted+beta*b`,
+  `claim_next=claim_restricted+beta*s`. Keep the initial equality term through every fold/glue.
+  Do not replace this with independent row coefficients or fold a residual twice.
+- At termination, check both final authenticated row/fold relations and the residual inner
+  product against the revealed table. Final rows are checked individually; add no fictitious
+  next batch/glue. A new unrelated commitment cannot replace the original root.
+- Preserve 32-byte roots and batched authentication. Prehash each full row as
+  `SHA256(u32_le(row_len) || native_bytes(row))`; BLAKE3 hashes that digest as a leaf and ordered
+  child digests internally. Check row widths, depths, indices and u32 lengths. Restrict native
+  memory hashing to validated little-endian layouts. Do not add alternative leaf/node prefixes.
+- The concrete PCS API takes approved parameters, original root, point, value and the borrowed
+  transcript. Opening additionally takes retained commitment data. Stock indexed claims,
+  autosizing and standalone transcript initialization do not satisfy this contract.
+
+O2 is the selected remediation route, with candidate range `P<=2^28`. Its branches remain
+unapproved for runtime use until their technical acceptance requirements are met:
+
+| `n_p=log2(P)` | Selected branch |
+| --- | --- |
+| 0–8 | Direct reveal, including P=1: R=P, C=1, 4P encoded rows; reveal P values. |
+| 9–16 | Two committed levels; folds `[n_p-8,1]`; reveal 128 terminal elements. |
+| 17–28 | Fold `min(8,n_i-8)` variables per level until eight remain; reveal 256 elements. |
+
+Direct reveal reconstructs the exact original native Merkle root and checks the MLE; it has no
+PCS random queries or recursive sumchecks. Recursive levels use rate 1/4 and 160 distinct row
+queries. The small recursive branch commits its 256-element intermediate table and has encoded
+row domains 1024 and 512. Zero-variable native terminal folds remain unsupported. Reject
+unapproved branches before native calls; neither the one-commitment nor wider-row alternative
+is selected. Arithmetic schedule feasibility alone does not approve a branch.
+
+## Transcript, wire format and security accounting
+
+Core owns one mutable transcript engine; protocol owns stage order; the PCS adapter borrows the
+same state. Each proof starts fresh. Never reset or independently seed another transcript within
+a proof. Keccak256 is the proposed circuit/Fiat–Shamir hash; native commitments retain SHA256
+and BLAKE3. Keep circuit and Fiat–Shamir domains separate.
+
+- Draft IDs are `binary-spartan/research-v1` and `ligerito-native-gf128-extension-v2`, with
+  explicit layout/basis identifiers. They do not freeze the grammar or approve runtime use.
+  Hash, framing, ordering, field encoding, schedule or commitment changes need an explicit
+  protocol decision, required version/profile change and matching vectors.
+- Frame application messages as
+  `u32_le(label_length) || label || u64_le(payload_length) || payload`.
+  Feed frames through the tower field's `TranscriptField::observe_seed`: its length field and
+  padded 16-byte chunks are additional encoding, not raw-frame absorption. Preserve pinned
+  field/digest observation paths and include this distinction in vectors.
+- Bind context, witness root, outer rounds, terminal triple, inner rounds, witness evaluation,
+  ring messages and PCS messages in that order. Context includes protocol/layout/basis identifiers,
+  complete profile, canonical circuit digest, original/padded dimensions, batch identity and
+  ordered public inputs. Caller resource/security policy remains trusted validation input.
+- At ring entry, bind the original root and incoming point/value. Before sampling `alpha_eval`,
+  bind the original root, derived PCS point/value and complete geometry. Bind each native level
+  before its challenges. Do not duplicate absorbs already performed by drivers.
+- Use full 128-bit field challenges, allowing zero and no grinding. Freeze the exact native
+  call-to-core mapping and bounded unbiased distinct-query sampling before compatibility claims.
+  Direct reveal requires separate vectors and no invented PCS challenges.
+- Outer fields use 16 little-endian bytes, digests 32 raw bytes and integers fixed-width
+  little-endian. P3 typed `TranscriptField::encode/decode` is big-endian; challenger field
+  observation is little-endian. Native memory bytes are a third contract. Decode to fields and
+  execute the driver schedule; never replace it with hashing serialized proof bytes.
+- Derive exact or bounded counts from trusted shape, with shared aggregate byte/allocation/work
+  caps across the outer and PCS decoders. Cover public bits, nonzeros, padded tables, tensors,
+  rounds, roots, query rows and paths. Reject unsupported profiles/versions, noncanonical bytes,
+  overflow, wrong counts, truncation and trailing data without panics. Derived points/indices
+  are authoritative; any redundant proof fields must match them.
+
+The conditional algebraic ledger includes separate residual evaluation `D/2^128`, outer
+sumcheck `3D/2^128`, rho batching `2/2^128`, inner sumcheck `2*d_y/2^128` and ring switching
+`(2*n_p+7)/2^128`. Map every executed initial claim batch, product round, powers-of-alpha row
+batch and beta glue to the reviewed recurrence exactly once. Native row batches cost up to
+`(queries-1)/2^128`; final individually checked rows have no such batch. Include every queried
+level's unique-decoding test and candidate tensor proximity term, including O2's extra small
+level. Direct reveal needs separate root-binding accounting, with unchanged outer/ring duties.
+
+These terms require fixed-candidate binding/extraction and applicable theorem hypotheses.
+The native calculator is not a complete opening ledger, and BaseFold budgets do not apply.
+Justify adaptive composition and separate SHA256, BLAKE3, Keccak and classical-random-oracle
+Fiat–Shamir assumptions and budgets before claiming a bound. No QROM, extraction, knowledge or
+100-bit conclusion follows from field size, hash size, probe success or conditional sums.
+
+## Prover workspace and ownership
+
+- The facade owns `ProverWorkspace`, containing protocol scratch and opaque PCS scratch.
+  `prove` creates temporary storage and delegates to `prove_with_workspace`; concurrent proofs
+  use separate workspaces. Avoid global or circuit-interior mutable caches.
+- Record canonical circuit identity, original/padded shape, field/layout and complete profile.
+  On every call, check compatibility and current limits, including retained capacity, before
+  buffer use or reservation. Mismatches reject; callers explicitly construct a new workspace.
+- Public inputs, batch identity and witnesses may change within a compatible shape. Rebind them,
+  recompute claims and commitments and start a fresh transcript for every proof. Retain only
+  eligible capacity and approved immutable precomputations scoped to circuit/profile.
+- Initialize reused storage before reading. Errors invalidate per-call state before reuse.
+  Buffers owned by a live proof or commitment state cannot become scratch. Return only uniquely
+  owned buffers after consuming/releasing state; native recycling requires reviewed ownership
+  hooks. No allocation-free or memory-erasure guarantee is implied.
+- Convert the packed table once per commitment and retain the original native encoding/tree in
+  opaque owned state for opening. Moving the handle must not clone its buffers. Charge any
+  fallback re-encoding explicitly. Compare fresh/reused outputs with changed inputs and
+  valid–invalid–valid calls; separately verify allocation reuse and absence of stale state.
+
+## Rust development rules
+
+Read and follow [RUST-RULES.md](.agents/skills/RUST-RULES.md) in full before writing,
+refactoring or reviewing Rust. It owns the general lint, error, type, structure, concurrency,
+complexity, comment, testing and performance rules for all Rust targets. Implementation
+workstreams also use the [evidence checklist](.codex/impl/rust-rules.md).
+
+These requirements prescribe future code and reviews; the starter does not configure their
+enforcement or depend on the named helper crates yet. Keep general rules in the linked source
+and project-specific protocol obligations here.
+
+## Commands and validation
+
+Run the mandatory [pre-PR checks](.agents/skills/RUST-RULES.md#before-a-pr), including their
+toolchain, feature-coverage and reporting requirements.
+
+There is no checked-in lockfile. CI, dependency-policy configuration, coverage/complexity
+automation and prescribed manifest lints are not configured.
+
+The following are future checks, applicable only after the named workspace, features, targets and
+lockfile exist. Run isolated lanes separately; whole-workspace/all-features success does not prove
+verifier-only isolation:
+
+```sh
+cargo check -p b-spartan --no-default-features --locked
+cargo test -p b-spartan-core --no-default-features --locked
+cargo test -p b-spartan-pcs --no-default-features --locked
+cargo test -p b-spartan --no-default-features --locked
+cargo test -p b-spartan-pcs --no-default-features --features prover --locked
+cargo test -p b-spartan --no-default-features --features prover --locked
+cargo test -p b-spartan-tests --no-default-features --locked
+cargo test -p b-spartan-tests --no-default-features --features prover --locked
+cargo test --workspace --features b-spartan-tests/prover --locked
+cargo tree -p b-spartan-pcs --no-default-features -e features --locked
+cargo tree -p b-spartan --no-default-features -e features --locked
+cargo tree -p b-spartan-tests --no-default-features -e features --locked
+cargo tree --duplicates
+cargo bench -p b-spartan-pcs --bench pcs --no-default-features --features prover \
+    --profile release --locked
+cargo bench -p b-spartan-pcs --bench pcs --no-default-features --features prover \
+    --profile perf --locked
+cargo bench -p b-spartan --bench protocol --no-default-features --features prover \
+    --profile release --locked
+cargo bench -p b-spartan --bench protocol --no-default-features --features prover \
+    --profile perf --locked
+cargo test -p b-spartan-tests --no-default-features --features prover --locked \
+    --test e2e slow_ -- --ignored --test-threads=1
+cargo run -p b-spartan --example boolean_batch --no-default-features --features prover --locked
+cargo run -p b-spartan --example reuse_workspace --no-default-features --features prover --locked
+```
+
+Both examples must execute and fail on any verification error; compilation alone is insufficient.
+Inspect facade/PCS/native prover-feature absence in isolated runs; an empty upstream verifier-only
+marker does not disable defaults. Testing must explicitly enable its own `prover` feature.
+
+## Required future test coverage
+
+No protocol suite currently exists. Build meaningful regression coverage with independent Boolean,
+dense and MLE oracles using matching field/encoding conventions; do not mirror production summands
+or trust the generator as its own oracle. Keep runtime, parser and compile-only evidence distinct.
+
+- Frontend cases cover AND/XOR truth tables, `(x+y)*1=0` at `(1,1)`, duplicate parity, constant
+  mapping, non-power-of-two padding, singleton/multiple batches, no public/private bits and
+  rejected empties. Verify sparse/dense agreement and shared matrix ownership.
+- Field/ring cases cover bit/byte/packing boundaries, isomorphism arithmetic, MSB/LSB order,
+  native encoder-row agreement, arbitrary points including zero/one, exact claim handoff,
+  zero rounds/factors, expected initial sums and all terminal identities.
+- Use real native commit/open/verify paths with roots fixed before opening points. Exercise both
+  terminal obligations independently, retained-state ownership and accidental re-encoding/cloning.
+  Test branch boundaries at `n_p=8/9` and `16/17`, plus scalar and larger recursive cases.
+  Unapproved branches remain rejection-only; report their positive cases as outstanding.
+  Use the approved native profile; do not weaken security policy or add a bypass for small fixtures.
+- Replay hand-derived transcript vectors across stages with changed circuit, layout, profile,
+  batch and public inputs. Test typed verification, canonical byte roundtrips and byte verification
+  through the public facade. Verification requires no witness.
+- Test fresh versus reused workspaces with changed witnesses/public inputs, valid–invalid–valid
+  sequences, incompatible circuit/shape/profile and tightened limits, including retained capacity.
+  Verify correctness and eligible allocation reuse independently.
+- Start semantic mutations from accepted controls and alter one property at a time. Include
+  valid-but-different circuits, public inputs, batch order/identity and valid-but-unapproved
+  profiles; demonstrate acceptance under their own approved context when one exists.
+- Mutate initial/terminal claims, tensors, point/value/root, row data, in-range query indices,
+  valid-sized sibling hashes, terminal entries and residuals. Test compensating false claims
+  against premature batching, changed stage order and transcript restarts.
+- Test malformed counts/lengths, unsupported versions/flags, oversized allocation/work claims,
+  overflow, truncation and trailing bytes with bounded fuzz/mutation runs. All 128-bit patterns
+  are valid field elements; do not invent an out-of-modulus scalar test. Preserve minimized,
+  deterministic regressions. A panic on external malformed input is a failure.
+- Apply the [test assertion rules](.agents/skills/RUST-RULES.md#tests). Show successful
+  decoding/shape validation before attributing rejection to algebra or authentication;
+  isolate later checks locally when earlier transcript failures can mask them.
+  Dummy backends, parser rejection, ignored tests and `Unimplemented` do not prove correctness.
+
+Keep synthetic whole-proof fixtures in testing and component vectors with their owners. Record
+schema/fixture version, generator revision/seed, exact dependency pins, field/basis/layout/profile,
+original/padded dimensions, canonical circuit/public/batch context, roots/claims, lengths/hashes
+and expected outcomes. Verifier fixtures need no witness; keep generation inputs separate.
+Generate replacements only through explicit reviewed prover-enabled maintenance after contracts
+freeze, with independent oracle checks and byte diffs. Verification tests never fetch, regenerate
+or silently skip fixtures, or invoke external witness generators. Missing/stale fixtures and hash
+mismatches fail. Apply loading limits even to intentionally malformed fixtures.
+
+Separate PCS and testing verifier-only suites must execute nonzero positive and negative cases.
+Testing's four targets are `integration`, `e2e`, `negative` and `verifier_fixtures`; gate generated
+cases/helpers on `prover`, keep fixture lanes enabled without it and prevent dev-dependency leaks.
+Run named ignored `slow_` E2E cases serially with recorded dimensions, seed/profile, resource budget
+and expected counts. Ordinary correctness tests must not be ignored. Report passed/failed/skipped
+counts by target and feature mode. Optional compile-fail checks for hidden state/native types and
+absent proving APIs supplement runtime tests; run absence checks in verifier-only mode.
+Cross-package CLI process tests need an explicitly built executable path.
+
+## Performance and measurements
+
+- Store one immutable shared matrix set with contiguous row-offset/index storage and borrowed
+  evaluation views. Do not clone matrices per batch or stage. Use typed slices/views and owned
+  buffers across crates, without serialization, RPC, boxed hot-loop dispatch or per-element
+  callbacks. Crate boundaries alone provide no speedup.
+- Field conversion costs O(P) and a native buffer; it is not zero-copy. Retain the tower table
+  while ring switching needs it. Distinguish peak/live/retained bytes, reusable capacity, native
+  allocations and commitment-state ownership. Report every repeated encoding/hash pass.
+- Measure circuit normalization/preprocessing, witness generation, public-input binding,
+  matrix work, each sumcheck, ring switching, conversion, commitment/opening, verification and
+  proof bytes separately. Record original/padded dimensions, nonzeros, revisions, toolchain,
+  features, hardware, threads, profile, commands and sampling method.
+- Vary batch size with the circuit fixed, then circuit size with batch fixed. Matrix storage is
+  `O(s+m+n)` for total nonzeros s and input wires n; matrix products cost `O(B*s)`. The shared
+  matrix terminal evaluation can be batch-independent, but the whole verifier is not: public
+  input reading, sumcheck rounds and PCS geometry still contribute. Include padding costs.
+- Measure cold `prove` and repeated `prove_with_workspace` for the same circuit/shape/profile.
+  Reuse reduces eligible allocations, not statement binding, changed-witness conversion or
+  per-proof algebra. Keep timing comparisons in benchmarks, not flaky unit-test thresholds.
+- After implementation, run both PCS and protocol benchmark targets with `prover`, under ordinary
+  release and the proposed `perf` profile. The latter inherits release with thin LTO, one codegen
+  unit and line-table debug info; compare runtime, peak memory, binary size and compile/link cost
+  using identical fixtures and threads. Do not force unsafe casts, blanket inlining or changed
+  panic behavior to compensate for crate boundaries. No speedup is implied before measurement.
+
+## Changes, review and reporting
+
+- Keep changes focused and preserve unrelated work, including untracked files. Read and compare
+  untracked deliverables directly because ordinary `git diff` can omit them; keep a temporary
+  before-edit copy when needed and use `git diff --no-index` for comparison and whitespace checks.
+- Discuss larger changes in an issue before implementation. Use a short kebab-case feature branch
+  from the default or maintainer-selected base and submit a PR against that base. Fetch/rebase
+  before review; coordinate before rewriting shared commits. Keep coherent commits, squash
+  fixups and use `type(optional-scope): description`.
+- Update affected documentation and meaningful behavior/recovery tests. Keep documentation within
+  100 columns where practical. Explain proof meaning, verification, API, encoding, assumptions
+  and performance changes separately from behavior-preserving refactors. PRs state the problem,
+  resulting behavior, validation, related issue and material limitations.
+- Follow Semantic Versioning; 0.1.0 interfaces are early-stage. User-visible changes need a
+  concise past-tense `Unreleased` change-log entry, with a PR link when available. Prefix breaking
+  entries with `[BREAKING]` and explain migration impact. Internal maintenance without user-visible
+  effects needs no entry. Keep entries unreleased until release preparation.
+- Bug reports include inputs/reproduction, expected/actual behavior, revision, OS, toolchain,
+  diagnostics and prior investigation. Feature proposals explain the use case, desired behavior
+  and alternatives.
+- Distinguish prescribed rules from configured enforcement and executed checks from intended
+  validation. Report failures, missing tools/configuration and deferred work explicitly. Never
+  present unexecuted acceptance criteria, upstream probes or borrowed test patterns as completed
+  protocol coverage.
