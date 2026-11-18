@@ -1,0 +1,14 @@
+pub fn select(flag: bool) -> u32 {
+    if flag { 1 } else { 2 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::select;
+
+    #[test]
+    fn covered_control() -> Result<(), Box<dyn std::error::Error>> {
+        assert_eq!(select(true), 1);
+        Ok(())
+    }
+}

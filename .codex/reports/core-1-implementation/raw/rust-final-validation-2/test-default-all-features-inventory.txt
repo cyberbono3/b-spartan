@@ -1,0 +1,5 @@
+0 tests, 0 benchmarks
+0 tests, 0 benchmarks
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (target/debug/deps/b_spartan-739f959920f02e05)
+   Doc-tests b_spartan

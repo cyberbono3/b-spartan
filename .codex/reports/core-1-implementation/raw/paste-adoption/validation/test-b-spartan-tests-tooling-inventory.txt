@@ -1,0 +1,30 @@
+0 tests, 0 benchmarks
+tests::existing_output_is_preserved: test
+tests::generated_bytes_match_frozen_vectors: test
+tests::output_argument_is_explicit_and_unique: test
+
+3 tests, 0 benchmarks
+command::tests::command_boundary_errors_are_structured: test
+command::tests::command_status_and_output_are_preserved: test
+command::tests::source_snapshot_covers_fields_and_tooling: test
+measure::tests::closure_regions_belong_to_named_owner: test
+measure::tests::duplicate_binary_regions_union_without_function_hit_inflation: test
+measure::tests::generic_source_and_invalid_filename_indices_reject: test
+measure::tests::incompatible_or_missing_regions_fail_closed: test
+measure::tests::typed_llvm_and_rca_inputs_preserve_function_boundaries: test
+measure::tests::workspace_sources_and_hashes_are_recorded: test
+policy::tests::current_workspace_policy_has_an_accepted_control: test
+policy::tests::lint_inheritance_and_feature_forwarding_are_checked: test
+policy::tests::private_external_and_wrong_pins_are_rejected: test
+validate::tests::test_inventory_and_skips_fail_closed: test
+validate::tests::test_output_preserves_counts_and_failures: test
+validate::tests::validation_rejects_missing_case_inventory: test
+
+15 tests, 0 benchmarks
+0 tests, 0 benchmarks
+   Compiling b-spartan-tests v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/testing)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.70s
+     Running unittests src/lib.rs (target/debug/deps/b_spartan_tests-6fca5903e9a7f0f9)
+     Running unittests ../core/tools/field_vectors.rs (target/debug/deps/field_vectors-8f830b5cbcb88ffc)
+     Running unittests tools/s1/main.rs (target/debug/deps/s1-45e4a6e997c76633)
+   Doc-tests b_spartan_tests

@@ -1,0 +1,39 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "p3-pastey-qualification"
+version = "0.0.0"
+edition = "2024"
+publish = false
+autotests = false
+autobenches = false
+autoexamples = false
+autobins = false
+
+[dependencies]
+p3-field = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }
+p3-binary-field = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }
+p3-baby-bear = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }
+p3-field-testing = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }
+p3-keccak = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }
+p3-symmetric = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }
+num-bigint = { version = "=0.5.1", default-features = false }
+rand = { version = "=0.10.4", default-features = false, features = ["std"] }
+proptest = { version = "=1.11.0", default-features = false, features = ["std"] }
+
+[[test]]
+name = "vectorized"
+path = "field/tests/vectorized_tests.rs"
+
+[[test]]
+name = "field"
+path = "binary-field/tests/field.rs"
+
+[[test]]
+name = "ghash"
+path = "binary-field/tests/ghash.rs"
+
+[[test]]
+name = "serialization"
+path = "binary-field/tests/serialization.rs"

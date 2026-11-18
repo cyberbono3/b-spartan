@@ -1,0 +1,324 @@
+{
+  "schema": "core-1-s1-sources-v1",
+  "baseline": "04810a3dce7f9d4b44fefa147c012df6b04481c4",
+  "contract": "core-1/s1-fields-v1",
+  "sources": [
+    {
+      "path": "AGENTS.md",
+      "sha256": "709b82472cfa8997cc65f493349be865b6996a2e3289e88d58bc51de5200e936",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "sha256": "d58f6df461c7c6fea0873b0c0536d64333803f02436dcbfbeeb2dffa829b1375",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": "Architecture.md",
+      "sha256": "548c6a88ee10dea3668f588c3d2d0b730b0dacacbc7d09564adce6963b2eafbc",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".agents/skills/RUST-RULES.md",
+      "sha256": "cbd32fc5f641ea927dd3df595d0b900c420a84563f2910cd10992e82631b0d54",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/impl/rust-rules.md",
+      "sha256": "6757b5f3cd78e9568405a3a992efa2c37ece595e78b38cb883b355da3320d566",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/impl/core-1.md",
+      "sha256": "3cdb48faeee0889433940e259d2145a1872f90ad94cf90bbb92f818a6775cfe7",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/plans/implement-core-1.md",
+      "sha256": "82812670358cbcfd22f8c8662c6c793709a51fbce3ee87b10796c6c98382e8ea",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/Spec.md",
+      "sha256": "5fffd6401fa5b9e1243354f969aad6897c59db098936013d9e8a3af12b570a38",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/plans/b1-req-finalize.md",
+      "sha256": "6fe949af97828cf974fa177e94ae3dd78bf936f796fcd6a707e3821c7e93a501",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/plans/b2-security-model-unblock-plan.md",
+      "sha256": "40594edbe8a743122f2da09b42c1db9fa37800e38dcbc4d0d518050cc8198c3f",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/plans/b3-transcript-wire-unblock-plan.md",
+      "sha256": "92abbf6da9f8f0c7f1a8e25d721871c454cc36b7402438478123fe3d7a8362ec",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/reports/b1-b2-b3-implementation-integration.md",
+      "sha256": "f5db069681bea366a27f93f9e4a15f085ddcaf7786c97fbd458edf942eba8fe0",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/audits/core-1-paper-audit.md",
+      "sha256": "37558bf5f414a18f67e77dcc9a60274abc8d96555efcf34eca5363c3dfa75d00",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/impl/pcs-2.md",
+      "sha256": "3f71169fbe7ae1eccee4b5f88480e21932ba7593cfde9320164ba575368aa2e1",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/impl/protcol-3.md",
+      "sha256": "3714699b6a5cedcdcece1b18169b5bcc0db275a65cf551f56edac62d237456fe",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/impl/testing-4.md",
+      "sha256": "9febe1175b5dd8ce5f9af00b3c0e8c071550ca8f38de3b1d597fcbbf195190d2",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/impl/benches-5.md",
+      "sha256": "537d89023a06c0feefe6fac75c7fba9f4b045168c7096acad2ba14478aef99d2",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/agents/CONTRACT.md",
+      "sha256": "f77b88e63ea201038e9aab7fb91be968385134c554cc1d5c16b9b59ab1648ef9",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/agents/plan-reviewer.md",
+      "sha256": "1da9f84af25908678c1e2ea741c651e2248bb07bb9841ecdd63e9a1cb5c0b1dd",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/agents/code-reviewer.md",
+      "sha256": "e973e3ab6b71c96e0b40b893d84858f77554c41194061c74c35b9d1e6d85ecb0",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/agents/my/code-reviewer.md",
+      "sha256": "9700351fd1d57bae8d466ace027be915329d52378cd94087173948956b176b06",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".codex/agents/my/security-reviewer.md",
+      "sha256": "1d5cef5535003ba33bfefedaf0854e9c76122b687727cb292f9abdd621a09969",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": "Cargo.toml",
+      "sha256": "6dd79e1d54551f951a78c1f3ecc2e0b1b0544dd3424812eb145d2c1bb58bb569",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": "rust-toolchain.toml",
+      "sha256": "3795912ae5b76b73b943969f1a30a44f2b06e83392ff1d4963bf70bab188c892",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "5f8d3a2f2c415215cd4b0e45975d2d7c5a636514715bacdee42198047eca0587",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": "src/main.rs",
+      "sha256": "c8e0583694bb1e0188dbe28fe0d65ac1130723c55f968b6262b906c147f72549",
+      "scope": "input snapshot before S1 code edits"
+    },
+    {
+      "path": "binary-field/Cargo.toml",
+      "repository": "https://github.com/Plonky3/Plonky3",
+      "revision": "0d803737b681774186cd283b1fd2d8e493655c82",
+      "sha256": "ad4cfc1a948889143ee8a317c85c529da0aee6cf3e76b0d0c7a7483073dfae1a",
+      "scope": "selected dependency source"
+    },
+    {
+      "path": "binary-field/src/tower.rs",
+      "repository": "https://github.com/Plonky3/Plonky3",
+      "revision": "0d803737b681774186cd283b1fd2d8e493655c82",
+      "sha256": "41f266ae6707aa41dda37f755a88ced08b583974b758933c0690f7037c6d7a42",
+      "scope": "selected dependency source"
+    },
+    {
+      "path": "binary-field/src/ghash.rs",
+      "repository": "https://github.com/Plonky3/Plonky3",
+      "revision": "0d803737b681774186cd283b1fd2d8e493655c82",
+      "sha256": "82d060a86e96883fae1fb7a0c3f9379c03e58cce2ece984313dfb9a2045584d1",
+      "scope": "selected dependency source"
+    },
+    {
+      "path": "binary-field/src/transcript.rs",
+      "repository": "https://github.com/Plonky3/Plonky3",
+      "revision": "0d803737b681774186cd283b1fd2d8e493655c82",
+      "sha256": "d6d92848cbe01b6a4b0b8c2b5ab56e616223f00242a0fb51e3e55153ecb35647",
+      "scope": "selected dependency source"
+    },
+    {
+      "path": "binary-field/src/challenger.rs",
+      "repository": "https://github.com/Plonky3/Plonky3",
+      "revision": "0d803737b681774186cd283b1fd2d8e493655c82",
+      "sha256": "75fefa2a3060dec8278e59609c282e134570a2f39bd524170bf0cdb4f69224a1",
+      "scope": "selected dependency source"
+    },
+    {
+      "path": "binary-field/src/clmul/basis.rs",
+      "repository": "https://github.com/Plonky3/Plonky3",
+      "revision": "0d803737b681774186cd283b1fd2d8e493655c82",
+      "sha256": "2becb4a33c6014f6e79b04f9f28aa17f266484b130078223f7d2955852893b3b",
+      "scope": "selected dependency source"
+    }
+  ],
+  "dependency_decisions": [
+    {
+      "id": "S1-D12",
+      "date": "2026-11-18",
+      "classification": "ENGINEERING CHOICE",
+      "authorization": "User explicitly requested apply fix after the minimal external P3 fork and pastey alias recommendation.",
+      "record": ".codex/reports/paste-remediation/adoption.md",
+      "previous_repository": "https://github.com/Plonky3/Plonky3",
+      "previous_revision": "0d803737b681774186cd283b1fd2d8e493655c82",
+      "repository": "https://github.com/cyberbono3/Plonky3",
+      "revision": "f09676cc247dca9ab257314ed89ae9284540a03f",
+      "tree": "127329c23e0f55fe327dd32ef05343d9fb3b5a55",
+      "change": {
+        "path": "Cargo.toml",
+        "sha256": "c7e53185bf1266d13a90234c2df8249e74777429616e2486dec09e871d7d31d5",
+        "scope": "Only change from exact upstream parent: replace paste 1.0.15 with pastey =0.2.3 under the paste dependency alias, default features disabled."
+      },
+      "replacement": {
+        "package": "pastey",
+        "version": "0.2.3",
+        "registry_checksum": "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4",
+        "repository": "https://github.com/AS1100K/pastey",
+        "revision": "c377d07c9d1a418e9922af59dc932736752a95cc"
+      },
+      "unchanged_sources": [
+        {
+          "path": "binary-field/Cargo.toml",
+          "sha256": "ad4cfc1a948889143ee8a317c85c529da0aee6cf3e76b0d0c7a7483073dfae1a"
+        },
+        {
+          "path": "binary-field/src/tower.rs",
+          "sha256": "41f266ae6707aa41dda37f755a88ced08b583974b758933c0690f7037c6d7a42"
+        },
+        {
+          "path": "binary-field/src/ghash.rs",
+          "sha256": "82d060a86e96883fae1fb7a0c3f9379c03e58cce2ece984313dfb9a2045584d1"
+        },
+        {
+          "path": "binary-field/src/transcript.rs",
+          "sha256": "d6d92848cbe01b6a4b0b8c2b5ab56e616223f00242a0fb51e3e55153ecb35647"
+        },
+        {
+          "path": "binary-field/src/challenger.rs",
+          "sha256": "75fefa2a3060dec8278e59609c282e134570a2f39bd524170bf0cdb4f69224a1"
+        },
+        {
+          "path": "binary-field/src/clmul/basis.rs",
+          "sha256": "2becb4a33c6014f6e79b04f9f28aa17f266484b130078223f7d2955852893b3b"
+        }
+      ],
+      "evidence_scope": "Original sources and updates above remain historical. Unchanged hashes were verified from the fetched adopted Git object; source equality does not establish compiled macro equivalence. Refreshed execution and independent review are recorded separately in core-1-implementation."
+    }
+  ],
+  "updates": [
+    {
+      "path": ".codex/plans/implement-core-1.md",
+      "sha256": "666a06fe4e0d834b4a9d883f912a5fa36c160d8242e798ad8a77db30c6e6610d",
+      "reason": "Execution status updated to locally implemented and BLOCKED by G3; governing scope and acceptance requirements unchanged. Final role reviews cover this status update."
+    },
+    {
+      "path": ".codex/plans/implement-core-1.md",
+      "sha256": "829f16155ed00d05d9e0bacb6a7504a6b07549faf3df8e8eccc4a2a23a023a17",
+      "reason": "User delivery constraint: no Python code in pushed changes; independent plan reviewer APPROVED this exact two-passage delta."
+    },
+    {
+      "path": ".codex/plans/implement-core-1.md",
+      "sha256": "659a4e497a1c58dc1d94d247a65eabd6e33f2677cdd7a34d242e6abe263678ae",
+      "reason": "User requires Rust replacements; independent plan reviewer APPROVED explicit maintenance binaries and optional tooling dependencies in the existing testing member."
+    },
+    {
+      "path": "AGENTS.md",
+      "sha256": "1761e9517f054ff16bf78a4152ef77a98d621bfb6c944635e2028ff46013943f",
+      "reason": "S1-D12 updates the normative P3 source/revision after explicit user authorization; the upstream parent and exact dependency-only delta remain explicit."
+    },
+    {
+      "path": "Architecture.md",
+      "sha256": "f335bde897e79928600a5603879175b946fb946e2ff3c0668603a895a62442c0",
+      "reason": "S1-D12 identifies the adopted fork and preserves the distinction between dependency qualification and protocol acceptance."
+    },
+    {
+      "path": ".codex/plans/implement-core-1.md",
+      "sha256": "f33ed9eeec43da466c0cd1423d37e5c10cb863629e90ed6777b559a84816fc2b",
+      "reason": "S1-D12 updates S1.A4 to the adopted immutable fork; refreshed validation, review and delivery gates remain pending. Prior status/review entries remain historical."
+    },
+    {
+      "path": ".codex/reports/b3-transcript-wire-evidence/contract-handoff.md",
+      "sha256": "ca181d0e74cf89396e0146ab964dea4b4b29ce2178faf3cc0c98ad36278678a4",
+      "reason": "S1-D12 updates the dependency identity without changing the provisional field contract or claiming compiled equivalence from source equality."
+    },
+    {
+      "path": ".codex/reports/b3-transcript-wire-evidence/representations.md",
+      "sha256": "23f97f217e07cf2f8325468a972553ecf95f3e9882cd70137005601cf8acbf1c",
+      "reason": "Preserve the original upstream source hashes and map the identical files to the adopted fork; old runtime receipts retain their original pin."
+    },
+    {
+      "path": ".codex/reports/b3-transcript-wire-evidence/decisions.md",
+      "sha256": "bfd79fb91b1858ad19d605c7687cc5a2c482c0a692547093153c34442abb132e",
+      "reason": "Record S1-D12 as the explicit dependency decision and retain S1-D10 as the historical advisory blocker; no policy waiver or runtime-profile approval."
+    },
+    {
+      "path": ".codex/reports/paste-remediation/adoption.md",
+      "sha256": "6d9adbd76472197123709458bef0fa9389fe6adbf6e16300927d6726abd961a5",
+      "reason": "Record authorized adoption, immutable fork/replacement provenance, unchanged source/fixture hashes and the pending refreshed validation boundary."
+    },
+    {
+      "path": ".codex/impl/core-1.md",
+      "sha256": "5aa647b81486d31f8c1aae8a441e5c9c2dd0ac4cba3a91b7ed01672d936b3b3a",
+      "reason": "S1-D12 supersedes the active core workstream's old normative P3 pin with the adopted fork/revision; retain the original upstream parent and historical evidence hashes."
+    },
+    {
+      "path": ".codex/impl/pcs-2.md",
+      "sha256": "fa9af2d820abedcb1302251fbac2327acf943c4f0289cb3a2b121054a03ca63d",
+      "reason": "S1-D12 aligns active PCS dependency guidance with the adopted P3 fork; the historical upstream parent, native-extension requirement and technical acceptance gates remain unchanged."
+    },
+    {
+      "path": ".codex/impl/protcol-3.md",
+      "sha256": "f3da52398926ff17ed9721e90601e05761dbaa3ca0987407ba323a48f55e9a54",
+      "reason": "S1-D12 aligns active protocol dependency guidance with the adopted P3 fork while preserving owner dependency rules and original research provenance."
+    },
+    {
+      "path": ".codex/impl/testing-4.md",
+      "sha256": "bfe7431f73d945a500c05312b9a12149f762133b8c863d706ad20e1a5d06d0e1",
+      "reason": "S1-D12 updates the active testing dependency instruction; existing fixture/evidence pins and hashes remain historical and fresh runs must record the actually executed identity."
+    },
+    {
+      "path": ".codex/plans/implement-core-1.md",
+      "sha256": "9a2d3cd85b52fcc15affb4a7a9fc925c3b39ccd05a73e868ea545a795a1f2423",
+      "reason": "Adopted-graph validation completed: all current checks pass; final independent review and delivery gates remain pending."
+    },
+    {
+      "path": ".codex/reports/paste-remediation/adoption.md",
+      "sha256": "66887d097302b4079bc1bb54b9f3dcd603551d11304027e561b683f224396a77",
+      "reason": "S1-D12 execution update records 62 application checks, 25 application tests, 41 focused upstream tests and 112 function measurements passing; historical decision bytes remain recorded above."
+    },
+    {
+      "path": ".codex/plans/implement-core-1.md",
+      "sha256": "c8d11060808079e7d287c03b417160de977ff1ed29368b3b2971fe819242cded",
+      "reason": "S1 accepted locally after all checks and independent reviews; READY_TO_PUSH records publication/readback still pending."
+    },
+    {
+      "path": ".codex/reports/paste-remediation/adoption.md",
+      "sha256": "1d6ae9363e9d56a2d0de0aa8592a06cc93607dedc7f739d9a8e49ea92e1156ad",
+      "reason": "Final independent implementation, staff and security reviews approved the adopted dependency graph; delivery remains separate."
+    }
+  ]
+}

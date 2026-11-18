@@ -1,0 +1,62 @@
+{
+  "schema": "core-1-s1-cases-v1",
+  "contract": "core-1/s1-fields-v1",
+  "target": "b-spartan-core/tests/field.rs",
+  "tests": [
+    "canonical_basis_bytes_match_frozen_vectors",
+    "generator_orientation_satisfies_tower_relations",
+    "every_basis_pair_preserves_addition_and_multiplication",
+    "edge_patterns_preserve_bytes_and_arithmetic",
+    "polynomial_oracle_matches_fixed_products",
+    "interpolation_nodes_are_selected_in_the_tower",
+    "incorrect_representation_controls_remain_distinguishable"
+  ],
+  "expected": {
+    "passed": 7,
+    "failed": 0,
+    "ignored": 0,
+    "filtered": 0
+  },
+  "tooling_tests": {
+    "s1": [
+      "command::tests::command_status_and_output_are_preserved",
+      "command::tests::command_boundary_errors_are_structured",
+      "command::tests::source_snapshot_covers_fields_and_tooling",
+      "policy::tests::private_external_and_wrong_pins_are_rejected",
+      "policy::tests::lint_inheritance_and_feature_forwarding_are_checked",
+      "policy::tests::current_workspace_policy_has_an_accepted_control",
+      "validate::tests::test_output_preserves_counts_and_failures",
+      "validate::tests::test_inventory_and_skips_fail_closed",
+      "validate::tests::validation_rejects_missing_case_inventory",
+      "measure::tests::duplicate_binary_regions_union_without_function_hit_inflation",
+      "measure::tests::incompatible_or_missing_regions_fail_closed",
+      "measure::tests::typed_llvm_and_rca_inputs_preserve_function_boundaries",
+      "measure::tests::generic_source_and_invalid_filename_indices_reject",
+      "measure::tests::workspace_sources_and_hashes_are_recorded",
+      "measure::tests::closure_regions_belong_to_named_owner"
+    ],
+    "field-vectors": [
+      "tests::generated_bytes_match_frozen_vectors",
+      "tests::output_argument_is_explicit_and_unique",
+      "tests::existing_output_is_preserved"
+    ]
+  },
+  "subcases": {
+    "basis_records": 128,
+    "generator_equations": 7,
+    "ordered_basis_pairs": 16384,
+    "edge_values": 10,
+    "ordered_edge_pairs": 100,
+    "fixed_polynomial_products": 3,
+    "interpolation_nodes": 4,
+    "interpolation_distinct_pairs": 6,
+    "representation_mismatch_controls": 2,
+    "wrong_node_construction_controls": 2
+  },
+  "fixture": {
+    "path": "crates/core/tests/fixtures/tower-ghash-v1.tsv",
+    "bytes": 13125,
+    "sha256": "2e2d0896b5456e1b0ad79eeb944e03bebc465e5b4963d175854924eebea8716a"
+  },
+  "scope": "Field tests, not proof fixtures. No invalid field patterns or parser error cases exist at fixed-array boundary."
+}

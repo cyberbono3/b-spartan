@@ -1,0 +1,1937 @@
+{
+  "schema": "core-1/s1-validation-v2",
+  "status": "FAIL",
+  "commands": [
+    {
+      "label": "tracked-lockfile",
+      "command": [
+        "git",
+        "ls-files",
+        "--error-unmatch",
+        "Cargo.lock"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/tracked-lockfile.txt",
+      "output_sha256": "3e503ffd2d2f0c135bc5d8c97cba5aff82676478d90cb002333ed9583b92c5a0"
+    },
+    {
+      "label": "rustc-version",
+      "command": [
+        "rustc",
+        "-Vv"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/rustc-version.txt",
+      "output_sha256": "e2211d4c0760a2a3b03eab88e42f8848952b7aa2ed649277a8fdbf3ce1838fd4"
+    },
+    {
+      "label": "cargo-version",
+      "command": [
+        "cargo",
+        "-V"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/cargo-version.txt",
+      "output_sha256": "9950bbb2d5c3417b1a068f0e81f6d3cac991a363193bdf2a22d447f5acf8b503"
+    },
+    {
+      "label": "deny-version",
+      "command": [
+        "cargo",
+        "deny",
+        "--version"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/deny-version.txt",
+      "output_sha256": "b77ef5a76973ead5abd3ffe5ba78af17a471e44d0bf2e66dd33c360407d380cc"
+    },
+    {
+      "label": "build",
+      "command": [
+        "cargo",
+        "build"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/build.txt",
+      "output_sha256": "02db5a66fa0c60ca8618bd08aac556eac4f3ec863e8630a0d353dba6a0f6e126"
+    },
+    {
+      "label": "format",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/format.txt",
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "label": "clippy",
+      "command": [
+        "cargo",
+        "clippy",
+        "--all-targets",
+        "--all-features",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/clippy.txt",
+      "output_sha256": "a5f4c585ee974ca44916ac30a98bbc189e067a7e0a6bc6d2e8d6bc525be724af"
+    },
+    {
+      "label": "clippy-workspace",
+      "command": [
+        "cargo",
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--all-features",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/clippy-workspace.txt",
+      "output_sha256": "ee1d3fffa2022e962e63e0dbe4d35c9c198450a20c29fc09030f635dbb38bfcd"
+    },
+    {
+      "label": "test-default-all-features-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "--all-features",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-default-all-features-inventory.txt",
+      "output_sha256": "2c77dfe271d01f39d200ef9e8a5fa8a238a69046a5f72da3221497393b3f3688"
+    },
+    {
+      "label": "test-default-all-features",
+      "command": [
+        "cargo",
+        "test",
+        "--all-features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-default-all-features.txt",
+      "output_sha256": "a396974bdb180f529feacffdbf1ef6024c9f5be3d9e08c7fb6396a1dd54b00e3"
+    },
+    {
+      "label": "deny",
+      "command": [
+        "cargo",
+        "deny",
+        "check"
+      ],
+      "environment": [],
+      "exit_code": 1,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/deny.txt",
+      "output_sha256": "2b4ae74a48f3188049231687a21a31c48ad85bfcef5043839aa62f601be9c1d2"
+    },
+    {
+      "label": "docs",
+      "command": [
+        "cargo",
+        "doc",
+        "--no-deps"
+      ],
+      "environment": [
+        [
+          "RUSTDOCFLAGS",
+          "-D warnings"
+        ]
+      ],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/docs.txt",
+      "output_sha256": "b7df2afaec879b88eaef9f242dccb2c28a5f78f69ddfcdf0cda14b40740d346f"
+    },
+    {
+      "label": "docs-workspace",
+      "command": [
+        "cargo",
+        "doc",
+        "--workspace",
+        "--all-features",
+        "--no-deps",
+        "--locked"
+      ],
+      "environment": [
+        [
+          "RUSTDOCFLAGS",
+          "-D warnings"
+        ]
+      ],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/docs-workspace.txt",
+      "output_sha256": "aa00d2465f6d469bdc4f909444dd9fd3b23b6ee9b58b0fb29968e1d7d97f6797"
+    },
+    {
+      "label": "check-verifier",
+      "command": [
+        "cargo",
+        "check",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/check-verifier.txt",
+      "output_sha256": "ee1d3fffa2022e962e63e0dbe4d35c9c198450a20c29fc09030f635dbb38bfcd"
+    },
+    {
+      "label": "test-b-spartan-core-verifier-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-core",
+        "--no-default-features",
+        "--locked",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-core-verifier-inventory.txt",
+      "output_sha256": "97ed89fd07e5537916621a177c5037cb3ad43e92b6ac8f366ec9a32b85716b18"
+    },
+    {
+      "label": "test-b-spartan-core-verifier",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-core",
+        "--no-default-features",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-core-verifier.txt",
+      "output_sha256": "6f5c16d0a42408af4b9a98d2db5faadcbc32fb942ebe2f42bc7ef57caeb34bf4"
+    },
+    {
+      "label": "clippy-b-spartan-core-verifier",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan-core",
+        "--no-default-features",
+        "--locked",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/clippy-b-spartan-core-verifier.txt",
+      "output_sha256": "8d34c0b380f8ef8e7ea4866c10a2a37b8718038d375fc9bdcc70fc361473f18b"
+    },
+    {
+      "label": "features-b-spartan-core-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-core",
+        "--no-default-features",
+        "--locked",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/features-b-spartan-core-verifier.txt",
+      "output_sha256": "9f870416b24da9f8c36dc7ac0ef485d4703908bc753e59612739227edccde63d"
+    },
+    {
+      "label": "resolved-features-b-spartan-core-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-core",
+        "--no-default-features",
+        "--locked",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/resolved-features-b-spartan-core-verifier.txt",
+      "output_sha256": "89804de4a74cae3a192dc2296e0a828c7c3b16c9d15ca846dbbd54916fe76242"
+    },
+    {
+      "label": "test-b-spartan-pcs-verifier-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-pcs-verifier-inventory.txt",
+      "output_sha256": "6ad946363970883cc90e007a554a45dd46e8cad247475ca1416b7d665778a6fd"
+    },
+    {
+      "label": "test-b-spartan-pcs-verifier",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-pcs-verifier.txt",
+      "output_sha256": "7e14841abd31c8d1586e2d5b072e13d9a2d8b6bd948f6a5062c7827c10091842"
+    },
+    {
+      "label": "clippy-b-spartan-pcs-verifier",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/clippy-b-spartan-pcs-verifier.txt",
+      "output_sha256": "37990f4bbcfd01010a88aee88751a5474e29c7c760b0862b275efeade7a39236"
+    },
+    {
+      "label": "features-b-spartan-pcs-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/features-b-spartan-pcs-verifier.txt",
+      "output_sha256": "b729056b8d83648372573eb081fce401735dabb4ad316771f4d41f2e811edf9a"
+    },
+    {
+      "label": "resolved-features-b-spartan-pcs-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/resolved-features-b-spartan-pcs-verifier.txt",
+      "output_sha256": "03c3a6b7825ccadfa8a9b25e0786864bc6cfe136516ce584eb8234b4e416887b"
+    },
+    {
+      "label": "test-b-spartan-pcs-prover-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-pcs-prover-inventory.txt",
+      "output_sha256": "554dd53cf72e64aeef777419282b09410b190ad0f783507c3819d59d31b4e66e"
+    },
+    {
+      "label": "test-b-spartan-pcs-prover",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-pcs-prover.txt",
+      "output_sha256": "59d28195f724c802d4fffcd1d837a6d300024db59e23a8823ab4edd7ff99210c"
+    },
+    {
+      "label": "clippy-b-spartan-pcs-prover",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/clippy-b-spartan-pcs-prover.txt",
+      "output_sha256": "3b1328226dc1b07a3ff1da7eb8ab68ac2119aa47807ac06f4078a76ce2d7e36f"
+    },
+    {
+      "label": "features-b-spartan-pcs-prover",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/features-b-spartan-pcs-prover.txt",
+      "output_sha256": "b729056b8d83648372573eb081fce401735dabb4ad316771f4d41f2e811edf9a"
+    },
+    {
+      "label": "resolved-features-b-spartan-pcs-prover",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/resolved-features-b-spartan-pcs-prover.txt",
+      "output_sha256": "5ffdec78ed721a3e5d70af765392ad683a0a661a17296613e1481ce89d63e9c7"
+    },
+    {
+      "label": "test-b-spartan-verifier-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-verifier-inventory.txt",
+      "output_sha256": "a52b6ac1bc4de5924436e20ba6b844e2e64fc86cf19ee504dc2cc1108f727c47"
+    },
+    {
+      "label": "test-b-spartan-verifier",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-verifier.txt",
+      "output_sha256": "ef939826f03b0ede8ec89909ae5e53f189bc319f9b9a204549dbb182f4cf0b79"
+    },
+    {
+      "label": "clippy-b-spartan-verifier",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/clippy-b-spartan-verifier.txt",
+      "output_sha256": "9ae2b074bf0a5a67098afeb7630d2d530ef1195789d722f02dc748bf63702cc7"
+    },
+    {
+      "label": "features-b-spartan-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/features-b-spartan-verifier.txt",
+      "output_sha256": "c4c3999dd00285d0b52ce9855580dc2507e9e67e1e86872bb684d544f946fd6a"
+    },
+    {
+      "label": "resolved-features-b-spartan-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/resolved-features-b-spartan-verifier.txt",
+      "output_sha256": "e1e4d8fcc2ec9b4c9ec2f38cb09ea6e9c294bc17c4db215d1a3aa18cebcad448"
+    },
+    {
+      "label": "test-b-spartan-prover-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-prover-inventory.txt",
+      "output_sha256": "ed69800edc3479734242bc0c207b3b63e0f8057d5e0bd4c82aa4bba7f75ccaba"
+    },
+    {
+      "label": "test-b-spartan-prover",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-prover.txt",
+      "output_sha256": "0f21b4b7bf760eec13d1ce1a12af8efe4709e8c1e49754ab96ab75ac023f9633"
+    },
+    {
+      "label": "clippy-b-spartan-prover",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/clippy-b-spartan-prover.txt",
+      "output_sha256": "a8cb0ea956bcd15588eda2ab173d7545ec3beb7ffe71b5510f4e27c3a8e9fdb6"
+    },
+    {
+      "label": "features-b-spartan-prover",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/features-b-spartan-prover.txt",
+      "output_sha256": "c4c3999dd00285d0b52ce9855580dc2507e9e67e1e86872bb684d544f946fd6a"
+    },
+    {
+      "label": "resolved-features-b-spartan-prover",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/resolved-features-b-spartan-prover.txt",
+      "output_sha256": "205350e0e40429648d637d76b3aaf14fa707a452dae13ed67a80169677069a0c"
+    },
+    {
+      "label": "test-b-spartan-tests-verifier-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-tests-verifier-inventory.txt",
+      "output_sha256": "7ce80f9209c4a166c1982ddf1bdee37decedbd3d52bb7925d926fe2cbd70725b"
+    },
+    {
+      "label": "test-b-spartan-tests-verifier",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-tests-verifier.txt",
+      "output_sha256": "2495ba14a19fb05e7427a4ee5b808bbc488ef6c308e565fc2f9445b75f654c20"
+    },
+    {
+      "label": "clippy-b-spartan-tests-verifier",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/clippy-b-spartan-tests-verifier.txt",
+      "output_sha256": "4cf4765feb0d3ddceb59a2363a181a2ae275d213901e66cb0dbc08a09cfa0559"
+    },
+    {
+      "label": "features-b-spartan-tests-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/features-b-spartan-tests-verifier.txt",
+      "output_sha256": "4b5cac2da1ecef412821bd8579af786f4631403503c2842c7c0f406452f98e06"
+    },
+    {
+      "label": "resolved-features-b-spartan-tests-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/resolved-features-b-spartan-tests-verifier.txt",
+      "output_sha256": "bc45695a19749aa4974de5911a82662872520044dd6cc64fe3c11571707424d4"
+    },
+    {
+      "label": "test-b-spartan-tests-prover-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-tests-prover-inventory.txt",
+      "output_sha256": "4840743fb17d56591dd6d172700fd571630e8825df375b60536ed80846a0f348"
+    },
+    {
+      "label": "test-b-spartan-tests-prover",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-tests-prover.txt",
+      "output_sha256": "ed791e20d3394b9384e62181d2c995d1b8e7c2baca90b6be9f304e165d08fbf0"
+    },
+    {
+      "label": "clippy-b-spartan-tests-prover",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/clippy-b-spartan-tests-prover.txt",
+      "output_sha256": "7a51d73132ee2b92af01f7cfda21ee2a1a598f8433ef2787098970dc677e595e"
+    },
+    {
+      "label": "features-b-spartan-tests-prover",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/features-b-spartan-tests-prover.txt",
+      "output_sha256": "4b5cac2da1ecef412821bd8579af786f4631403503c2842c7c0f406452f98e06"
+    },
+    {
+      "label": "resolved-features-b-spartan-tests-prover",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/resolved-features-b-spartan-tests-prover.txt",
+      "output_sha256": "227a119b683130ca8157593f25bd1e8bf62c39792afa95fc9c578aaada3df205"
+    },
+    {
+      "label": "test-b-spartan-tests-tooling-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "tooling",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-tests-tooling-inventory.txt",
+      "output_sha256": "2e1859f17189e468eea0592b31cb403c5a7df1c82047a0fcbbfe2e7135d4dac3"
+    },
+    {
+      "label": "test-b-spartan-tests-tooling",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "tooling"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-b-spartan-tests-tooling.txt",
+      "output_sha256": "5be27c7ae7817174712cd031143df543f626dea5a8724506f2f9dbf080c1e9a0"
+    },
+    {
+      "label": "clippy-b-spartan-tests-tooling",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "tooling",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/clippy-b-spartan-tests-tooling.txt",
+      "output_sha256": "6e48f91ae100cca028220c81d37e820c21aba3c267a8ea689fc4c470626b3708"
+    },
+    {
+      "label": "features-b-spartan-tests-tooling",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "tooling",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/features-b-spartan-tests-tooling.txt",
+      "output_sha256": "e40fca36f6c004deea9b658478301058f0736e10b0026f8e932362368d723f5f"
+    },
+    {
+      "label": "resolved-features-b-spartan-tests-tooling",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "tooling",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/resolved-features-b-spartan-tests-tooling.txt",
+      "output_sha256": "f74c908c503ab9298455a1a9c4d2e4d36d0855c97f1c10aaa30c941d0efdd56a"
+    },
+    {
+      "label": "test-workspace-prover-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--features",
+        "b-spartan-tests/prover",
+        "--locked",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-workspace-prover-inventory.txt",
+      "output_sha256": "e3d4658d6a760fd4599c63421c898256cdb1877c49054c9f825c75642fff6715"
+    },
+    {
+      "label": "test-workspace-prover",
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--features",
+        "b-spartan-tests/prover",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-workspace-prover.txt",
+      "output_sha256": "0cbc811abb2ebd0abcc706dcb53445216483cf9db5c3e2bbdc22a481fef360f0"
+    },
+    {
+      "label": "test-workspace-all-features-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--all-features",
+        "--locked",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-workspace-all-features-inventory.txt",
+      "output_sha256": "935456cf92e9532a7fd1eab772eb3fa2f28959a811e90628527c645aecb0379e"
+    },
+    {
+      "label": "test-workspace-all-features",
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--all-features",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/test-workspace-all-features.txt",
+      "output_sha256": "c9ed232fccb04eb2582f9cbaf886fcc2d2899d69b81da4945aee79b75eca21e9"
+    },
+    {
+      "label": "doctests-workspace-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--all-features",
+        "--doc",
+        "--locked",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/doctests-workspace-inventory.txt",
+      "output_sha256": "0629ae8bdb4d0f87f26c28d97482d22f8c7cf792676711e200e487097d1f0488"
+    },
+    {
+      "label": "doctests-workspace",
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--all-features",
+        "--doc",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/doctests-workspace.txt",
+      "output_sha256": "401de56b2ae702cc21f63b079689b1024e82ae6046597415ece10cd1e2ed5090"
+    },
+    {
+      "label": "duplicates",
+      "command": [
+        "cargo",
+        "tree",
+        "--duplicates"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/duplicates.txt",
+      "output_sha256": "4dc8e4fe7f86c681d8b81d94c4e76a3dda13457f37def5513d5850195a7778f6"
+    },
+    {
+      "label": "metadata",
+      "command": [
+        "cargo",
+        "metadata",
+        "--format-version",
+        "1",
+        "--all-features",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/metadata.txt",
+      "output_sha256": "4c23df69dbb8e8c1c7d1e3b250230eb11fa31c9847545f2827a61a5e09ca1cf6"
+    }
+  ],
+  "tests": [
+    {
+      "lane": "test-default-all-features",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan-739f959920f02e05)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-core-verifier",
+      "expected_names": [
+        "canonical_basis_bytes_match_frozen_vectors",
+        "edge_patterns_preserve_bytes_and_arithmetic",
+        "every_basis_pair_preserves_addition_and_multiplication",
+        "generator_orientation_satisfies_tower_relations",
+        "incorrect_representation_controls_remain_distinguishable",
+        "interpolation_nodes_are_selected_in_the_tower",
+        "polynomial_oracle_matches_fixed_products"
+      ],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_core-ab70c1222e318173)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "tests/field.rs (target/debug/deps/field-f60a3ecf5e322cce)",
+          "passed": 7,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": [
+            {
+              "name": "generator_orientation_satisfies_tower_relations",
+              "outcome": "Passed"
+            },
+            {
+              "name": "polynomial_oracle_matches_fixed_products",
+              "outcome": "Passed"
+            },
+            {
+              "name": "incorrect_representation_controls_remain_distinguishable",
+              "outcome": "Passed"
+            },
+            {
+              "name": "interpolation_nodes_are_selected_in_the_tower",
+              "outcome": "Passed"
+            },
+            {
+              "name": "canonical_basis_bytes_match_frozen_vectors",
+              "outcome": "Passed"
+            },
+            {
+              "name": "edge_patterns_preserve_bytes_and_arithmetic",
+              "outcome": "Passed"
+            },
+            {
+              "name": "every_basis_pair_preserves_addition_and_multiplication",
+              "outcome": "Passed"
+            }
+          ]
+        },
+        {
+          "target": "b_spartan_core",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-pcs-verifier",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_pcs-a52d962e4c8623ef)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_pcs",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-pcs-prover",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_pcs-d7f836ef15baffdd)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_pcs",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-verifier",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan-b9b773c26542c7fd)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-prover",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan-460a9e9d0241fc51)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-tests-verifier",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_tests-9394defeec36f436)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_tests",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-tests-prover",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_tests-a402c204ebdaa2a9)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_tests",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-tests-tooling",
+      "expected_names": [
+        "command::tests::command_boundary_errors_are_structured",
+        "command::tests::command_status_and_output_are_preserved",
+        "command::tests::source_snapshot_covers_fields_and_tooling",
+        "measure::tests::closure_regions_belong_to_named_owner",
+        "measure::tests::duplicate_binary_regions_union_without_function_hit_inflation",
+        "measure::tests::generic_source_and_invalid_filename_indices_reject",
+        "measure::tests::incompatible_or_missing_regions_fail_closed",
+        "measure::tests::typed_llvm_and_rca_inputs_preserve_function_boundaries",
+        "measure::tests::workspace_sources_and_hashes_are_recorded",
+        "policy::tests::current_workspace_policy_has_an_accepted_control",
+        "policy::tests::lint_inheritance_and_feature_forwarding_are_checked",
+        "policy::tests::private_external_and_wrong_pins_are_rejected",
+        "tests::existing_output_is_preserved",
+        "tests::generated_bytes_match_frozen_vectors",
+        "tests::output_argument_is_explicit_and_unique",
+        "validate::tests::test_inventory_and_skips_fail_closed",
+        "validate::tests::test_output_preserves_counts_and_failures",
+        "validate::tests::validation_rejects_missing_case_inventory"
+      ],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_tests-14e93160a3ac46aa)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "unittests ../core/tools/field_vectors.rs (target/debug/deps/field_vectors-b8715a682b7dbc3b)",
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": [
+            {
+              "name": "tests::output_argument_is_explicit_and_unique",
+              "outcome": "Passed"
+            },
+            {
+              "name": "tests::generated_bytes_match_frozen_vectors",
+              "outcome": "Passed"
+            },
+            {
+              "name": "tests::existing_output_is_preserved",
+              "outcome": "Passed"
+            }
+          ]
+        },
+        {
+          "target": "unittests tools/s1/main.rs (target/debug/deps/s1-343de2c92dd9f75a)",
+          "passed": 15,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": [
+            {
+              "name": "measure::tests::incompatible_or_missing_regions_fail_closed",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::closure_regions_belong_to_named_owner",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::duplicate_binary_regions_union_without_function_hit_inflation",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::typed_llvm_and_rca_inputs_preserve_function_boundaries",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::generic_source_and_invalid_filename_indices_reject",
+              "outcome": "Passed"
+            },
+            {
+              "name": "policy::tests::private_external_and_wrong_pins_are_rejected",
+              "outcome": "Passed"
+            },
+            {
+              "name": "policy::tests::lint_inheritance_and_feature_forwarding_are_checked",
+              "outcome": "Passed"
+            },
+            {
+              "name": "validate::tests::test_output_preserves_counts_and_failures",
+              "outcome": "Passed"
+            },
+            {
+              "name": "validate::tests::validation_rejects_missing_case_inventory",
+              "outcome": "Passed"
+            },
+            {
+              "name": "policy::tests::current_workspace_policy_has_an_accepted_control",
+              "outcome": "Passed"
+            },
+            {
+              "name": "command::tests::command_boundary_errors_are_structured",
+              "outcome": "Passed"
+            },
+            {
+              "name": "command::tests::source_snapshot_covers_fields_and_tooling",
+              "outcome": "Passed"
+            },
+            {
+              "name": "validate::tests::test_inventory_and_skips_fail_closed",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::workspace_sources_and_hashes_are_recorded",
+              "outcome": "Passed"
+            },
+            {
+              "name": "command::tests::command_status_and_output_are_preserved",
+              "outcome": "Passed"
+            }
+          ]
+        },
+        {
+          "target": "b_spartan_tests",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-workspace-prover",
+      "expected_names": [
+        "canonical_basis_bytes_match_frozen_vectors",
+        "edge_patterns_preserve_bytes_and_arithmetic",
+        "every_basis_pair_preserves_addition_and_multiplication",
+        "generator_orientation_satisfies_tower_relations",
+        "incorrect_representation_controls_remain_distinguishable",
+        "interpolation_nodes_are_selected_in_the_tower",
+        "polynomial_oracle_matches_fixed_products"
+      ],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan-63f45ee41691cdce)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_core-50a4f0b4982dca22)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "tests/field.rs (target/debug/deps/field-83f6aa8b786c2faf)",
+          "passed": 7,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": [
+            {
+              "name": "generator_orientation_satisfies_tower_relations",
+              "outcome": "Passed"
+            },
+            {
+              "name": "incorrect_representation_controls_remain_distinguishable",
+              "outcome": "Passed"
+            },
+            {
+              "name": "interpolation_nodes_are_selected_in_the_tower",
+              "outcome": "Passed"
+            },
+            {
+              "name": "polynomial_oracle_matches_fixed_products",
+              "outcome": "Passed"
+            },
+            {
+              "name": "canonical_basis_bytes_match_frozen_vectors",
+              "outcome": "Passed"
+            },
+            {
+              "name": "edge_patterns_preserve_bytes_and_arithmetic",
+              "outcome": "Passed"
+            },
+            {
+              "name": "every_basis_pair_preserves_addition_and_multiplication",
+              "outcome": "Passed"
+            }
+          ]
+        },
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_pcs-9577287132b58b46)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_tests-8ed8b2bb8a09ab58)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_core",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_pcs",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_tests",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-workspace-all-features",
+      "expected_names": [
+        "canonical_basis_bytes_match_frozen_vectors",
+        "command::tests::command_boundary_errors_are_structured",
+        "command::tests::command_status_and_output_are_preserved",
+        "command::tests::source_snapshot_covers_fields_and_tooling",
+        "edge_patterns_preserve_bytes_and_arithmetic",
+        "every_basis_pair_preserves_addition_and_multiplication",
+        "generator_orientation_satisfies_tower_relations",
+        "incorrect_representation_controls_remain_distinguishable",
+        "interpolation_nodes_are_selected_in_the_tower",
+        "measure::tests::closure_regions_belong_to_named_owner",
+        "measure::tests::duplicate_binary_regions_union_without_function_hit_inflation",
+        "measure::tests::generic_source_and_invalid_filename_indices_reject",
+        "measure::tests::incompatible_or_missing_regions_fail_closed",
+        "measure::tests::typed_llvm_and_rca_inputs_preserve_function_boundaries",
+        "measure::tests::workspace_sources_and_hashes_are_recorded",
+        "policy::tests::current_workspace_policy_has_an_accepted_control",
+        "policy::tests::lint_inheritance_and_feature_forwarding_are_checked",
+        "policy::tests::private_external_and_wrong_pins_are_rejected",
+        "polynomial_oracle_matches_fixed_products",
+        "tests::existing_output_is_preserved",
+        "tests::generated_bytes_match_frozen_vectors",
+        "tests::output_argument_is_explicit_and_unique",
+        "validate::tests::test_inventory_and_skips_fail_closed",
+        "validate::tests::test_output_preserves_counts_and_failures",
+        "validate::tests::validation_rejects_missing_case_inventory"
+      ],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan-06617d7f98cdaf08)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_core-ddadc826883b87b2)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "tests/field.rs (target/debug/deps/field-c697943193796148)",
+          "passed": 7,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": [
+            {
+              "name": "polynomial_oracle_matches_fixed_products",
+              "outcome": "Passed"
+            },
+            {
+              "name": "generator_orientation_satisfies_tower_relations",
+              "outcome": "Passed"
+            },
+            {
+              "name": "incorrect_representation_controls_remain_distinguishable",
+              "outcome": "Passed"
+            },
+            {
+              "name": "interpolation_nodes_are_selected_in_the_tower",
+              "outcome": "Passed"
+            },
+            {
+              "name": "canonical_basis_bytes_match_frozen_vectors",
+              "outcome": "Passed"
+            },
+            {
+              "name": "edge_patterns_preserve_bytes_and_arithmetic",
+              "outcome": "Passed"
+            },
+            {
+              "name": "every_basis_pair_preserves_addition_and_multiplication",
+              "outcome": "Passed"
+            }
+          ]
+        },
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_pcs-852b5344a9aab0b9)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_tests-63ee3d3f5c09c5a5)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "unittests ../core/tools/field_vectors.rs (target/debug/deps/field_vectors-2dd44f4fe23de830)",
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": [
+            {
+              "name": "tests::output_argument_is_explicit_and_unique",
+              "outcome": "Passed"
+            },
+            {
+              "name": "tests::generated_bytes_match_frozen_vectors",
+              "outcome": "Passed"
+            },
+            {
+              "name": "tests::existing_output_is_preserved",
+              "outcome": "Passed"
+            }
+          ]
+        },
+        {
+          "target": "unittests tools/s1/main.rs (target/debug/deps/s1-1707ff82536e50ae)",
+          "passed": 15,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": [
+            {
+              "name": "measure::tests::incompatible_or_missing_regions_fail_closed",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::duplicate_binary_regions_union_without_function_hit_inflation",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::closure_regions_belong_to_named_owner",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::typed_llvm_and_rca_inputs_preserve_function_boundaries",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::generic_source_and_invalid_filename_indices_reject",
+              "outcome": "Passed"
+            },
+            {
+              "name": "policy::tests::lint_inheritance_and_feature_forwarding_are_checked",
+              "outcome": "Passed"
+            },
+            {
+              "name": "policy::tests::private_external_and_wrong_pins_are_rejected",
+              "outcome": "Passed"
+            },
+            {
+              "name": "validate::tests::test_output_preserves_counts_and_failures",
+              "outcome": "Passed"
+            },
+            {
+              "name": "policy::tests::current_workspace_policy_has_an_accepted_control",
+              "outcome": "Passed"
+            },
+            {
+              "name": "validate::tests::validation_rejects_missing_case_inventory",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::workspace_sources_and_hashes_are_recorded",
+              "outcome": "Passed"
+            },
+            {
+              "name": "command::tests::command_boundary_errors_are_structured",
+              "outcome": "Passed"
+            },
+            {
+              "name": "command::tests::source_snapshot_covers_fields_and_tooling",
+              "outcome": "Passed"
+            },
+            {
+              "name": "validate::tests::test_inventory_and_skips_fail_closed",
+              "outcome": "Passed"
+            },
+            {
+              "name": "command::tests::command_status_and_output_are_preserved",
+              "outcome": "Passed"
+            }
+          ]
+        },
+        {
+          "target": "b_spartan",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_core",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_pcs",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_tests",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "doctests-workspace",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "b_spartan",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_core",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_pcs",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_tests",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    }
+  ],
+  "failures": [
+    {
+      "Command": {
+        "label": "deny",
+        "exit_code": 1
+      }
+    }
+  ],
+  "policy_findings": [],
+  "sources": [
+    {
+      "path": ".codex/reports/core-1-implementation/cases.json",
+      "sha256": "c763cb28a2aec2a6d3ee94e6d966b5b43cda249329cd747ec1ca45c64ab74d98"
+    },
+    {
+      "path": "Cargo.lock",
+      "sha256": "510b2fc718b68b61ce62ac0fe4650064561a8359b2424ec3cfb187d6e259f1e4"
+    },
+    {
+      "path": "Cargo.toml",
+      "sha256": "e37c5d908dbfba651804ae2c2e031469cd2a41da59e003d44c6f1ca48b238016"
+    },
+    {
+      "path": "crates/core/Cargo.toml",
+      "sha256": "fac2a9dd2a0c0c8c671d5c8ca4c670d5c18e1a2a9efba9a4f2a9d25098bfc0a7"
+    },
+    {
+      "path": "crates/core/src/field.rs",
+      "sha256": "1e3458f810f27a85ff59002de4f52b2c29f40acced0c333ae8b3ec412e60a226"
+    },
+    {
+      "path": "crates/core/src/lib.rs",
+      "sha256": "1850535f79788db2bfd3d6230892d4bfc54ab4a04692b75ccfed70c758809fa7"
+    },
+    {
+      "path": "crates/core/tests/field.rs",
+      "sha256": "483663de5b63ee34bcc6dd477c7f41139e48a12d4817129d7d75e49cffe91ee4"
+    },
+    {
+      "path": "crates/core/tests/fixtures/tower-ghash-v1.tsv",
+      "sha256": "2e2d0896b5456e1b0ad79eeb944e03bebc465e5b4963d175854924eebea8716a"
+    },
+    {
+      "path": "crates/core/tools/field_vectors.rs",
+      "sha256": "d84d19b74f424462f64dcf00da54b037e565b1522de4b84fb85714201962a483"
+    },
+    {
+      "path": "crates/pcs/Cargo.toml",
+      "sha256": "ab252f4be82b06bd38ed383c2ec334d6d57ae5ad9fbf5e930cb835dd4e4c61ef"
+    },
+    {
+      "path": "crates/pcs/src/lib.rs",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "crates/protocol/Cargo.toml",
+      "sha256": "07c878ec2a5a8e8e5c0b00d1e0a58a66c7876228cdc88bcc3523f55386324fa2"
+    },
+    {
+      "path": "crates/protocol/src/lib.rs",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "crates/testing/Cargo.toml",
+      "sha256": "0a1c0d06589d0b47090586d135c1b1bf9fe08cb70b81b654d339d17420f313b0"
+    },
+    {
+      "path": "crates/testing/src/lib.rs",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "crates/testing/tools/s1/command.rs",
+      "sha256": "8eaa0738a9b5efb233fbe5927c173057a52daf70a8444320108517c0d2ef92d9"
+    },
+    {
+      "path": "crates/testing/tools/s1/main.rs",
+      "sha256": "c6d5917f72b0a7a005511b3d14bd9c1751b4041534ae38278bbd9905b667aeee"
+    },
+    {
+      "path": "crates/testing/tools/s1/measure.rs",
+      "sha256": "585a530cd57097400c8d336832b52682abff4d2f3b27890bab289646817c9f76"
+    },
+    {
+      "path": "crates/testing/tools/s1/policy.rs",
+      "sha256": "efc5127cc8ba25d819166c6c6ef4ec865aa6f96011989ab0ab98eccbae453924"
+    },
+    {
+      "path": "crates/testing/tools/s1/validate.rs",
+      "sha256": "fecbc45c387478b2cbaa8960e428a89f6717efba4a84f6f4398aaef8d2d05e2e"
+    },
+    {
+      "path": "deny.toml",
+      "sha256": "46632f2628f282e61dcaaf8f3603bb6b79d6fa3eac15d37ee780cc58dcd87bdd"
+    },
+    {
+      "path": "rust-toolchain.toml",
+      "sha256": "3795912ae5b76b73b943969f1a30a44f2b06e83392ff1d4963bf70bab188c892"
+    },
+    {
+      "path": "scripts/README.md",
+      "sha256": "156494d4ece79db8814a9b70ee78505b2ad94f071dbbbe214b3faa3ea1bdeda0"
+    }
+  ],
+  "interruption": null
+}

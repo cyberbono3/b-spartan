@@ -1,0 +1,6 @@
+0 tests, 0 benchmarks
+0 tests, 0 benchmarks
+   Compiling b-spartan v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/protocol)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
+     Running unittests src/lib.rs (target/debug/deps/b_spartan-460a9e9d0241fc51)
+   Doc-tests b_spartan

@@ -1,0 +1,1930 @@
+{
+  "schema": "core-1/s1-validation-v2",
+  "status": "PASS",
+  "commands": [
+    {
+      "label": "tracked-lockfile",
+      "command": [
+        "git",
+        "ls-files",
+        "--error-unmatch",
+        "Cargo.lock"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/tracked-lockfile.txt",
+      "output_sha256": "3e503ffd2d2f0c135bc5d8c97cba5aff82676478d90cb002333ed9583b92c5a0"
+    },
+    {
+      "label": "rustc-version",
+      "command": [
+        "rustc",
+        "-Vv"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/rustc-version.txt",
+      "output_sha256": "e2211d4c0760a2a3b03eab88e42f8848952b7aa2ed649277a8fdbf3ce1838fd4"
+    },
+    {
+      "label": "cargo-version",
+      "command": [
+        "cargo",
+        "-V"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/cargo-version.txt",
+      "output_sha256": "9950bbb2d5c3417b1a068f0e81f6d3cac991a363193bdf2a22d447f5acf8b503"
+    },
+    {
+      "label": "deny-version",
+      "command": [
+        "cargo",
+        "deny",
+        "--version"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/deny-version.txt",
+      "output_sha256": "b77ef5a76973ead5abd3ffe5ba78af17a471e44d0bf2e66dd33c360407d380cc"
+    },
+    {
+      "label": "build",
+      "command": [
+        "cargo",
+        "build"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/build.txt",
+      "output_sha256": "440f4ae7d2af21c4fa4f50e0b3754242acfd8c57ac1de8464e0429d248e84739"
+    },
+    {
+      "label": "format",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/format.txt",
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "label": "clippy",
+      "command": [
+        "cargo",
+        "clippy",
+        "--all-targets",
+        "--all-features",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/clippy.txt",
+      "output_sha256": "7d3e316824848f9bca2ff1f66b51a5e668a61ebd203ef44d21f78f17df97d250"
+    },
+    {
+      "label": "clippy-workspace",
+      "command": [
+        "cargo",
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--all-features",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/clippy-workspace.txt",
+      "output_sha256": "f334389245e7d94c5908802554371c5433df1e20852eeba6deefbf70c52884fb"
+    },
+    {
+      "label": "test-default-all-features-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "--all-features",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-default-all-features-inventory.txt",
+      "output_sha256": "09c3baaa72eb121c20bce221bbe38efb721c2a6a6693d1c24b614f9e685fe6d6"
+    },
+    {
+      "label": "test-default-all-features",
+      "command": [
+        "cargo",
+        "test",
+        "--all-features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-default-all-features.txt",
+      "output_sha256": "fdf8e690193c553386f71a2bb4bdff1dbb948505950baf49773f7c0d94e2cd03"
+    },
+    {
+      "label": "deny",
+      "command": [
+        "cargo",
+        "deny",
+        "check"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/deny.txt",
+      "output_sha256": "f1a0fca39d4280363937aabd77783990ea6480bd9ca257816de3b68fc8efa845"
+    },
+    {
+      "label": "docs",
+      "command": [
+        "cargo",
+        "doc",
+        "--no-deps"
+      ],
+      "environment": [
+        [
+          "RUSTDOCFLAGS",
+          "-D warnings"
+        ]
+      ],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/docs.txt",
+      "output_sha256": "116e30f17011cb414139d877f8fb6c1e242f433622c5feb0bbd9efc0c0b46c2b"
+    },
+    {
+      "label": "docs-workspace",
+      "command": [
+        "cargo",
+        "doc",
+        "--workspace",
+        "--all-features",
+        "--no-deps",
+        "--locked"
+      ],
+      "environment": [
+        [
+          "RUSTDOCFLAGS",
+          "-D warnings"
+        ]
+      ],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/docs-workspace.txt",
+      "output_sha256": "ec1830efeb55ec7baa19a16df5bfd7ba715c2da5dcfe0a192b9add84bcfa8d0e"
+    },
+    {
+      "label": "check-verifier",
+      "command": [
+        "cargo",
+        "check",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/check-verifier.txt",
+      "output_sha256": "710cf6c697a15957ef5d4797f34f24f3f743ed28b1d5c89fca512526f9599215"
+    },
+    {
+      "label": "test-b-spartan-core-verifier-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-core",
+        "--no-default-features",
+        "--locked",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-core-verifier-inventory.txt",
+      "output_sha256": "e180c9fb9705427d3b483865aab0b527badb91edd392340a8ddc5d58a9e5272b"
+    },
+    {
+      "label": "test-b-spartan-core-verifier",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-core",
+        "--no-default-features",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-core-verifier.txt",
+      "output_sha256": "f971d80f8dd215b3f886f799439d6d8b9250e31e20bd231801be0e075eacf21b"
+    },
+    {
+      "label": "clippy-b-spartan-core-verifier",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan-core",
+        "--no-default-features",
+        "--locked",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/clippy-b-spartan-core-verifier.txt",
+      "output_sha256": "8e301d233a77e7a97a349525ff641be841f091c16ba2c91e76398cf7b3359303"
+    },
+    {
+      "label": "features-b-spartan-core-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-core",
+        "--no-default-features",
+        "--locked",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/features-b-spartan-core-verifier.txt",
+      "output_sha256": "aba80273aa1d7871100380aaf7c4df6c784b7ed8c2d746e4f3e869bfd2691d4f"
+    },
+    {
+      "label": "resolved-features-b-spartan-core-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-core",
+        "--no-default-features",
+        "--locked",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/resolved-features-b-spartan-core-verifier.txt",
+      "output_sha256": "e97e31844b17336665d666c0e2777db04d8b3e75d7e315224450d5d3b5078a8f"
+    },
+    {
+      "label": "test-b-spartan-pcs-verifier-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-pcs-verifier-inventory.txt",
+      "output_sha256": "f9b564838fd22014ba6417fb013a4efa67cb150efc6a92709626cc5a90916f28"
+    },
+    {
+      "label": "test-b-spartan-pcs-verifier",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-pcs-verifier.txt",
+      "output_sha256": "e48342080646f62b09fe15a219056f6dc71ce3fabc7f316e870942d3c6c88b89"
+    },
+    {
+      "label": "clippy-b-spartan-pcs-verifier",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/clippy-b-spartan-pcs-verifier.txt",
+      "output_sha256": "37990f4bbcfd01010a88aee88751a5474e29c7c760b0862b275efeade7a39236"
+    },
+    {
+      "label": "features-b-spartan-pcs-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/features-b-spartan-pcs-verifier.txt",
+      "output_sha256": "ad82edfa4f1a8487af401030f401c47f667c04ce38b111d46b9672952710802b"
+    },
+    {
+      "label": "resolved-features-b-spartan-pcs-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/resolved-features-b-spartan-pcs-verifier.txt",
+      "output_sha256": "62c477c08c51c07f292bf4c2a2eb0532753250cb934c25d783c95eba197d3759"
+    },
+    {
+      "label": "test-b-spartan-pcs-prover-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-pcs-prover-inventory.txt",
+      "output_sha256": "a0f479b0deeb05a662700252ef61484a63125a8522f5049340095640c749275d"
+    },
+    {
+      "label": "test-b-spartan-pcs-prover",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-pcs-prover.txt",
+      "output_sha256": "f923d2c0f3542727e8a0158cd054b5fc7f082a3634b4a5635cf8720d2968911b"
+    },
+    {
+      "label": "clippy-b-spartan-pcs-prover",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/clippy-b-spartan-pcs-prover.txt",
+      "output_sha256": "3b1328226dc1b07a3ff1da7eb8ab68ac2119aa47807ac06f4078a76ce2d7e36f"
+    },
+    {
+      "label": "features-b-spartan-pcs-prover",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/features-b-spartan-pcs-prover.txt",
+      "output_sha256": "ad82edfa4f1a8487af401030f401c47f667c04ce38b111d46b9672952710802b"
+    },
+    {
+      "label": "resolved-features-b-spartan-pcs-prover",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-pcs",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/resolved-features-b-spartan-pcs-prover.txt",
+      "output_sha256": "7aeb2f9413cc5298dcae95f39743bef17a16a4eb760400a864b3528a668d9b72"
+    },
+    {
+      "label": "test-b-spartan-verifier-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-verifier-inventory.txt",
+      "output_sha256": "122f30a76017cbbf704b0b69d733cab049a72c5b9f745710c87376738f96bac5"
+    },
+    {
+      "label": "test-b-spartan-verifier",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-verifier.txt",
+      "output_sha256": "c80a2eb870183009a33d09e8d3df354528380ccc32d85884259961602f0cbaf3"
+    },
+    {
+      "label": "clippy-b-spartan-verifier",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/clippy-b-spartan-verifier.txt",
+      "output_sha256": "9ae2b074bf0a5a67098afeb7630d2d530ef1195789d722f02dc748bf63702cc7"
+    },
+    {
+      "label": "features-b-spartan-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/features-b-spartan-verifier.txt",
+      "output_sha256": "c4e2bdf5bd152b8d3afc66e4f5b55c3f153afb1c48ba3f82a268282a317b2578"
+    },
+    {
+      "label": "resolved-features-b-spartan-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/resolved-features-b-spartan-verifier.txt",
+      "output_sha256": "5af9f6679630c7f57d7cb42e86cd926297ffed14e02e9efb6b57e92903f120c4"
+    },
+    {
+      "label": "test-b-spartan-prover-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-prover-inventory.txt",
+      "output_sha256": "a4d0f9fe85cedbc6f719033582c290994fb80f98ac22c49bbb7c69d34816299d"
+    },
+    {
+      "label": "test-b-spartan-prover",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-prover.txt",
+      "output_sha256": "e6d037a7f7e086b106746a591b51630feb1c0451ea0d81702ccf7e4a04ef6c41"
+    },
+    {
+      "label": "clippy-b-spartan-prover",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/clippy-b-spartan-prover.txt",
+      "output_sha256": "9ae2b074bf0a5a67098afeb7630d2d530ef1195789d722f02dc748bf63702cc7"
+    },
+    {
+      "label": "features-b-spartan-prover",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/features-b-spartan-prover.txt",
+      "output_sha256": "c4e2bdf5bd152b8d3afc66e4f5b55c3f153afb1c48ba3f82a268282a317b2578"
+    },
+    {
+      "label": "resolved-features-b-spartan-prover",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/resolved-features-b-spartan-prover.txt",
+      "output_sha256": "49d5ee89b462d656426bbb0eda831b92f89f347cecc630e6eeee0ec2c89af0ed"
+    },
+    {
+      "label": "test-b-spartan-tests-verifier-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-tests-verifier-inventory.txt",
+      "output_sha256": "fdcfb386a1c5959dd5c7740e713a77dc5bf29ab78fd636c7696cfc90c8cae488"
+    },
+    {
+      "label": "test-b-spartan-tests-verifier",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-tests-verifier.txt",
+      "output_sha256": "874db1bba7cd17a5e5d5fe976ae47e6bd28f523ce1f57134eabe092155220fcf"
+    },
+    {
+      "label": "clippy-b-spartan-tests-verifier",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/clippy-b-spartan-tests-verifier.txt",
+      "output_sha256": "4cf4765feb0d3ddceb59a2363a181a2ae275d213901e66cb0dbc08a09cfa0559"
+    },
+    {
+      "label": "features-b-spartan-tests-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/features-b-spartan-tests-verifier.txt",
+      "output_sha256": "6f2f67f176ba8f06e44c4f172cd43cb3023f5f0ac7fbfd2ee059f285b88b1b7f"
+    },
+    {
+      "label": "resolved-features-b-spartan-tests-verifier",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/resolved-features-b-spartan-tests-verifier.txt",
+      "output_sha256": "61155c1cb87cf186ff4459c0b3c36f83bf4f29f33147f085fcedc0724d4cf1d7"
+    },
+    {
+      "label": "test-b-spartan-tests-prover-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-tests-prover-inventory.txt",
+      "output_sha256": "ae4125091e58d82fd448094d1423b2fd2e8e0b3a83f3b21a0cd6d1d0a7fab0af"
+    },
+    {
+      "label": "test-b-spartan-tests-prover",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-tests-prover.txt",
+      "output_sha256": "5393c8bfce2cebff1a41d5a83b64bbaf111a7c45fabae19b554c1c7d60ba1ee8"
+    },
+    {
+      "label": "clippy-b-spartan-tests-prover",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/clippy-b-spartan-tests-prover.txt",
+      "output_sha256": "4cf4765feb0d3ddceb59a2363a181a2ae275d213901e66cb0dbc08a09cfa0559"
+    },
+    {
+      "label": "features-b-spartan-tests-prover",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/features-b-spartan-tests-prover.txt",
+      "output_sha256": "6f2f67f176ba8f06e44c4f172cd43cb3023f5f0ac7fbfd2ee059f285b88b1b7f"
+    },
+    {
+      "label": "resolved-features-b-spartan-tests-prover",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "prover",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/resolved-features-b-spartan-tests-prover.txt",
+      "output_sha256": "c623078bfec050ae8b86d44f343973e9cdbfe4464513f3c0d40d67a8f41bc0f3"
+    },
+    {
+      "label": "test-b-spartan-tests-tooling-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "tooling",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-tests-tooling-inventory.txt",
+      "output_sha256": "04bc68848ab8851717fd60b4d1602960c479c85cd0b052ac6cc0a85d287ae388"
+    },
+    {
+      "label": "test-b-spartan-tests-tooling",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "tooling"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-b-spartan-tests-tooling.txt",
+      "output_sha256": "58a63d525713a4b377819b1946a835eb4db60706560cf5595472d3ae6be9b9c8"
+    },
+    {
+      "label": "clippy-b-spartan-tests-tooling",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "tooling",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/clippy-b-spartan-tests-tooling.txt",
+      "output_sha256": "326c2caa392d058f49f8386e5a0bc0cbf07796395522e32f64c46e17eccc1d79"
+    },
+    {
+      "label": "features-b-spartan-tests-tooling",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "tooling",
+        "-e",
+        "features"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/features-b-spartan-tests-tooling.txt",
+      "output_sha256": "78da98348469cf85a3bfa2da14780a19a054aa1dd9015d638dc839fd91978317"
+    },
+    {
+      "label": "resolved-features-b-spartan-tests-tooling",
+      "command": [
+        "cargo",
+        "tree",
+        "-p",
+        "b-spartan-tests",
+        "--no-default-features",
+        "--locked",
+        "--features",
+        "tooling",
+        "--prefix",
+        "none",
+        "--format",
+        "{p}\t{f}"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/resolved-features-b-spartan-tests-tooling.txt",
+      "output_sha256": "f44d471f69a479e5585928983bd1f6ad5fa9644ff746a34cc3c1e768cdee3d1b"
+    },
+    {
+      "label": "test-workspace-prover-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--features",
+        "b-spartan-tests/prover",
+        "--locked",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-workspace-prover-inventory.txt",
+      "output_sha256": "06fd96dd9999a2e12b5878fad4cf87f46a82379ba83b01823883066085933aeb"
+    },
+    {
+      "label": "test-workspace-prover",
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--features",
+        "b-spartan-tests/prover",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-workspace-prover.txt",
+      "output_sha256": "d8d41848d9716a00dd05ce10b8ad1044dcee4042a798092f9f1265eafa256326"
+    },
+    {
+      "label": "test-workspace-all-features-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--all-features",
+        "--locked",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-workspace-all-features-inventory.txt",
+      "output_sha256": "85ee77c855a422dd8455d1d2eba03965615624410dc5df4444cc365872f4231d"
+    },
+    {
+      "label": "test-workspace-all-features",
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--all-features",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/test-workspace-all-features.txt",
+      "output_sha256": "77a5385ea0bf8dd5ed2318f7030401c2cca374be6e3ceca2977e26a4755f3c40"
+    },
+    {
+      "label": "doctests-workspace-inventory",
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--all-features",
+        "--doc",
+        "--locked",
+        "--",
+        "--list"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/doctests-workspace-inventory.txt",
+      "output_sha256": "0629ae8bdb4d0f87f26c28d97482d22f8c7cf792676711e200e487097d1f0488"
+    },
+    {
+      "label": "doctests-workspace",
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--all-features",
+        "--doc",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/doctests-workspace.txt",
+      "output_sha256": "0ad0fb5d81af8cd6185776814d0f4689ac07f78a8ef8dc98e71632de939bedd3"
+    },
+    {
+      "label": "duplicates",
+      "command": [
+        "cargo",
+        "tree",
+        "--duplicates"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/duplicates.txt",
+      "output_sha256": "4dc8e4fe7f86c681d8b81d94c4e76a3dda13457f37def5513d5850195a7778f6"
+    },
+    {
+      "label": "metadata",
+      "command": [
+        "cargo",
+        "metadata",
+        "--format-version",
+        "1",
+        "--all-features",
+        "--locked"
+      ],
+      "environment": [],
+      "exit_code": 0,
+      "output": ".codex/reports/core-1-implementation/raw/paste-adoption/validation/metadata.txt",
+      "output_sha256": "2d00d125a5ef9b63155f372b04473dd0d1fddb764d144332047476c7d3b24e26"
+    }
+  ],
+  "tests": [
+    {
+      "lane": "test-default-all-features",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan-2c76f2ce653f4f55)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-core-verifier",
+      "expected_names": [
+        "canonical_basis_bytes_match_frozen_vectors",
+        "edge_patterns_preserve_bytes_and_arithmetic",
+        "every_basis_pair_preserves_addition_and_multiplication",
+        "generator_orientation_satisfies_tower_relations",
+        "incorrect_representation_controls_remain_distinguishable",
+        "interpolation_nodes_are_selected_in_the_tower",
+        "polynomial_oracle_matches_fixed_products"
+      ],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_core-98b025be39aceeb9)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "tests/field.rs (target/debug/deps/field-6dd78c4ca6e74fff)",
+          "passed": 7,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": [
+            {
+              "name": "generator_orientation_satisfies_tower_relations",
+              "outcome": "Passed"
+            },
+            {
+              "name": "interpolation_nodes_are_selected_in_the_tower",
+              "outcome": "Passed"
+            },
+            {
+              "name": "incorrect_representation_controls_remain_distinguishable",
+              "outcome": "Passed"
+            },
+            {
+              "name": "polynomial_oracle_matches_fixed_products",
+              "outcome": "Passed"
+            },
+            {
+              "name": "canonical_basis_bytes_match_frozen_vectors",
+              "outcome": "Passed"
+            },
+            {
+              "name": "edge_patterns_preserve_bytes_and_arithmetic",
+              "outcome": "Passed"
+            },
+            {
+              "name": "every_basis_pair_preserves_addition_and_multiplication",
+              "outcome": "Passed"
+            }
+          ]
+        },
+        {
+          "target": "b_spartan_core",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-pcs-verifier",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_pcs-24a3ca39c796f18b)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_pcs",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-pcs-prover",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_pcs-43500572f26778c7)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_pcs",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-verifier",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan-2e20b930a7226fdd)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-prover",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan-7cf0dc66fe419bc5)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-tests-verifier",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_tests-f9a50c4bfe48c50b)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_tests",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-tests-prover",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_tests-9c80e389490faaee)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_tests",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-b-spartan-tests-tooling",
+      "expected_names": [
+        "command::tests::command_boundary_errors_are_structured",
+        "command::tests::command_status_and_output_are_preserved",
+        "command::tests::source_snapshot_covers_fields_and_tooling",
+        "measure::tests::closure_regions_belong_to_named_owner",
+        "measure::tests::duplicate_binary_regions_union_without_function_hit_inflation",
+        "measure::tests::generic_source_and_invalid_filename_indices_reject",
+        "measure::tests::incompatible_or_missing_regions_fail_closed",
+        "measure::tests::typed_llvm_and_rca_inputs_preserve_function_boundaries",
+        "measure::tests::workspace_sources_and_hashes_are_recorded",
+        "policy::tests::current_workspace_policy_has_an_accepted_control",
+        "policy::tests::lint_inheritance_and_feature_forwarding_are_checked",
+        "policy::tests::private_external_and_wrong_pins_are_rejected",
+        "tests::existing_output_is_preserved",
+        "tests::generated_bytes_match_frozen_vectors",
+        "tests::output_argument_is_explicit_and_unique",
+        "validate::tests::test_inventory_and_skips_fail_closed",
+        "validate::tests::test_output_preserves_counts_and_failures",
+        "validate::tests::validation_rejects_missing_case_inventory"
+      ],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_tests-6fca5903e9a7f0f9)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "unittests ../core/tools/field_vectors.rs (target/debug/deps/field_vectors-8f830b5cbcb88ffc)",
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": [
+            {
+              "name": "tests::output_argument_is_explicit_and_unique",
+              "outcome": "Passed"
+            },
+            {
+              "name": "tests::generated_bytes_match_frozen_vectors",
+              "outcome": "Passed"
+            },
+            {
+              "name": "tests::existing_output_is_preserved",
+              "outcome": "Passed"
+            }
+          ]
+        },
+        {
+          "target": "unittests tools/s1/main.rs (target/debug/deps/s1-45e4a6e997c76633)",
+          "passed": 15,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": [
+            {
+              "name": "measure::tests::incompatible_or_missing_regions_fail_closed",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::duplicate_binary_regions_union_without_function_hit_inflation",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::typed_llvm_and_rca_inputs_preserve_function_boundaries",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::closure_regions_belong_to_named_owner",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::generic_source_and_invalid_filename_indices_reject",
+              "outcome": "Passed"
+            },
+            {
+              "name": "policy::tests::private_external_and_wrong_pins_are_rejected",
+              "outcome": "Passed"
+            },
+            {
+              "name": "policy::tests::lint_inheritance_and_feature_forwarding_are_checked",
+              "outcome": "Passed"
+            },
+            {
+              "name": "validate::tests::test_output_preserves_counts_and_failures",
+              "outcome": "Passed"
+            },
+            {
+              "name": "validate::tests::validation_rejects_missing_case_inventory",
+              "outcome": "Passed"
+            },
+            {
+              "name": "policy::tests::current_workspace_policy_has_an_accepted_control",
+              "outcome": "Passed"
+            },
+            {
+              "name": "command::tests::command_boundary_errors_are_structured",
+              "outcome": "Passed"
+            },
+            {
+              "name": "command::tests::source_snapshot_covers_fields_and_tooling",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::workspace_sources_and_hashes_are_recorded",
+              "outcome": "Passed"
+            },
+            {
+              "name": "validate::tests::test_inventory_and_skips_fail_closed",
+              "outcome": "Passed"
+            },
+            {
+              "name": "command::tests::command_status_and_output_are_preserved",
+              "outcome": "Passed"
+            }
+          ]
+        },
+        {
+          "target": "b_spartan_tests",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-workspace-prover",
+      "expected_names": [
+        "canonical_basis_bytes_match_frozen_vectors",
+        "edge_patterns_preserve_bytes_and_arithmetic",
+        "every_basis_pair_preserves_addition_and_multiplication",
+        "generator_orientation_satisfies_tower_relations",
+        "incorrect_representation_controls_remain_distinguishable",
+        "interpolation_nodes_are_selected_in_the_tower",
+        "polynomial_oracle_matches_fixed_products"
+      ],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan-966495e457eae1fe)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_core-68202d99592344df)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "tests/field.rs (target/debug/deps/field-433de73247c82ccd)",
+          "passed": 7,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": [
+            {
+              "name": "incorrect_representation_controls_remain_distinguishable",
+              "outcome": "Passed"
+            },
+            {
+              "name": "polynomial_oracle_matches_fixed_products",
+              "outcome": "Passed"
+            },
+            {
+              "name": "generator_orientation_satisfies_tower_relations",
+              "outcome": "Passed"
+            },
+            {
+              "name": "interpolation_nodes_are_selected_in_the_tower",
+              "outcome": "Passed"
+            },
+            {
+              "name": "canonical_basis_bytes_match_frozen_vectors",
+              "outcome": "Passed"
+            },
+            {
+              "name": "edge_patterns_preserve_bytes_and_arithmetic",
+              "outcome": "Passed"
+            },
+            {
+              "name": "every_basis_pair_preserves_addition_and_multiplication",
+              "outcome": "Passed"
+            }
+          ]
+        },
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_pcs-7850b0c2cecc3d5b)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_tests-aca1549f33606800)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_core",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_pcs",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_tests",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "test-workspace-all-features",
+      "expected_names": [
+        "canonical_basis_bytes_match_frozen_vectors",
+        "command::tests::command_boundary_errors_are_structured",
+        "command::tests::command_status_and_output_are_preserved",
+        "command::tests::source_snapshot_covers_fields_and_tooling",
+        "edge_patterns_preserve_bytes_and_arithmetic",
+        "every_basis_pair_preserves_addition_and_multiplication",
+        "generator_orientation_satisfies_tower_relations",
+        "incorrect_representation_controls_remain_distinguishable",
+        "interpolation_nodes_are_selected_in_the_tower",
+        "measure::tests::closure_regions_belong_to_named_owner",
+        "measure::tests::duplicate_binary_regions_union_without_function_hit_inflation",
+        "measure::tests::generic_source_and_invalid_filename_indices_reject",
+        "measure::tests::incompatible_or_missing_regions_fail_closed",
+        "measure::tests::typed_llvm_and_rca_inputs_preserve_function_boundaries",
+        "measure::tests::workspace_sources_and_hashes_are_recorded",
+        "policy::tests::current_workspace_policy_has_an_accepted_control",
+        "policy::tests::lint_inheritance_and_feature_forwarding_are_checked",
+        "policy::tests::private_external_and_wrong_pins_are_rejected",
+        "polynomial_oracle_matches_fixed_products",
+        "tests::existing_output_is_preserved",
+        "tests::generated_bytes_match_frozen_vectors",
+        "tests::output_argument_is_explicit_and_unique",
+        "validate::tests::test_inventory_and_skips_fail_closed",
+        "validate::tests::test_output_preserves_counts_and_failures",
+        "validate::tests::validation_rejects_missing_case_inventory"
+      ],
+      "targets": [
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan-adb5d25e944319e9)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_core-903ab45ee8b40ad5)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "tests/field.rs (target/debug/deps/field-b67376741ac605ff)",
+          "passed": 7,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": [
+            {
+              "name": "generator_orientation_satisfies_tower_relations",
+              "outcome": "Passed"
+            },
+            {
+              "name": "polynomial_oracle_matches_fixed_products",
+              "outcome": "Passed"
+            },
+            {
+              "name": "incorrect_representation_controls_remain_distinguishable",
+              "outcome": "Passed"
+            },
+            {
+              "name": "interpolation_nodes_are_selected_in_the_tower",
+              "outcome": "Passed"
+            },
+            {
+              "name": "canonical_basis_bytes_match_frozen_vectors",
+              "outcome": "Passed"
+            },
+            {
+              "name": "edge_patterns_preserve_bytes_and_arithmetic",
+              "outcome": "Passed"
+            },
+            {
+              "name": "every_basis_pair_preserves_addition_and_multiplication",
+              "outcome": "Passed"
+            }
+          ]
+        },
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_pcs-8846bf4b5f75a6a0)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "unittests src/lib.rs (target/debug/deps/b_spartan_tests-4b6b0b276976dadc)",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "unittests ../core/tools/field_vectors.rs (target/debug/deps/field_vectors-a72482f1870b0982)",
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": [
+            {
+              "name": "tests::output_argument_is_explicit_and_unique",
+              "outcome": "Passed"
+            },
+            {
+              "name": "tests::generated_bytes_match_frozen_vectors",
+              "outcome": "Passed"
+            },
+            {
+              "name": "tests::existing_output_is_preserved",
+              "outcome": "Passed"
+            }
+          ]
+        },
+        {
+          "target": "unittests tools/s1/main.rs (target/debug/deps/s1-d4eeea5b772fe1f4)",
+          "passed": 15,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": [
+            {
+              "name": "measure::tests::duplicate_binary_regions_union_without_function_hit_inflation",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::incompatible_or_missing_regions_fail_closed",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::closure_regions_belong_to_named_owner",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::generic_source_and_invalid_filename_indices_reject",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::typed_llvm_and_rca_inputs_preserve_function_boundaries",
+              "outcome": "Passed"
+            },
+            {
+              "name": "policy::tests::private_external_and_wrong_pins_are_rejected",
+              "outcome": "Passed"
+            },
+            {
+              "name": "policy::tests::lint_inheritance_and_feature_forwarding_are_checked",
+              "outcome": "Passed"
+            },
+            {
+              "name": "validate::tests::test_output_preserves_counts_and_failures",
+              "outcome": "Passed"
+            },
+            {
+              "name": "policy::tests::current_workspace_policy_has_an_accepted_control",
+              "outcome": "Passed"
+            },
+            {
+              "name": "validate::tests::validation_rejects_missing_case_inventory",
+              "outcome": "Passed"
+            },
+            {
+              "name": "command::tests::command_boundary_errors_are_structured",
+              "outcome": "Passed"
+            },
+            {
+              "name": "command::tests::source_snapshot_covers_fields_and_tooling",
+              "outcome": "Passed"
+            },
+            {
+              "name": "measure::tests::workspace_sources_and_hashes_are_recorded",
+              "outcome": "Passed"
+            },
+            {
+              "name": "validate::tests::test_inventory_and_skips_fail_closed",
+              "outcome": "Passed"
+            },
+            {
+              "name": "command::tests::command_status_and_output_are_preserved",
+              "outcome": "Passed"
+            }
+          ]
+        },
+        {
+          "target": "b_spartan",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_core",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_pcs",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_tests",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    },
+    {
+      "lane": "doctests-workspace",
+      "expected_names": [],
+      "targets": [
+        {
+          "target": "b_spartan",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_core",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_pcs",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        },
+        {
+          "target": "b_spartan_tests",
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0,
+          "named_tests": []
+        }
+      ]
+    }
+  ],
+  "failures": [],
+  "policy_findings": [],
+  "sources": [
+    {
+      "path": ".codex/reports/core-1-implementation/cases.json",
+      "sha256": "c763cb28a2aec2a6d3ee94e6d966b5b43cda249329cd747ec1ca45c64ab74d98"
+    },
+    {
+      "path": "Cargo.lock",
+      "sha256": "214ee2722808b50fd941d14bf3fbe7dc02737a6ce5dff38cb746679b3db513ea"
+    },
+    {
+      "path": "Cargo.toml",
+      "sha256": "c7e368cceba468074c32adb181af93a26abae3446d433ce1ba1cf9194c2bfc92"
+    },
+    {
+      "path": "crates/core/Cargo.toml",
+      "sha256": "fac2a9dd2a0c0c8c671d5c8ca4c670d5c18e1a2a9efba9a4f2a9d25098bfc0a7"
+    },
+    {
+      "path": "crates/core/src/field.rs",
+      "sha256": "1e3458f810f27a85ff59002de4f52b2c29f40acced0c333ae8b3ec412e60a226"
+    },
+    {
+      "path": "crates/core/src/lib.rs",
+      "sha256": "1850535f79788db2bfd3d6230892d4bfc54ab4a04692b75ccfed70c758809fa7"
+    },
+    {
+      "path": "crates/core/tests/field.rs",
+      "sha256": "483663de5b63ee34bcc6dd477c7f41139e48a12d4817129d7d75e49cffe91ee4"
+    },
+    {
+      "path": "crates/core/tests/fixtures/tower-ghash-v1.tsv",
+      "sha256": "2e2d0896b5456e1b0ad79eeb944e03bebc465e5b4963d175854924eebea8716a"
+    },
+    {
+      "path": "crates/core/tools/field_vectors.rs",
+      "sha256": "d84d19b74f424462f64dcf00da54b037e565b1522de4b84fb85714201962a483"
+    },
+    {
+      "path": "crates/pcs/Cargo.toml",
+      "sha256": "ab252f4be82b06bd38ed383c2ec334d6d57ae5ad9fbf5e930cb835dd4e4c61ef"
+    },
+    {
+      "path": "crates/pcs/src/lib.rs",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "crates/protocol/Cargo.toml",
+      "sha256": "07c878ec2a5a8e8e5c0b00d1e0a58a66c7876228cdc88bcc3523f55386324fa2"
+    },
+    {
+      "path": "crates/protocol/src/lib.rs",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "crates/testing/Cargo.toml",
+      "sha256": "0a1c0d06589d0b47090586d135c1b1bf9fe08cb70b81b654d339d17420f313b0"
+    },
+    {
+      "path": "crates/testing/src/lib.rs",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "crates/testing/tools/s1/command.rs",
+      "sha256": "8eaa0738a9b5efb233fbe5927c173057a52daf70a8444320108517c0d2ef92d9"
+    },
+    {
+      "path": "crates/testing/tools/s1/main.rs",
+      "sha256": "c6d5917f72b0a7a005511b3d14bd9c1751b4041534ae38278bbd9905b667aeee"
+    },
+    {
+      "path": "crates/testing/tools/s1/measure.rs",
+      "sha256": "585a530cd57097400c8d336832b52682abff4d2f3b27890bab289646817c9f76"
+    },
+    {
+      "path": "crates/testing/tools/s1/policy.rs",
+      "sha256": "7861c85cea6fc33ddd807219c8b0bbc5a0fe450f6b925b75333ea3f859f7f888"
+    },
+    {
+      "path": "crates/testing/tools/s1/validate.rs",
+      "sha256": "fecbc45c387478b2cbaa8960e428a89f6717efba4a84f6f4398aaef8d2d05e2e"
+    },
+    {
+      "path": "deny.toml",
+      "sha256": "17172f68f3c18a19ee03cb01b1c3620d778f55b285a5310e9034030224f9124e"
+    },
+    {
+      "path": "rust-toolchain.toml",
+      "sha256": "3795912ae5b76b73b943969f1a30a44f2b06e83392ff1d4963bf70bab188c892"
+    },
+    {
+      "path": "scripts/README.md",
+      "sha256": "156494d4ece79db8814a9b70ee78505b2ad94f071dbbbe214b3faa3ea1bdeda0"
+    }
+  ],
+  "interruption": null
+}

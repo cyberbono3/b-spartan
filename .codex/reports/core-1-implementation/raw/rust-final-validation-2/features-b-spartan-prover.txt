@@ -1,0 +1,134 @@
+b-spartan v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/protocol)
+├── b-spartan-core v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/core)
+│   └── p3-binary-field v0.8.0 (https://github.com/Plonky3/Plonky3?rev=0d803737b681774186cd283b1fd2d8e493655c82#0d803737)
+│       ├── num-bigint v0.5.1
+│       │   ├── num-integer feature "i128"
+│       │   │   └── num-integer v0.1.47
+│       │   │       └── num-traits feature "i128"
+│       │   │           └── num-traits v0.2.19
+│       │   │               [build-dependencies]
+│       │   │               └── autocfg feature "default"
+│       │   │                   └── autocfg v1.5.1
+│       │   └── num-traits feature "i128" (*)
+│       ├── rand v0.10.4
+│       │   └── rand_core v0.10.1
+│       ├── p3-challenger feature "default"
+│       │   └── p3-challenger v0.8.0 (https://github.com/Plonky3/Plonky3?rev=0d803737b681774186cd283b1fd2d8e493655c82#0d803737)
+│       │       ├── thiserror v2.0.18
+│       │       │   └── thiserror-impl feature "default"
+│       │       │       └── thiserror-impl v2.0.18 (proc-macro)
+│       │       │           ├── proc-macro2 feature "default"
+│       │       │           │   ├── proc-macro2 v1.0.107
+│       │       │           │   │   └── unicode-ident feature "default"
+│       │       │           │   │       └── unicode-ident v1.0.27
+│       │       │           │   └── proc-macro2 feature "proc-macro"
+│       │       │           │       └── proc-macro2 v1.0.107 (*)
+│       │       │           ├── quote feature "default"
+│       │       │           │   ├── quote v1.0.47
+│       │       │           │   │   └── proc-macro2 v1.0.107 (*)
+│       │       │           │   └── quote feature "proc-macro"
+│       │       │           │       ├── quote v1.0.47 (*)
+│       │       │           │       └── proc-macro2 feature "proc-macro" (*)
+│       │       │           └── syn feature "default"
+│       │       │               ├── syn v2.0.119
+│       │       │               │   ├── proc-macro2 v1.0.107 (*)
+│       │       │               │   ├── quote v1.0.47 (*)
+│       │       │               │   └── unicode-ident feature "default" (*)
+│       │       │               ├── syn feature "clone-impls"
+│       │       │               │   └── syn v2.0.119 (*)
+│       │       │               ├── syn feature "derive"
+│       │       │               │   └── syn v2.0.119 (*)
+│       │       │               ├── syn feature "parsing"
+│       │       │               │   └── syn v2.0.119 (*)
+│       │       │               ├── syn feature "printing"
+│       │       │               │   └── syn v2.0.119 (*)
+│       │       │               └── syn feature "proc-macro"
+│       │       │                   ├── syn v2.0.119 (*)
+│       │       │                   ├── proc-macro2 feature "proc-macro" (*)
+│       │       │                   └── quote feature "proc-macro" (*)
+│       │       ├── p3-field feature "default"
+│       │       │   └── p3-field v0.8.0 (https://github.com/Plonky3/Plonky3?rev=0d803737b681774186cd283b1fd2d8e493655c82#0d803737)
+│       │       │       ├── num-bigint v0.5.1 (*)
+│       │       │       ├── rand v0.10.4 (*)
+│       │       │       ├── itertools feature "use_alloc"
+│       │       │       │   └── itertools v0.15.0
+│       │       │       │       └── either v1.19.0
+│       │       │       ├── p3-maybe-rayon feature "default"
+│       │       │       │   └── p3-maybe-rayon v0.8.0 (https://github.com/Plonky3/Plonky3?rev=0d803737b681774186cd283b1fd2d8e493655c82#0d803737)
+│       │       │       ├── p3-util feature "default"
+│       │       │       │   └── p3-util v0.8.0 (https://github.com/Plonky3/Plonky3?rev=0d803737b681774186cd283b1fd2d8e493655c82#0d803737)
+│       │       │       │       ├── serde v1.0.228
+│       │       │       │       │   ├── serde_core feature "result"
+│       │       │       │       │   │   └── serde_core v1.0.228
+│       │       │       │       │   └── serde_derive feature "default"
+│       │       │       │       │       └── serde_derive v1.0.228 (proc-macro)
+│       │       │       │       │           ├── proc-macro2 feature "proc-macro" (*)
+│       │       │       │       │           ├── quote feature "proc-macro" (*)
+│       │       │       │       │           ├── syn feature "clone-impls" (*)
+│       │       │       │       │           ├── syn feature "derive" (*)
+│       │       │       │       │           ├── syn feature "parsing" (*)
+│       │       │       │       │           ├── syn feature "printing" (*)
+│       │       │       │       │           └── syn feature "proc-macro" (*)
+│       │       │       │       └── p3-maybe-rayon feature "default" (*)
+│       │       │       ├── serde feature "derive"
+│       │       │       │   ├── serde v1.0.228 (*)
+│       │       │       │   └── serde feature "serde_derive"
+│       │       │       │       └── serde v1.0.228 (*)
+│       │       │       ├── paste feature "default"
+│       │       │       │   └── paste v1.0.15 (proc-macro)
+│       │       │       └── tracing feature "attributes"
+│       │       │           ├── tracing v0.1.44
+│       │       │           │   ├── tracing-core v0.1.36
+│       │       │           │   ├── pin-project-lite feature "default"
+│       │       │           │   │   └── pin-project-lite v0.2.17
+│       │       │           │   └── tracing-attributes feature "default"
+│       │       │           │       └── tracing-attributes v0.1.31 (proc-macro)
+│       │       │           │           ├── proc-macro2 feature "default" (*)
+│       │       │           │           ├── quote feature "default" (*)
+│       │       │           │           ├── syn feature "clone-impls" (*)
+│       │       │           │           ├── syn feature "extra-traits"
+│       │       │           │           │   └── syn v2.0.119 (*)
+│       │       │           │           ├── syn feature "full"
+│       │       │           │           │   └── syn v2.0.119 (*)
+│       │       │           │           ├── syn feature "parsing" (*)
+│       │       │           │           ├── syn feature "printing" (*)
+│       │       │           │           ├── syn feature "proc-macro" (*)
+│       │       │           │           └── syn feature "visit-mut"
+│       │       │           │               └── syn v2.0.119 (*)
+│       │       │           └── tracing feature "tracing-attributes"
+│       │       │               └── tracing v0.1.44 (*)
+│       │       ├── p3-maybe-rayon feature "default" (*)
+│       │       ├── p3-util feature "default" (*)
+│       │       ├── tracing feature "attributes" (*)
+│       │       ├── p3-keccak feature "default"
+│       │       │   └── p3-keccak v0.8.0 (https://github.com/Plonky3/Plonky3?rev=0d803737b681774186cd283b1fd2d8e493655c82#0d803737)
+│       │       │       ├── p3-util feature "default" (*)
+│       │       │       ├── p3-symmetric feature "default"
+│       │       │       │   └── p3-symmetric v0.8.0 (https://github.com/Plonky3/Plonky3?rev=0d803737b681774186cd283b1fd2d8e493655c82#0d803737)
+│       │       │       │       ├── thiserror v2.0.18 (*)
+│       │       │       │       ├── p3-field feature "default" (*)
+│       │       │       │       ├── itertools feature "use_alloc" (*)
+│       │       │       │       ├── p3-util feature "default" (*)
+│       │       │       │       └── serde feature "alloc"
+│       │       │       │           ├── serde v1.0.228 (*)
+│       │       │       │           └── serde_core feature "alloc"
+│       │       │       │               └── serde_core v1.0.228
+│       │       │       ├── tiny-keccak feature "default"
+│       │       │       │   └── tiny-keccak v2.0.2
+│       │       │       │       └── crunchy feature "default"
+│       │       │       │           ├── crunchy v0.2.4
+│       │       │       │           └── crunchy feature "limit_128"
+│       │       │       │               └── crunchy v0.2.4
+│       │       │       ├── tiny-keccak feature "keccak"
+│       │       │       │   └── tiny-keccak v2.0.2 (*)
+│       │       │       └── tiny-keccak feature "sha3"
+│       │       │           └── tiny-keccak v2.0.2 (*)
+│       │       └── p3-symmetric feature "default" (*)
+│       ├── p3-field feature "default" (*)
+│       ├── p3-maybe-rayon feature "default" (*)
+│       ├── p3-util feature "default" (*)
+│       ├── serde feature "derive" (*)
+│       ├── tracing feature "attributes" (*)
+│       └── p3-symmetric feature "default" (*)
+└── b-spartan-pcs v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/pcs)
+    └── b-spartan-core v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/core) (*)

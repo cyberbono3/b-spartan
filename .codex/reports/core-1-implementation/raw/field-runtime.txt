@@ -1,0 +1,9 @@
+   Compiling b-spartan-tests v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/testing)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.24s
+     Running `target/debug/field-vectors --output target/s1-vector.fpFxn4/candidate.tsv`
+Error: Io(Os { code: 17, kind: AlreadyExists, message: "File exists" })
+generation_exit=0
+comparison_exit=0
+overwrite_exit=1
+non_utf8_action_exit=1
+candidate=target/s1-vector.fpFxn4/candidate.tsv

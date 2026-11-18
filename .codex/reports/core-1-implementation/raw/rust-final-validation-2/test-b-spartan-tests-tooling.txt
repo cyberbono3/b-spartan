@@ -1,0 +1,43 @@
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 3 tests
+test tests::output_argument_is_explicit_and_unique ... ok
+test tests::generated_bytes_match_frozen_vectors ... ok
+test tests::existing_output_is_preserved ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+
+running 15 tests
+test measure::tests::incompatible_or_missing_regions_fail_closed ... ok
+test measure::tests::closure_regions_belong_to_named_owner ... ok
+test measure::tests::duplicate_binary_regions_union_without_function_hit_inflation ... ok
+test measure::tests::typed_llvm_and_rca_inputs_preserve_function_boundaries ... ok
+test measure::tests::generic_source_and_invalid_filename_indices_reject ... ok
+test policy::tests::private_external_and_wrong_pins_are_rejected ... ok
+test policy::tests::lint_inheritance_and_feature_forwarding_are_checked ... ok
+test validate::tests::test_output_preserves_counts_and_failures ... ok
+test validate::tests::validation_rejects_missing_case_inventory ... ok
+test policy::tests::current_workspace_policy_has_an_accepted_control ... ok
+test command::tests::command_boundary_errors_are_structured ... ok
+test command::tests::source_snapshot_covers_fields_and_tooling ... ok
+test validate::tests::test_inventory_and_skips_fail_closed ... ok
+test measure::tests::workspace_sources_and_hashes_are_recorded ... ok
+test command::tests::command_status_and_output_are_preserved ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (target/debug/deps/b_spartan_tests-14e93160a3ac46aa)
+     Running unittests ../core/tools/field_vectors.rs (target/debug/deps/field_vectors-b8715a682b7dbc3b)
+     Running unittests tools/s1/main.rs (target/debug/deps/s1-343de2c92dd9f75a)
+   Doc-tests b_spartan_tests

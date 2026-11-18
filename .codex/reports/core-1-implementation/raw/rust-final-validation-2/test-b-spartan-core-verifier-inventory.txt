@@ -1,0 +1,15 @@
+0 tests, 0 benchmarks
+canonical_basis_bytes_match_frozen_vectors: test
+edge_patterns_preserve_bytes_and_arithmetic: test
+every_basis_pair_preserves_addition_and_multiplication: test
+generator_orientation_satisfies_tower_relations: test
+incorrect_representation_controls_remain_distinguishable: test
+interpolation_nodes_are_selected_in_the_tower: test
+polynomial_oracle_matches_fixed_products: test
+
+7 tests, 0 benchmarks
+0 tests, 0 benchmarks
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running unittests src/lib.rs (target/debug/deps/b_spartan_core-ab70c1222e318173)
+     Running tests/field.rs (target/debug/deps/field-f60a3ecf5e322cce)
+   Doc-tests b_spartan_core

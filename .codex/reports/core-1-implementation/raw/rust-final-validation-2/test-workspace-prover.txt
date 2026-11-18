@@ -1,0 +1,62 @@
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 7 tests
+test generator_orientation_satisfies_tower_relations ... ok
+test incorrect_representation_controls_remain_distinguishable ... ok
+test interpolation_nodes_are_selected_in_the_tower ... ok
+test polynomial_oracle_matches_fixed_products ... ok
+test canonical_basis_bytes_match_frozen_vectors ... ok
+test edge_patterns_preserve_bytes_and_arithmetic ... ok
+test every_basis_pair_preserves_addition_and_multiplication ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running unittests src/lib.rs (target/debug/deps/b_spartan-63f45ee41691cdce)
+     Running unittests src/lib.rs (target/debug/deps/b_spartan_core-50a4f0b4982dca22)
+     Running tests/field.rs (target/debug/deps/field-83f6aa8b786c2faf)
+     Running unittests src/lib.rs (target/debug/deps/b_spartan_pcs-9577287132b58b46)
+     Running unittests src/lib.rs (target/debug/deps/b_spartan_tests-8ed8b2bb8a09ab58)
+   Doc-tests b_spartan
+   Doc-tests b_spartan_core
+   Doc-tests b_spartan_pcs
+   Doc-tests b_spartan_tests

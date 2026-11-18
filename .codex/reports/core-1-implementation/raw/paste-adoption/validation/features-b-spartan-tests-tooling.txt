@@ -1,0 +1,212 @@
+b-spartan-tests v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/testing)
+├── b-spartan v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/protocol)
+│   ├── b-spartan-core v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/core)
+│   │   └── p3-binary-field v0.8.0 (https://github.com/cyberbono3/Plonky3?rev=f09676cc247dca9ab257314ed89ae9284540a03f#f09676cc)
+│   │       ├── num-bigint v0.5.1
+│   │       │   ├── num-integer feature "i128"
+│   │       │   │   └── num-integer v0.1.47
+│   │       │   │       └── num-traits feature "i128"
+│   │       │   │           └── num-traits v0.2.19
+│   │       │   │               [build-dependencies]
+│   │       │   │               └── autocfg feature "default"
+│   │       │   │                   └── autocfg v1.5.1
+│   │       │   └── num-traits feature "i128" (*)
+│   │       ├── rand v0.10.4
+│   │       │   └── rand_core v0.10.1
+│   │       ├── p3-challenger feature "default"
+│   │       │   └── p3-challenger v0.8.0 (https://github.com/cyberbono3/Plonky3?rev=f09676cc247dca9ab257314ed89ae9284540a03f#f09676cc)
+│   │       │       ├── thiserror v2.0.18
+│   │       │       │   └── thiserror-impl feature "default"
+│   │       │       │       └── thiserror-impl v2.0.18 (proc-macro)
+│   │       │       │           ├── proc-macro2 feature "default"
+│   │       │       │           │   ├── proc-macro2 v1.0.107
+│   │       │       │           │   │   └── unicode-ident feature "default"
+│   │       │       │           │   │       └── unicode-ident v1.0.27
+│   │       │       │           │   └── proc-macro2 feature "proc-macro"
+│   │       │       │           │       └── proc-macro2 v1.0.107 (*)
+│   │       │       │           ├── quote feature "default"
+│   │       │       │           │   ├── quote v1.0.47
+│   │       │       │           │   │   └── proc-macro2 v1.0.107 (*)
+│   │       │       │           │   └── quote feature "proc-macro"
+│   │       │       │           │       ├── quote v1.0.47 (*)
+│   │       │       │           │       └── proc-macro2 feature "proc-macro" (*)
+│   │       │       │           └── syn feature "default"
+│   │       │       │               ├── syn v2.0.119
+│   │       │       │               │   ├── proc-macro2 v1.0.107 (*)
+│   │       │       │               │   ├── quote v1.0.47 (*)
+│   │       │       │               │   └── unicode-ident feature "default" (*)
+│   │       │       │               ├── syn feature "clone-impls"
+│   │       │       │               │   └── syn v2.0.119 (*)
+│   │       │       │               ├── syn feature "derive"
+│   │       │       │               │   └── syn v2.0.119 (*)
+│   │       │       │               ├── syn feature "parsing"
+│   │       │       │               │   └── syn v2.0.119 (*)
+│   │       │       │               ├── syn feature "printing"
+│   │       │       │               │   └── syn v2.0.119 (*)
+│   │       │       │               └── syn feature "proc-macro"
+│   │       │       │                   ├── syn v2.0.119 (*)
+│   │       │       │                   ├── proc-macro2 feature "proc-macro" (*)
+│   │       │       │                   └── quote feature "proc-macro" (*)
+│   │       │       ├── p3-field feature "default"
+│   │       │       │   └── p3-field v0.8.0 (https://github.com/cyberbono3/Plonky3?rev=f09676cc247dca9ab257314ed89ae9284540a03f#f09676cc)
+│   │       │       │       ├── num-bigint v0.5.1 (*)
+│   │       │       │       ├── pastey v0.2.3 (proc-macro)
+│   │       │       │       ├── rand v0.10.4 (*)
+│   │       │       │       ├── itertools feature "use_alloc"
+│   │       │       │       │   └── itertools v0.15.0
+│   │       │       │       │       └── either v1.19.0
+│   │       │       │       ├── p3-maybe-rayon feature "default"
+│   │       │       │       │   └── p3-maybe-rayon v0.8.0 (https://github.com/cyberbono3/Plonky3?rev=f09676cc247dca9ab257314ed89ae9284540a03f#f09676cc)
+│   │       │       │       ├── p3-util feature "default"
+│   │       │       │       │   └── p3-util v0.8.0 (https://github.com/cyberbono3/Plonky3?rev=f09676cc247dca9ab257314ed89ae9284540a03f#f09676cc)
+│   │       │       │       │       ├── serde v1.0.228
+│   │       │       │       │       │   ├── serde_core feature "result"
+│   │       │       │       │       │   │   └── serde_core v1.0.228
+│   │       │       │       │       │   └── serde_derive feature "default"
+│   │       │       │       │       │       └── serde_derive v1.0.228 (proc-macro)
+│   │       │       │       │       │           ├── proc-macro2 feature "proc-macro" (*)
+│   │       │       │       │       │           ├── quote feature "proc-macro" (*)
+│   │       │       │       │       │           ├── syn feature "clone-impls" (*)
+│   │       │       │       │       │           ├── syn feature "derive" (*)
+│   │       │       │       │       │           ├── syn feature "parsing" (*)
+│   │       │       │       │       │           ├── syn feature "printing" (*)
+│   │       │       │       │       │           └── syn feature "proc-macro" (*)
+│   │       │       │       │       └── p3-maybe-rayon feature "default" (*)
+│   │       │       │       ├── serde feature "derive"
+│   │       │       │       │   ├── serde v1.0.228 (*)
+│   │       │       │       │   └── serde feature "serde_derive"
+│   │       │       │       │       └── serde v1.0.228 (*)
+│   │       │       │       └── tracing feature "attributes"
+│   │       │       │           ├── tracing v0.1.44
+│   │       │       │           │   ├── tracing-core v0.1.36
+│   │       │       │           │   ├── pin-project-lite feature "default"
+│   │       │       │           │   │   └── pin-project-lite v0.2.17
+│   │       │       │           │   └── tracing-attributes feature "default"
+│   │       │       │           │       └── tracing-attributes v0.1.31 (proc-macro)
+│   │       │       │           │           ├── proc-macro2 feature "default" (*)
+│   │       │       │           │           ├── quote feature "default" (*)
+│   │       │       │           │           ├── syn feature "clone-impls" (*)
+│   │       │       │           │           ├── syn feature "extra-traits"
+│   │       │       │           │           │   └── syn v2.0.119 (*)
+│   │       │       │           │           ├── syn feature "full"
+│   │       │       │           │           │   └── syn v2.0.119 (*)
+│   │       │       │           │           ├── syn feature "parsing" (*)
+│   │       │       │           │           ├── syn feature "printing" (*)
+│   │       │       │           │           ├── syn feature "proc-macro" (*)
+│   │       │       │           │           └── syn feature "visit-mut"
+│   │       │       │           │               └── syn v2.0.119 (*)
+│   │       │       │           └── tracing feature "tracing-attributes"
+│   │       │       │               └── tracing v0.1.44 (*)
+│   │       │       ├── p3-maybe-rayon feature "default" (*)
+│   │       │       ├── p3-util feature "default" (*)
+│   │       │       ├── tracing feature "attributes" (*)
+│   │       │       ├── p3-keccak feature "default"
+│   │       │       │   └── p3-keccak v0.8.0 (https://github.com/cyberbono3/Plonky3?rev=f09676cc247dca9ab257314ed89ae9284540a03f#f09676cc)
+│   │       │       │       ├── p3-util feature "default" (*)
+│   │       │       │       ├── p3-symmetric feature "default"
+│   │       │       │       │   └── p3-symmetric v0.8.0 (https://github.com/cyberbono3/Plonky3?rev=f09676cc247dca9ab257314ed89ae9284540a03f#f09676cc)
+│   │       │       │       │       ├── thiserror v2.0.18 (*)
+│   │       │       │       │       ├── p3-field feature "default" (*)
+│   │       │       │       │       ├── itertools feature "use_alloc" (*)
+│   │       │       │       │       ├── p3-util feature "default" (*)
+│   │       │       │       │       └── serde feature "alloc"
+│   │       │       │       │           ├── serde v1.0.228 (*)
+│   │       │       │       │           └── serde_core feature "alloc"
+│   │       │       │       │               └── serde_core v1.0.228
+│   │       │       │       ├── tiny-keccak feature "default"
+│   │       │       │       │   └── tiny-keccak v2.0.2
+│   │       │       │       │       └── crunchy feature "default"
+│   │       │       │       │           ├── crunchy v0.2.4
+│   │       │       │       │           └── crunchy feature "limit_128"
+│   │       │       │       │               └── crunchy v0.2.4
+│   │       │       │       ├── tiny-keccak feature "keccak"
+│   │       │       │       │   └── tiny-keccak v2.0.2 (*)
+│   │       │       │       └── tiny-keccak feature "sha3"
+│   │       │       │           └── tiny-keccak v2.0.2 (*)
+│   │       │       └── p3-symmetric feature "default" (*)
+│   │       ├── p3-field feature "default" (*)
+│   │       ├── p3-maybe-rayon feature "default" (*)
+│   │       ├── p3-util feature "default" (*)
+│   │       ├── serde feature "derive" (*)
+│   │       ├── tracing feature "attributes" (*)
+│   │       └── p3-symmetric feature "default" (*)
+│   └── b-spartan-pcs v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/pcs)
+│       └── b-spartan-core v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/core) (*)
+├── b-spartan-core v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/core) (*)
+├── b-spartan-pcs v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/pcs) (*)
+├── sha2 v0.11.1
+│   ├── cfg-if feature "default"
+│   │   └── cfg-if v1.0.5
+│   ├── cpufeatures feature "default"
+│   │   └── cpufeatures v0.3.1
+│   │       └── libc v0.2.191
+│   └── digest feature "default"
+│       ├── digest v0.11.3
+│       │   ├── block-buffer feature "default"
+│       │   │   └── block-buffer v0.12.1
+│       │   │       └── hybrid-array feature "default"
+│       │   │           └── hybrid-array v0.4.15
+│       │   │               ├── typenum feature "const-generics"
+│       │   │               │   └── typenum v1.20.1
+│       │   │               └── typenum feature "default"
+│       │   │                   └── typenum v1.20.1
+│       │   └── crypto-common feature "default"
+│       │       └── crypto-common v0.2.2
+│       │           └── hybrid-array feature "default" (*)
+│       └── digest feature "block-api"
+│           └── digest v0.11.3 (*)
+├── serde feature "derive" (*)
+├── serde feature "std"
+│   ├── serde v1.0.228 (*)
+│   └── serde_core feature "std"
+│       └── serde_core v1.0.228
+├── thiserror feature "std"
+│   └── thiserror v2.0.18 (*)
+├── serde_json feature "std"
+│   ├── serde_json v1.0.150
+│   │   ├── memchr v2.8.3
+│   │   ├── serde_core v1.0.228
+│   │   ├── itoa feature "default"
+│   │   │   └── itoa v1.0.19
+│   │   └── zmij feature "default"
+│   │       └── zmij v1.0.23
+│   ├── serde_core feature "std" (*)
+│   └── memchr feature "std"
+│       ├── memchr v2.8.3
+│       └── memchr feature "alloc"
+│           └── memchr v2.8.3
+├── toml feature "parse"
+│   └── toml v1.1.4+spec-1.1.0
+│       ├── winnow v1.0.5
+│       ├── serde_core feature "alloc" (*)
+│       ├── serde_spanned feature "alloc"
+│       │   ├── serde_spanned v1.1.3
+│       │   │   └── serde_core v1.0.228
+│       │   └── serde_core feature "alloc" (*)
+│       ├── toml_datetime feature "alloc"
+│       │   ├── toml_datetime v1.1.3+spec-1.1.0
+│       │   │   └── serde_core v1.0.228
+│       │   └── serde_core feature "alloc" (*)
+│       └── toml_parser feature "alloc"
+│           └── toml_parser v1.1.5+spec-1.1.0
+│               └── winnow v1.0.5
+├── toml feature "serde"
+│   ├── toml v1.1.4+spec-1.1.0 (*)
+│   ├── serde_spanned feature "serde"
+│   │   └── serde_spanned v1.1.3 (*)
+│   └── toml_datetime feature "serde"
+│       └── toml_datetime v1.1.3+spec-1.1.0 (*)
+└── toml feature "std"
+    ├── toml v1.1.4+spec-1.1.0 (*)
+    ├── serde_core feature "std" (*)
+    ├── serde_spanned feature "std"
+    │   ├── serde_spanned v1.1.3 (*)
+    │   ├── serde_core feature "std" (*)
+    │   └── serde_spanned feature "alloc" (*)
+    ├── toml_datetime feature "std"
+    │   ├── toml_datetime v1.1.3+spec-1.1.0 (*)
+    │   ├── serde_core feature "std" (*)
+    │   └── toml_datetime feature "alloc" (*)
+    └── toml_parser feature "std"
+        ├── toml_parser v1.1.5+spec-1.1.0 (*)
+        └── toml_parser feature "alloc" (*)

@@ -1,0 +1,17 @@
+production 36
+helper 2516
+test 899
+crates/testing/tools/s1/command.rs 275
+crates/core/src/field.rs 30
+crates/pcs/src/lib.rs 1
+crates/protocol/src/lib.rs 1
+crates/testing/tools/s1/policy.rs 832
+crates/core/tests/field.rs 258
+crates/testing/src/lib.rs 1
+crates/core/tools/field_vectors.rs 183
+crates/testing/tools/s1/main.rs 39
+crates/core/src/lib.rs 3
+crates/testing/tools/s1/validate.rs 755
+crates/testing/tools/s1/measure.rs 1073
+     129 crates/core/tests/fixtures/tower-ghash-v1.tsv
+       3

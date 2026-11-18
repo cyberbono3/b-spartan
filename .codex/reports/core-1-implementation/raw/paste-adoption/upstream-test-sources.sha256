@@ -1,0 +1,4 @@
+44ca393e606100a55ed7d3c663c190325b4d479e5b3ff98c297f6410f498328f  target/paste-adoption/upstream-tests/field/tests/vectorized_tests.rs
+5414471c42941568a48d49064d3de18f5651094cf98d431edbde47f4eb2c9195  target/paste-adoption/upstream-tests/binary-field/tests/field.rs
+11a4d6466c9cb4704b0618b13d8f7b699b6b1ec21becfd11f65aa463f5999817  target/paste-adoption/upstream-tests/binary-field/tests/ghash.rs
+c668aff4e1010646abeca561980cd62d24f4578dfa36932b6124002d9ef33712  target/paste-adoption/upstream-tests/binary-field/tests/serialization.rs

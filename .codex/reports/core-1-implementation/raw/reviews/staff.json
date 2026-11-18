@@ -1,0 +1,70 @@
+{
+  "role": "staff-code-reviewer",
+  "verdict": "CHANGES_REQUESTED",
+  "scope": [
+    "S1 staged, unstaged, untracked and intended ignored artifacts against baseline 04810a3dce7f9d4b44fefa147c012df6b04481c4",
+    "Four-member workspace, dependency and feature ownership, core field API/tests, Rust fixture generator, validation and measurement tooling",
+    "Updated plan, B3 contracts, representations, decisions, acceptance, validation, review and stage documentation",
+    "Final validation report SHA256 562c9436f8dcef61e290c07f9dd40693941f5c42ea1c5aac47dcc9f2017e33e3",
+    "Final measurement report SHA256 913643012094758f9da191d9722c92fe8693ce94ca5cc007bf2619d47de6d46e",
+    "measure.rs SHA256 585a530cd57097400c8d336832b52682abff4d2f3b27890bab289646817c9f76",
+    "Final Cargo.toml SHA256 e22357e460e1c84a33afafa81697d0e9e58d753ad5d43f692180c3c8c0267bf9; adding its removed final LF reconstructs the validated e37c5d908dbfba651804ae2c2e031469cd2a41da59e003d44c6f1ca48b238016",
+    "160 staged paths exactly match allowlist SHA256 83e3ed55a4578bd0b60ee4f8b0ab7fca7943bee17c4549c2edfdf0959f8999fa",
+    "Artifact manifest SHA256 257c4ad391ddf54ed7eef2d32e62381a649d23fb5d3f0504cf94611c6aa0f12a"
+  ],
+  "findings": [
+    {
+      "id": "S1-STAFF-POLICY-001",
+      "severity": "BLOCKER",
+      "location": ".codex/reports/core-1-implementation/raw/rust-final-validation-2/validation.json",
+      "evidence": "Of 62 validation commands, only cargo deny check fails, exiting 1 for unmaintained paste 1.0.15, RUSTSEC-2024-0436, through the required pinned P3 dependency. No advisory exception or pin change is authorized.",
+      "impact": "G3 and the all-APPROVED stage review gate remain blocked. S1 cannot be accepted or published under the current rules. The advisory does not itself demonstrate an exploitable vulnerability.",
+      "recommendation": "Preserve the exact pin and failing result. Obtain an explicit governing decision resolving the policy conflict, then rerun affected checks and reviews before publication."
+    }
+  ],
+  "checks": [
+    {
+      "command": "Read final source, tests, manifests and ownership contracts",
+      "status": "PASS",
+      "scope": "The four total fixed-width conversions are proportionate. Native types and successful proof placeholders are absent. Rust maintenance binaries remain private, optional and independent of proving."
+    },
+    {
+      "command": "Inspect final validation receipts and independently reconcile their hashes",
+      "status": "PASS",
+      "scope": "All 23 recorded source hashes and 62 command-log hashes matched before the documented manifest EOF cleanup. Final receipts show 25 distinct tests passing, no failed/ignored/filtered tests, no policy findings, interruption or source drift. Empty scaffold suites remain explicitly zero behavior coverage."
+    },
+    {
+      "command": "Inspect final measurement implementation and report",
+      "status": "PASS",
+      "scope": "112 named functions and 58 owned closures are accounted for; maximum CRAP is 13.06718463769591. Anonymous complexity is retained once, nested named functions remain separate, and missing named or nonzero-complexity closure instrumentation rejects. Eight zero-complexity instrumentation gaps are explicitly recorded."
+    },
+    {
+      "command": "Review corrections for S1-IMPL-001, S1-IMPL-002 and S1-IMPL-003",
+      "status": "PASS",
+      "scope": "Inventory isolation and restricted-visibility generic regressions pass in final tests. The real non-UTF8 CLI control returns Arguments with exit 1 without panic. CONTRIBUTING correctly distinguishes maintenance binaries from the future demo CLI."
+    },
+    {
+      "command": "Inspect cargo deny check receipt",
+      "status": "FAIL",
+      "scope": "Advisories fail for the recorded maintenance advisory; bans, licenses and source checks pass."
+    },
+    {
+      "command": "shasum -a 256 -c artifact-manifest.sha256; compare staged paths with allowlist; git diff --cached --check; git diff --check",
+      "status": "PASS",
+      "scope": "All artifact hashes match; 160 staged paths exactly match the allowlist; no unstaged delta or whitespace error remains."
+    },
+    {
+      "command": "Verify compressed evidence and Python/Node source removal",
+      "status": "PASS",
+      "scope": "All ten mapped compressed logs reproduce their recorded raw hashes; compressed LLVM data reproduces ac7ad69b3de75b2690ade4a9e131e2e4b7c4f1f58bb27814199c41921f9168d6. No Python or Node source remains in the task directories; historical language references are provenance data."
+    }
+  ],
+  "gaps": [
+    "This reviewer remained read-only and inspected execution receipts rather than rerunning builds or tests.",
+    "No new commit, push or PR exists; completed publication integrity remains unestablished.",
+    "Persisting this handoff and refreshing review metadata/artifact hashes requires a final integrity check.",
+    "The measurement assessment covers the inspected source and qualified tools, not arbitrary future Rust constructs.",
+    "No native functionality, runtime profile, B1–B3 technical acceptance or protocol security claim is established."
+  ],
+  "next_action": "Persist this handoff, refresh and verify delivery metadata, retain S1 as BLOCKED, and resolve the governing advisory-policy conflict before affected revalidation, re-review or publication."
+}

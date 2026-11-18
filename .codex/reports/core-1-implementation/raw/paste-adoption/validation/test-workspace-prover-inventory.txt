@@ -1,0 +1,31 @@
+0 tests, 0 benchmarks
+0 tests, 0 benchmarks
+canonical_basis_bytes_match_frozen_vectors: test
+edge_patterns_preserve_bytes_and_arithmetic: test
+every_basis_pair_preserves_addition_and_multiplication: test
+generator_orientation_satisfies_tower_relations: test
+incorrect_representation_controls_remain_distinguishable: test
+interpolation_nodes_are_selected_in_the_tower: test
+polynomial_oracle_matches_fixed_products: test
+
+7 tests, 0 benchmarks
+0 tests, 0 benchmarks
+0 tests, 0 benchmarks
+0 tests, 0 benchmarks
+0 tests, 0 benchmarks
+0 tests, 0 benchmarks
+0 tests, 0 benchmarks
+   Compiling b-spartan-core v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/core)
+   Compiling b-spartan-pcs v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/pcs)
+   Compiling b-spartan v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/protocol)
+   Compiling b-spartan-tests v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/testing)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.61s
+     Running unittests src/lib.rs (target/debug/deps/b_spartan-966495e457eae1fe)
+     Running unittests src/lib.rs (target/debug/deps/b_spartan_core-68202d99592344df)
+     Running tests/field.rs (target/debug/deps/field-433de73247c82ccd)
+     Running unittests src/lib.rs (target/debug/deps/b_spartan_pcs-7850b0c2cecc3d5b)
+     Running unittests src/lib.rs (target/debug/deps/b_spartan_tests-aca1549f33606800)
+   Doc-tests b_spartan
+   Doc-tests b_spartan_core
+   Doc-tests b_spartan_pcs
+   Doc-tests b_spartan_tests

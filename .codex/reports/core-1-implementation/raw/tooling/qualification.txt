@@ -1,0 +1,12 @@
+info: cargo-llvm-cov currently setting cfg(coverage); you can opt-out it by passing --no-cfg-coverage
+   Compiling s1-tool-qualification v0.0.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/target/tooling/qualify)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.41s
+     Running unittests src/lib.rs (target/tooling/qualify/target/llvm-cov-target/debug/deps/s1_tool_qualification-89aea49646863dcd)
+
+running 1 test
+test probe::tests::covered_control ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+    Finished report saved to target/tooling/qualification-coverage.json

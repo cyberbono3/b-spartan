@@ -7,9 +7,10 @@ mathematical definitions, dependency evidence and acceptance criteria; this docu
 organizes them into component responsibilities and integration contracts. It does not
 resolve the specification's research gates or define a final interoperable wire format.
 
-The repository currently has a single Rust starter binary in `src/main.rs`, an empty
-dependency list and a Rust 1.98.1 toolchain pin. Every crate, API and execution path below
-is a target design. The five-member workspace has not been implemented.
+S1 implements a four-member component workspace and the core tower-field byte contract,
+with independent field tests and the existing Rust 1.98.1 toolchain pin. PCS, protocol and
+testing remain empty scaffolds. The CLI and remaining APIs and execution paths below are
+target designs. B1–B3 technical acceptance remains pending.
 
 **Experimental and non-zero-knowledge.** Queries and terminal data expose
 witness-dependent information; private witness inputs are not guaranteed confidential.
@@ -463,8 +464,13 @@ Use a virtual workspace with resolver 3, five explicit members and
 dependency pins. Keep one root lockfile/target directory, root profiles/patches and the
 existing toolchain. This does not assert a tested minimum Rust version.
 
-All P3 dependencies use revision `0d803737b681774186cd283b1fd2d8e493655c82` from a
-single Git source. The audited native base is `ligerito 0.8.0`, with field 0.7.2,
+All P3 dependencies use revision `f09676cc247dca9ab257314ed89ae9284540a03f` from
+`https://github.com/cyberbono3/Plonky3`. [S1-D12](.codex/reports/paste-remediation/adoption.md)
+adopts this single source: its only change from upstream
+`0d803737b681774186cd283b1fd2d8e493655c82` aliases the workspace `paste` dependency to
+exact `pastey 0.2.3`. The field and protocol source bytes remain unchanged; dependency
+qualification remains distinct from protocol acceptance. The audited native base is
+`ligerito 0.8.0`, with field 0.7.2,
 Reed–Solomon 0.7.0 and Merkle 0.7.1 components. The extension needs its own real immutable
 revision or exact release; the stock release pin cannot stand in for it. A development
 path patch is not a reproducible dependency identity.
@@ -587,7 +593,8 @@ Delivery order follows [Spec §8](.codex/Spec.md#8-future-implementation-milesto
 5. Complete facade/codec/workspace lifecycle and real cross-layer adversarial fixtures.
 6. Validate resource/scaling contracts before considering deferred optimizations.
 
-Existing evidence consists of source research, adjacent primitive compilation, bounded
-native dependency tests and utility probes. It does not establish a Binary Spartan
-proof, the arbitrary-point extension, shared transcript, implemented workspace or
-performance result. Those remain explicit acceptance gates for future work.
+Existing research evidence consists of source inspection, adjacent primitive compilation,
+bounded native dependency tests and utility probes. S1 adds the component workspace and
+field evidence recorded in `.codex/reports/core-1-implementation/`. Neither establishes a
+Binary Spartan proof, arbitrary-point extension, shared transcript or performance result.
+Those remain explicit acceptance gates for future work.

@@ -1,0 +1,6 @@
+04810a3 update .gitignore
+ .gitignore | 1 +
+ 1 file changed, 1 insertion(+)
+
+
+Ignored inputs: governed by sources.json; no separate worktree used. Original tracked and untracked working tree was clean. Existing ignored research files are preserved.

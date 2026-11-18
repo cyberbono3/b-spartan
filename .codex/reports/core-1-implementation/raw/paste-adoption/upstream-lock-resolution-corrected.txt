@@ -1,0 +1,4 @@
+    Updating crates.io index
+    Updating git repository `https://github.com/cyberbono3/Plonky3`
+     Locking 118 packages to latest Rust 1.98.1 compatible versions
+      Adding proptest v1.11.0 (available: v1.12.0)

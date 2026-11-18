@@ -1,0 +1,7 @@
+warning[unmatched-source]: allowed source was not encountered
+   ┌─ /Users/ai/go/src/github.com/cyberbono3/b-spartan/deny.toml:21:15
+   │
+21 │ allow-git = ["https://github.com/Plonky3/Plonky3"]
+   │               ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ no crate source matched these criteria
+
+advisories ok, bans ok, licenses ok, sources ok

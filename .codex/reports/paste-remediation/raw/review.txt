@@ -1,0 +1,14 @@
+Independent research review: APPROVED for the conclusion and experimental scope.
+
+The reviewer checked that the P3 copy differs only in root Cargo.toml, the patch applies,
+application sources/fixtures are byte-identical, the probe lock delta is limited to pastey
+and seven P3 source locations, seven field tests pass, and the original-policy deny run
+passes with the disclosed local-path source warning. Actual application files are unchanged.
+
+No findings requiring revision. This is not stage or dependency adoption approval.
+S1 remains BLOCKED pending an explicit dependency decision, immutable fork pin and validation.
+
+Reviewed research.md SHA256:
+ecdcbc8d82de1d6c3d701168d9c62d1a14c0ba51201ea29b4369fd7f79093f0e
+Reviewed patch SHA256:
+444a64de7aa51a2f9b369e4d65f458ffca5a5fc1d82744483e8149d063bb3130

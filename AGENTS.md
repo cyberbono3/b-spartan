@@ -11,9 +11,11 @@ This is non-zero-knowledge research. Commitments and proofs may expose witness-d
 small instances may reveal the entire witness. Make no production, audit, knowledge-soundness,
 end-to-end 100-bit security or quantum-security claims.
 
-The repository currently contains one dependency-free Rust 2024 binary package, `b-spartan` 0.1.0,
-with a starter program. The workspace, protocol, features, tests and benchmarks below are planned.
-Dependency compilation and utility probes do not establish composed protocol correctness.
+The repository contains the S1 four-member Rust 2024 component workspace, version 0.1.0.
+Core supplies public tower-field bytes and independent field tests; PCS, protocol and testing
+are scaffolds. CLI, protocol operations and benchmarks below remain planned. Local proving
+features only forward scaffold markers; no native proving functionality is present.
+Dependency compilation and field tests do not establish composed protocol correctness.
 
 Preserve these distinctions when describing decisions:
 
@@ -94,8 +96,11 @@ adapter, external extension, new application code, inactive alternative or defer
   equality utilities; generic-degree and product sumchecks; bit packing and the complete bit
   ring-switch reduction; Keccak256 and compatible challenger interfaces. New Spartan summands,
   caller checks, canonical frontend, policy, bounded codecs and composition remain local work.
-- Keep all P3 dependencies on revision `0d803737b681774186cd283b1fd2d8e493655c82` until an explicit
-  dependency decision changes it. Disable defaults and add dependencies only to their owners.
+- Keep all P3 dependencies on revision `f09676cc247dca9ab257314ed89ae9284540a03f` from
+  `https://github.com/cyberbono3/Plonky3` until an explicit dependency decision changes it.
+  [S1-D12](.codex/reports/paste-remediation/adoption.md) adopts this minimal fork of upstream
+  `0d803737b681774186cd283b1fd2d8e493655c82`: only the workspace `paste` dependency changes
+  to the exact `pastey 0.2.3` alias. Disable defaults and add dependencies only to their owners.
   Do not mix Git/registry copies that create duplicate same-ecosystem field or proof types.
 - The native selection extends `ligerito 0.8.0`, retaining its binary-field arithmetic, additive
   Reed–Solomon encoder, generator machinery, recursive driver, row batching and Merkle stack.
@@ -310,17 +315,18 @@ refactoring or reviewing Rust. It owns the general lint, error, type, structure,
 complexity, comment, testing and performance rules for all Rust targets. Implementation
 workstreams also use the [evidence checklist](.codex/impl/rust-rules.md).
 
-These requirements prescribe future code and reviews; the starter does not configure their
-enforcement or depend on the named helper crates yet. Keep general rules in the linked source
-and project-specific protocol obligations here.
+Workspace members inherit the prescribed lint policy. S1 Rust maintenance tools record
+applicable checks and measurements; CI is not configured. Helper dependencies remain
+owner-specific. Keep general rules in the linked source and protocol obligations here.
 
 ## Commands and validation
 
 Run the mandatory [pre-PR checks](.agents/skills/RUST-RULES.md#before-a-pr), including their
 toolchain, feature-coverage and reporting requirements.
 
-There is no checked-in lockfile. CI, dependency-policy configuration, coverage/complexity
-automation and prescribed manifest lints are not configured.
+A root lockfile, inherited manifest lints, dependency policy and S1 Rust validation/measurement
+tools are checked in. CI is not configured. S1 evidence is under
+`.codex/reports/core-1-implementation/`; use its scope and actual outcomes.
 
 The following are future checks, applicable only after the named workspace, features, targets and
 lockfile exist. Run isolated lanes separately; whole-workspace/all-features success does not prove
@@ -360,9 +366,10 @@ marker does not disable defaults. Testing must explicitly enable its own `prover
 
 ## Required future test coverage
 
-No protocol suite currently exists. Build meaningful regression coverage with independent Boolean,
-dense and MLE oracles using matching field/encoding conventions; do not mirror production summands
-or trust the generator as its own oracle. Keep runtime, parser and compile-only evidence distinct.
+Core field tests exist; no protocol suite currently exists. Build meaningful regression coverage
+with independent Boolean, dense and MLE oracles using matching field/encoding conventions;
+do not mirror production summands or trust the generator as its own oracle. Keep runtime,
+parser and compile-only evidence distinct.
 
 - Frontend cases cover AND/XOR truth tables, `(x+y)*1=0` at `(1,1)`, duplicate parity, constant
   mapping, non-power-of-two padding, singleton/multiple batches, no public/private bits and

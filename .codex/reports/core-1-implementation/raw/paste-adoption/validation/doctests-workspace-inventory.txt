@@ -1,0 +1,9 @@
+0 tests, 0 benchmarks
+0 tests, 0 benchmarks
+0 tests, 0 benchmarks
+0 tests, 0 benchmarks
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+   Doc-tests b_spartan
+   Doc-tests b_spartan_core
+   Doc-tests b_spartan_pcs
+   Doc-tests b_spartan_tests

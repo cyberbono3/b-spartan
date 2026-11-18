@@ -1,0 +1,25 @@
+rustc 1.98.1 (48a229cea 2026-09-01)
+binary: rustc
+commit-hash: 48a229ceaefd4985c50990b14116b6d856af0985
+commit-date: 2026-09-01
+host: aarch64-apple-darwin
+release: 1.98.1
+LLVM version: 22.1.8
+cargo 1.98.1 (797e8a9bc 2026-08-05)
+cargo-aarch64-apple-darwin
+clippy-aarch64-apple-darwin
+llvm-tools-aarch64-apple-darwin
+rust-src
+rust-std-aarch64-apple-darwin
+rust-std-wasm32-unknown-unknown
+rust-std-x86_64-apple-darwin
+rustc-aarch64-apple-darwin
+rustfmt-aarch64-apple-darwin
+Darwin andreis-MacBook-Pro-2.local 25.1.0 Darwin Kernel Version 25.1.0: Mon Oct 20 19:32:41 PDT 2025; root:xnu-12377.41.6~2/RELEASE_ARM64_T6000 arm64
+Apple M1 Pro
+17179869184
+10
+9b71a32bd856d5b45f074fb1595722ac1848ae540d60f1480b6eaa2e4255ca7d  target/tooling/bin/cargo-deny
+9b27e5b3b4fbebb3b1c05c75262c553c77eb0cd72fe48164de6b237c617b287c  target/tooling/bin/rust-code-analysis-cli
+7230f7ba647eb1624836a9fc57234d535e36083d1e7b89a04a8d58eb1044fea8  /Users/ai/.cargo/bin/cargo-llvm-cov
+472a4c9a785030434f15d7da84964d60fbe789ab

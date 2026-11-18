@@ -1,0 +1,26 @@
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 7 tests
+test generator_orientation_satisfies_tower_relations ... ok
+test polynomial_oracle_matches_fixed_products ... ok
+test incorrect_representation_controls_remain_distinguishable ... ok
+test interpolation_nodes_are_selected_in_the_tower ... ok
+test canonical_basis_bytes_match_frozen_vectors ... ok
+test edge_patterns_preserve_bytes_and_arithmetic ... ok
+test every_basis_pair_preserves_addition_and_multiplication ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running unittests src/lib.rs (target/debug/deps/b_spartan_core-ab70c1222e318173)
+     Running tests/field.rs (target/debug/deps/field-f60a3ecf5e322cce)
+   Doc-tests b_spartan_core

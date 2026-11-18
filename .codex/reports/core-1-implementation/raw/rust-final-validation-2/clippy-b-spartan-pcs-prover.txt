@@ -1,0 +1,2 @@
+    Checking b-spartan-pcs v0.1.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/crates/pcs)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.14s

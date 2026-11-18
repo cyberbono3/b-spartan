@@ -1,0 +1,91 @@
+ Downloading crates ...
+  Downloaded clap_lex v1.1.2
+  Downloaded clap v4.6.8
+  Downloaded regex v1.13.2
+  Downloaded regex-syntax v0.8.12
+  Downloaded regex-automata v0.4.19
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.229
+   Compiling autocfg v1.5.1
+   Compiling serde v1.0.229
+   Compiling either v1.19.0
+   Compiling p3-maybe-rayon v0.8.0 (https://github.com/cyberbono3/Plonky3?rev=f09676cc247dca9ab257314ed89ae9284540a03f#f09676cc)
+   Compiling rand_core v0.10.1
+   Compiling pin-project-lite v0.2.17
+   Compiling tracing-core v0.1.36
+   Compiling pastey v0.2.3
+   Compiling rand v0.10.4
+   Compiling cfg-if v1.0.5
+   Compiling itertools v0.15.0
+   Compiling libc v0.2.191
+   Compiling num-traits v0.2.19
+   Compiling thiserror v2.0.21
+   Compiling zerocopy v0.8.63
+   Compiling scopeguard v1.2.0
+   Compiling lock_api v0.4.14
+   Compiling getrandom v0.3.4
+   Compiling crossbeam-utils v0.8.23
+   Compiling spin v0.12.3
+   Compiling crossbeam-epoch v0.9.21
+   Compiling num-integer v0.1.47
+   Compiling num-bigint v0.5.1
+   Compiling shlex v2.0.1
+   Compiling zmij v1.0.23
+   Compiling crunchy v0.2.4
+   Compiling crossbeam-deque v0.8.8
+   Compiling find-msvc-tools v0.1.15
+   Compiling cc v1.11.2
+   Compiling serde_json v1.0.154
+   Compiling tiny-keccak v2.0.2
+   Compiling regex-syntax v0.8.12
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling rayon-core v1.13.0
+   Compiling rand_core v0.9.5
+   Compiling alloca v0.4.0
+   Compiling anstyle v1.0.14
+   Compiling ciborium-io v0.2.2
+   Compiling clap_lex v1.1.2
+   Compiling plotters-backend v0.3.7
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.3
+   Compiling plotters-svg v0.3.7
+   Compiling clap_builder v4.6.7
+   Compiling regex-automata v0.4.19
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling itertools v0.13.0
+   Compiling same-file v1.0.6
+   Compiling cast v0.3.0
+   Compiling walkdir v2.5.0
+   Compiling clap v4.6.8
+   Compiling rayon v1.12.0
+   Compiling tracing-attributes v0.1.31
+   Compiling zerocopy-derive v0.8.63
+   Compiling criterion-plot v0.8.2
+   Compiling regex v1.13.2
+   Compiling plotters v0.3.7
+   Compiling rand v0.9.5
+   Compiling rand_xorshift v0.4.0
+   Compiling page_size v0.6.0
+   Compiling bitflags v2.13.2
+   Compiling unarray v0.1.4
+   Compiling anes v0.1.6
+   Compiling oorandom v11.1.5
+   Compiling tracing v0.1.44
+error[E0786]: found invalid metadata files for crate `tracing_attributes`
+   --> /Users/ai/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tracing-0.1.44/src/lib.rs:974:9
+    |
+974 | pub use tracing_attributes::instrument;
+    |         ^^^^^^^^^^^^^^^^^^
+    |
+    = note: invalid metadata version found: /Users/ai/go/src/github.com/cyberbono3/b-spartan/target/debug/deps/libtracing_attributes-88527f1ee783d5cd.dylib
+
+For more information about this error, try `rustc --explain E0786`.
+error: could not compile `tracing` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: failed to write to `/Users/ai/go/src/github.com/cyberbono3/b-spartan/target/debug/deps/rmetaBMEt2z/full.rmeta`: No space left on device (os error 28)
+
+error: could not compile `rayon` (lib) due to 1 previous error

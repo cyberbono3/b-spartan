@@ -1,0 +1,4 @@
+Cargo.toml after final EOF-only cleanup: e22357e460e1c84a33afafa81697d0e9e58d753ad5d43f692180c3c8c0267bf9  Cargo.toml
+Current manifest plus one LF reconstructs validated manifest: e37c5d908dbfba651804ae2c2e031469cd2a41da59e003d44c6f1ca48b238016  -
+cargo metadata --format-version 1 --all-features --locked: exit 0
+cmp current metadata with final validation metadata.txt: exit 0

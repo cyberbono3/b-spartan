@@ -1,0 +1,11 @@
+    Updating crates.io index
+    Updating git repository `https://github.com/cyberbono3/Plonky3`
+error: failed to select a version for `rand`.
+    ... required by package `p3-pastey-qualification v0.0.0 (/Users/ai/go/src/github.com/cyberbono3/b-spartan/target/paste-adoption/upstream-tests)`
+versions that meet the requirements `=0.10.4` are: 0.10.4
+
+package `p3-pastey-qualification` depends on `rand` with feature `small_rng` but `rand` does not have that feature.
+help: available features: alloc, chacha, default, log, serde, simd_support, std, std_rng, sys_rng, thread_rng, unbiased
+
+
+failed to select a version for `rand` which could resolve this conflict
