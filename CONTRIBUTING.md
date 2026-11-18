@@ -3,8 +3,9 @@
 Contributions can include bug reports, feature proposals, documentation, tests, and code changes.
 For larger changes, open an issue describing the problem and proposed approach before starting work.
 
-The project currently contains a single Rust binary package at an early stage of development.
-Keep changes focused, explain their purpose, and include enough context for review.
+The project contains a four-member component workspace at an early stage of development.
+Core field contracts are implemented; PCS, protocol and testing are scaffolds. Keep changes
+focused, explain their purpose, and include enough context for review.
 
 ## Getting started
 
@@ -21,9 +22,11 @@ Rustup selects the toolchain specified in [rust-toolchain.toml](rust-toolchain.t
 Cargo in this repository. The configuration pins Rust `1.98.1` and includes Rustfmt, Clippy, and
 Rust source components. Use that toolchain for development and validation.
 
-The package configuration is in [Cargo.toml](Cargo.toml), and the binary entry point is
-[src/main.rs](src/main.rs). Cargo generates `Cargo.lock` if it is missing.
-Use `cargo build --locked` to validate a checked-in lockfile. The initial build does not need one.
+The virtual workspace configuration is in [Cargo.toml](Cargo.toml); its default member is
+the `b-spartan` protocol library. No demo CLI exists yet; maintenance binaries require
+testing's explicit `tooling` feature. Use `cargo build --locked`
+with the checked-in root lockfile. Core's public field contract is in
+[crates/core/src/field.rs](crates/core/src/field.rs).
 
 ## Contribution workflow
 
@@ -75,7 +78,9 @@ refactoring, or reviewing Rust. Keep the detailed rules in that document.
 
 Run the complete [pre-PR checks](.agents/skills/RUST-RULES.md#before-a-pr) from the repository
 root before opening a pull request. That section owns the commands, prerequisites, feature
-coverage and validation reporting requirements. The current starter package has no tests.
+coverage and validation reporting requirements. S1 automation and tool provisioning are
+documented in [scripts/README.md](scripts/README.md). Core's field suite supplies behavior
+coverage; empty scaffold suites do not establish protocol correctness.
 
 With Cargo's default target directory, generated documentation is at
 `target/doc/b_spartan/index.html`.

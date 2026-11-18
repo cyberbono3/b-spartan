@@ -1,6 +1,37 @@
-[package]
-name = "b-spartan"
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/pcs", "crates/protocol", "crates/testing"]
+default-members = ["crates/protocol"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
+publish = false
 
-[dependencies]
+[workspace.dependencies]
+b-spartan-core = { path = "crates/core", version = "=0.1.0", default-features = false }
+b-spartan-pcs = { path = "crates/pcs", version = "=0.1.0", default-features = false }
+b-spartan = { path = "crates/protocol", version = "=0.1.0", default-features = false }
+p3-binary-field = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }
+p3-field = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }
+p3-challenger = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }
+serde = { version = "=1.0.228", default-features = false, features = ["derive", "std"] }
+serde_json = { version = "=1.0.150", default-features = false, features = ["std"] }
+sha2 = { version = "=0.11.1", default-features = false }
+thiserror = { version = "=2.0.18", default-features = false, features = ["std"] }
+toml = { version = "=1.1.4", default-features = false, features = ["std", "serde", "parse"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+await_holding_lock = "deny"
+allow_attributes = "deny"

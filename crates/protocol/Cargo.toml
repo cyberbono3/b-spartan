@@ -1,0 +1,18 @@
+[package]
+name = "b-spartan"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+autobenches = false
+autoexamples = false
+
+[features]
+default = []
+prover = ["b-spartan-pcs/prover"]
+
+[dependencies]
+b-spartan-core.workspace = true
+b-spartan-pcs.workspace = true
+
+[lints]
+workspace = true
