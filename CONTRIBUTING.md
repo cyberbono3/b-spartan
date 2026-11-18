@@ -23,8 +23,7 @@ Cargo in this repository. The configuration pins Rust `1.98.1` and includes Rust
 Rust source components. Use that toolchain for development and validation.
 
 The virtual workspace configuration is in [Cargo.toml](Cargo.toml); its default member is
-the `b-spartan` protocol library. No demo CLI exists yet; maintenance binaries require
-testing's explicit `tooling` feature. Use `cargo build --locked`
+the `b-spartan` protocol library. No executable targets exist yet. Use `cargo build --locked`
 with the checked-in root lockfile. Core's public field contract is in
 [crates/core/src/field.rs](crates/core/src/field.rs).
 
@@ -78,7 +77,7 @@ refactoring, or reviewing Rust. Keep the detailed rules in that document.
 
 Run the complete [pre-PR checks](.agents/skills/RUST-RULES.md#before-a-pr) from the repository
 root before opening a pull request. That section owns the commands, prerequisites, feature
-coverage and validation reporting requirements. S1 automation and tool provisioning are
+coverage and validation reporting requirements. S1 checks and tool provisioning are
 documented in [scripts/README.md](scripts/README.md). Core's field suite supplies behavior
 coverage; empty scaffold suites do not establish protocol correctness.
 

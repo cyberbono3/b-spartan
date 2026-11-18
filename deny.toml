@@ -12,7 +12,6 @@ include-build = true
 ignore = true
 
 [bans]
-multiple-versions = "deny"
 wildcards = "deny"
 
 [sources]

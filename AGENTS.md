@@ -316,19 +316,18 @@ refactoring or reviewing Rust. It owns the general lint, error, type, structure,
 complexity, comment, testing and performance rules for all Rust targets. Implementation
 workstreams also use the [evidence checklist](.codex/impl/rust-rules.md).
 
-Workspace members inherit the prescribed lint policy. S1 Rust maintenance tools record
-applicable checks and measurements; CI is not configured. Helper dependencies remain
-owner-specific. Keep general rules in the linked source and protocol obligations here.
+Workspace members inherit the prescribed lint policy. Run applicable checks and record
+measurements locally; CI is not configured. Keep general rules in the linked source and
+protocol obligations here.
 
 ## Commands and validation
 
 Run the mandatory [pre-PR checks](.agents/skills/RUST-RULES.md#before-a-pr), including their
 toolchain, feature-coverage and reporting requirements.
 
-A root lockfile, inherited manifest lints, dependency policy and S1 Rust validation/measurement
-tools are checked in. CI is not configured. Run the commands in `scripts/README.md` to
-produce local reports under `target/s1/`; reports and ignored research records stay local.
-Use their actual scope and outcomes, without publishing ignored evidence.
+A root lockfile, inherited manifest lints and dependency policy are checked in. CI is not
+configured. S1 checks and measurement commands are documented in `scripts/README.md`.
+Record their actual scope and outcomes locally, without publishing ignored evidence.
 
 The following are future checks, applicable only after the named workspace, features, targets and
 lockfile exist. Run isolated lanes separately; whole-workspace/all-features success does not prove
