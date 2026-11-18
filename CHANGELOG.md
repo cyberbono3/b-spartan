@@ -4,6 +4,7 @@
 
 - Added checked core layouts with explicit caller limits and borrowed packed evaluation claims,
   including scalar points and structured dimension errors.
+  ([#5](https://github.com/cyberbono3/b-spartan/pull/5))
 - [BREAKING] Replaced the greeting binary with a four-member component workspace; use
   `b-spartan-core` for canonical tower-field bytes. The `b-spartan` library is a scaffold,
   and `cargo run` has no executable until the later CLI phase.
