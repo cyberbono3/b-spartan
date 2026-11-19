@@ -4,6 +4,7 @@
 
 - Added bounded core byte readers/writers and shared cumulative resource budgets with persistent
   failures, checked collection preflight and fallible reservation.
+  ([#9](https://github.com/cyberbono3/b-spartan/pull/9))
 - Added a provisional shared P3/Keccak transcript with checked message framing and independent
   byte/extraction and typed-driver contract tests.
   ([#7](https://github.com/cyberbono3/b-spartan/pull/7))
