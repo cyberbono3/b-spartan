@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 autobenches = false
 autoexamples = false
+autotests = false
 
 [features]
 default = []
@@ -13,6 +14,10 @@ prover = []
 [dependencies]
 b-spartan-core.workspace = true
 thiserror.workspace = true
+
+[[test]]
+name = "params"
+path = "tests/params_public.rs"
 
 [lints]
 workspace = true

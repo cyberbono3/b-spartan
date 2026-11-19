@@ -170,6 +170,31 @@ enum Levels {
 }
 
 impl Levels {
+    fn large(
+        packed_elements: usize,
+        variables: u32,
+        limits: &GeometryLimits,
+    ) -> Result<Self, ParameterError> {
+        let first = LevelGeometry::new(packed_elements, 8, QUERIES, limits)?;
+        let second = LevelGeometry::new(
+            first.row_count,
+            (variables - 16).min(8),
+            QUERIES,
+            limits,
+        )?;
+        if variables <= 24 {
+            Ok(Self::Two([first, second]))
+        } else {
+            let third = LevelGeometry::new(
+                second.row_count,
+                variables - 24,
+                QUERIES,
+                limits,
+            )?;
+            Ok(Self::Three([first, second, third]))
+        }
+    }
+
     fn as_slice(&self) -> &[LevelGeometry] {
         match self {
             Self::One(levels) => levels,
@@ -235,18 +260,18 @@ impl GeometryResources {
     ) -> Result<Self, ParameterError> {
         use GeometryQuantity as Q;
 
+        let terminal_fields = checked(
+            terminal_elements.checked_add(3 * events.product_rounds),
+            Q::AllocationBytes,
+        )?;
         let mut commitment_payload_bytes = 0_usize;
         let mut opening_payload_bytes = checked(
-            terminal_elements
-                .checked_add(3 * events.product_rounds)
-                .and_then(|fields| fields.checked_mul(16))
+            terminal_fields
+                .checked_mul(16)
                 .and_then(|bytes| bytes.checked_add(32 * events.commitments)),
             Q::AllocationBytes,
         )?;
-        let mut work_units = checked(
-            terminal_elements.checked_add(3 * events.product_rounds),
-            Q::WorkUnits,
-        )?;
+        let mut work_units = terminal_fields;
         for level in levels {
             let encoded_elements = checked(
                 level.input_elements.checked_mul(4),
@@ -386,36 +411,9 @@ impl CandidateGeometry {
                 ]),
                 128,
             ),
-            17..=24 => (
-                PcsBranch::LargeRecursive,
-                Levels::Two([
-                    LevelGeometry::new(packed_elements, 8, QUERIES, limits)?,
-                    LevelGeometry::new(
-                        packed_elements / 256,
-                        variables - 16,
-                        QUERIES,
-                        limits,
-                    )?,
-                ]),
-                256,
-            ),
             _ => (
                 PcsBranch::LargeRecursive,
-                Levels::Three([
-                    LevelGeometry::new(packed_elements, 8, QUERIES, limits)?,
-                    LevelGeometry::new(
-                        packed_elements / 256,
-                        8,
-                        QUERIES,
-                        limits,
-                    )?,
-                    LevelGeometry::new(
-                        packed_elements / 65536,
-                        variables - 24,
-                        QUERIES,
-                        limits,
-                    )?,
-                ]),
+                Levels::large(packed_elements, variables, limits)?,
                 256,
             ),
         };
@@ -495,81 +493,5 @@ fn bounded(
 }
 
 #[cfg(test)]
-mod tests {
-    use std::error::Error;
-
-    use super::{
-        GeometryLimits, GeometryQuantity, LevelGeometry, ParameterError,
-    };
-
-    type TestResult = Result<(), Box<dyn Error>>;
-
-    const LIMITS: GeometryLimits = GeometryLimits {
-        max_packed_elements: usize::MAX,
-        max_row_width: usize::MAX,
-        max_encoded_rows: usize::MAX,
-        max_tree_depth: usize::MAX,
-        max_allocation_bytes: usize::MAX,
-        max_work_units: usize::MAX,
-    };
-
-    #[test]
-    fn recursive_folds_reject_zero_scalar_and_invalid_shifts() -> TestResult {
-        LevelGeometry::new(512, 1, 160, &LIMITS)?;
-        for (fold_variables, queries) in
-            [(0, 160), (9, 160), (10, 160), (usize::BITS, 160), (1, 0)]
-        {
-            assert_eq!(
-                LevelGeometry::new(512, fold_variables, queries, &LIMITS),
-                Err(ParameterError::InvalidFold {
-                    input_elements: 512,
-                    fold_variables
-                }),
-            );
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn query_checks_reject_changed_counts_and_too_small_domains() -> TestResult
-    {
-        LevelGeometry::new(256, 1, 160, &LIMITS)?;
-        for (fold_variables, queries, encoded_rows) in
-            [(1, 159, 512), (1, 161, 512), (3, 160, 128)]
-        {
-            assert_eq!(
-                LevelGeometry::new(256, fold_variables, queries, &LIMITS),
-                Err(ParameterError::InvalidQueryDomain {
-                    queries,
-                    encoded_rows
-                }),
-            );
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn encoded_domain_overflow_rejects_before_tree_depth() -> TestResult {
-        LevelGeometry::new(1, 0, 0, &LIMITS)?;
-        assert_eq!(
-            LevelGeometry::new(usize::MAX / 2 + 1, 0, 0, &LIMITS),
-            Err(ParameterError::Overflow {
-                quantity: GeometryQuantity::EncodedRows
-            }),
-        );
-        Ok(())
-    }
-
-    #[cfg(target_pointer_width = "64")]
-    #[test]
-    fn native_row_prefix_rejects_width_beyond_u32() -> TestResult {
-        LevelGeometry::new(512, 1, 160, &LIMITS)?;
-        assert_eq!(
-            LevelGeometry::new(1_usize << 33, 32, 160, &LIMITS),
-            Err(ParameterError::RowWidthOverflow {
-                width: 1_usize << 32
-            }),
-        );
-        Ok(())
-    }
-}
+#[path = "../tests/params.rs"]
+mod tests;

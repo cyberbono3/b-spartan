@@ -69,3 +69,9 @@ Tests independently enumerate all 29 schedules, including scalar and branch boun
 check caps and rejection paths without allocating witness tables. Both feature modes exercise
 the same component; `prover` remains an empty marker. This is experimental non-zero-knowledge
 research with B1–B3 technical acceptance pending, not a production or composed security claim.
+
+Private invariant tests live in `tests/params.rs`, loaded as a unit-test child module of the
+owning implementation. Public integration tests live in `tests/params_public.rs`, explicitly
+registered as the `params` test target. Automatic integration-test discovery is disabled so
+the private test file is not compiled as a separate crate. New integration targets must be
+registered in the PCS manifest. No constructor visibility or testing feature is added.
