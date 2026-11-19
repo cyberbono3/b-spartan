@@ -2,7 +2,7 @@
 
 Run the [pre-PR checks](../.agents/skills/RUST-RULES.md#before-a-pr) and applicable
 [isolated feature lanes](../AGENTS.md#commands-and-validation) with Rust 1.98.1.
-Core has field, layout and packed claim tests; the other libraries are empty scaffolds.
+Core has field, layout, packed claim and transcript tests; the other libraries are empty scaffolds.
 There are no maintenance binaries or `tooling` feature. No Python or Node source is required.
 
 Install the qualified tools locally:
@@ -35,6 +35,8 @@ rust-code-analysis-cli -m -p crates/core/src/layout.rs -O json > target/s1/layou
 rust-code-analysis-cli -m -p crates/core/src/claim.rs -O json > target/s1/claim-complexity.json
 rust-code-analysis-cli -m -p crates/core/tests/layout.rs -O json > target/s1/layout-tests-complexity.json
 rust-code-analysis-cli -m -p crates/core/tests/claim.rs -O json > target/s1/claim-tests-complexity.json
+rust-code-analysis-cli -m -p crates/core/src/transcript.rs -O json > target/s1/transcript-complexity.json
+rust-code-analysis-cli -m -p crates/core/tests/transcript.rs -O json > target/s1/transcript-tests-complexity.json
 ```
 
 Measure every changed named function, including the test helpers. Use RCA 0.0.25 cognitive complexity

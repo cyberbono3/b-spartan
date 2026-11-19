@@ -1,9 +1,9 @@
 # Core contracts
 
-Core provides public tower fields and bytes, checked numeric layouts, and borrowed packed
-evaluation claims. These component contracts do not validate Boolean circuits, prove witness
-Booleanity, select a PCS branch, or approve a security profile. Transcript and codec APIs remain
-future work.
+Core provides public tower fields and bytes, checked numeric layouts, borrowed packed
+evaluation claims, and a provisional shared transcript. These component contracts do not validate
+Boolean circuits, prove witness Booleanity, select a PCS branch, or approve a security profile.
+Bounded codecs remain future work.
 
 `PackedShape::new(OriginalDimensions, &LayoutLimits)` derives geometry without allocating.
 Supply dimensions and limits from trusted caller context. Original fields are `batch_size=b`,
@@ -58,3 +58,65 @@ the outgoing packed point is not reversed. Native fold reversal belongs to PCS.
 A claim validates dimension only. Its caller must still bind the expected statement, point,
 value and original commitment through the complete ring and PCS reductions. Claims sharing
 a packed dimension are not evidence that their circuits or batches match.
+
+## Provisional transcript
+
+`Transcript::fresh()` creates one P3 `BinaryChallenger<BinaryField128,
+HashChallenger<u8, Keccak256Hash, 32>>`. Its private engine has no public clone, reset, replacement,
+or raw accessor. Lend `&mut Transcript` to each consumer in order. The component contract is
+`core-1/s3-transcript-v1`; changing it requires reviewing affected vectors and consumers.
+It does not freeze the protocol/profile grammar or supply a native adapter.
+
+Initialization observes the fixed bytes `binary-spartan/fiat-shamir/core-1-s3-v1` through tower
+`TranscriptField::observe_seed`. The separately reserved circuit-hash domain is
+`binary-spartan/circuit/core-1-s3-v1`; circuit hashing and canonical circuit encoding belong to
+protocol and are not implemented here. Neither domain replaces the protocol, layout, basis,
+profile, statement or original-root context that protocol must subsequently bind.
+
+`append_message(&TranscriptLabel::from(label_bytes), payload, max_frame_bytes)` assembles
+`u32_le(label_length) || label || u64_le(payload_length) || payload`, then calls the pinned tower
+`observe_seed`. The cap includes both length fields (12 bytes), label and payload. It checks
+integer conversions, total length, caller cap and fallible frame reservation before changing the
+engine. `TranscriptError` distinguishes label/payload width, total overflow, cap and allocation
+failures; allocation errors retain their source. These failures leave the transcript unchanged.
+An empty message is an observation; omitting it is different. Empty labels are supported by the
+framing primitive; the eventual protocol event registry must prescribe actual labels.
+
+Seed observation adds a 16-byte block containing the seed length as u64 LE followed by eight
+zero bytes, then the seed in 16-byte blocks with a zero-padded last block. It does not hash the
+raw frame directly. Direct `CanObserve<BinaryField128>` delegates the pinned 16-byte LE field
+path, and `CanObserve<Hash<BinaryField128, u8, 32>>` delegates raw digest observation without seed
+framing. A driver-owned observation must occur exactly once; these paths are not interchangeable.
+
+`CanSample<BinaryField128>` consumes exactly 16 output bytes and interprets them in tower LE
+coordinates, allowing every field value including zero. P3 hashes pending input only when
+output is exhausted, keeps the full digest as the next input, and extracts digest bytes in reverse
+order. A nonempty observation discards unused output. Thus a field consumes half a digest;
+three consecutive fields cross a digest boundary. Output-byte counts alone are not hash counts.
+
+Real P3 `fs::ProverState` and `VerifierState` tests borrow this same state with a fixed, trusted
+message/challenge pattern and `FieldToFieldCodec`. Their domain seeding observes additional
+driver-owned bytes into the existing engine. It does not initialize another engine. Typed P3
+wire fields are big-endian even though observations are little-endian. Drivers must be finalized;
+on higher-layer rejection the owner must abort the driver and discard the proof attempt.
+Pattern misuse can panic upstream, so consumers must derive and validate patterns before entry.
+S3 tests use bounded literal patterns and check malformed wire errors; they do not implement
+the Spartan, sumcheck, ring or native PCS adapters.
+
+Only observation and full-field sampling traits are implemented. Infallible bit/grinding traits
+are deliberately absent: their general inputs cannot express this component's fallible contract.
+The eventual sumcheck adapter must validate its configuration and implement all needed operations
+without a successful stub. PCS owns conversion, geometry and bounded distinct-query sampling.
+The proposed 4096 full-field candidate draws remain unratified; sampling is deterministic protocol
+computation, with no clock, jitter, hidden retries or independent native initialization.
+
+The frame cap and fallible reservation cover temporary frame assembly only. P3's internal
+challenger buffers and typed-driver allocations remain infallible. Callers must bound total
+observations, driver work and proof storage; shared aggregate codec budgets belong to S4.
+No allocation-failure recovery or composed resource guarantee follows from this API.
+
+Transcript tests independently construct seed/frame bytes and hash those buffers with the
+selected Keccak primitive, anchored by the known empty-message Keccak256 digest. They cover
+length/padding boundaries, field/digest paths, extraction, invalidation and shared driver
+continuation. A controlled zero-byte source exercises the reused binary sampler's zero result;
+it is not a real Keccak zero-output fixture. No fixtures are regenerated during validation.

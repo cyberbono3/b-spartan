@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a provisional shared P3/Keccak transcript with checked message framing and independent
+  byte/extraction and typed-driver contract tests.
 - Added checked core layouts with explicit caller limits and borrowed packed evaluation claims,
   including scalar points and structured dimension errors.
   ([#5](https://github.com/cyberbono3/b-spartan/pull/5))
