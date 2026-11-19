@@ -14,8 +14,9 @@ end-to-end 100-bit security or quantum-security claims.
 The repository contains the S1–S4 four-member Rust 2024 component workspace, version 0.1.0.
 Core supplies public tower-field bytes, checked layouts, packed claims, a provisional shared
 transcript, bounded codec/shared-budget primitives and component tests;
-PCS, protocol and testing
-are scaffolds. CLI, protocol operations and benchmarks below remain planned. Local proving
+PCS supplies checked candidate O2 geometry, event counts and fail-closed profile admission;
+protocol and testing are scaffolds. CLI, protocol operations and benchmarks below remain planned.
+Local proving
 features only forward scaffold markers; no native proving functionality is present.
 Dependency compilation and field tests do not establish composed protocol correctness.
 

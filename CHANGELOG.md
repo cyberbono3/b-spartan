@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added allocation-free O2 candidate PCS geometry, event counts and explicit resource caps;
+  all runtime profiles remained unapproved and rejected by the separate admission check.
+  ([#11](https://github.com/cyberbono3/b-spartan/pull/11))
 - Added bounded core byte readers/writers and shared cumulative resource budgets with persistent
   failures, checked collection preflight and fallible reservation.
   ([#9](https://github.com/cyberbono3/b-spartan/pull/9))
