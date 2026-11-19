@@ -4,7 +4,7 @@ Contributions can include bug reports, feature proposals, documentation, tests, 
 For larger changes, open an issue describing the problem and proposed approach before starting work.
 
 The project contains a four-member component workspace at an early stage of development.
-Core field, layout, packed claim and provisional transcript contracts are implemented;
+Core field, layout, packed claim, provisional transcript and bounded codec contracts are implemented;
 PCS, protocol and testing are scaffolds. Keep changes
 focused, explain their purpose, and include enough context for review.
 
