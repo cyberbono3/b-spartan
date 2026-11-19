@@ -11,6 +11,8 @@ S1 implements a four-member component workspace and the core tower-field byte co
 with independent field tests and the existing Rust 1.98.1 toolchain pin. S2 adds allocation-free
 checked layouts and borrowed packed claims, documented in [core contracts](crates/core/README.md).
 S3 adds a provisional shared P3/Keccak transcript and framing/typed-driver contract tests.
+S4 adds bounded byte primitives and shared cumulative byte/allocation/work budgets; whole-proof
+codecs and final cross-layer conformance remain pending.
 PCS, protocol and
 testing remain empty scaffolds. The CLI and remaining APIs and execution paths below are
 target designs. B1–B3 technical acceptance remains pending.
@@ -597,7 +599,7 @@ Delivery order follows [Spec §8](.codex/Spec.md#8-future-implementation-milesto
 6. Validate resource/scaling contracts before considering deferred optimizations.
 
 Existing research evidence consists of source inspection, adjacent primitive compilation,
-bounded native dependency tests and utility probes. S1 adds the component workspace and
-independent field tests; `scripts/README.md` documents reproducible local checks. Neither establishes a
-Binary Spartan proof, arbitrary-point extension, shared transcript or performance result.
-Those remain explicit acceptance gates for future work.
+bounded native dependency tests and utility probes. S1–S4 add the component workspace, core
+contracts and owner-local tests; `scripts/README.md` documents reproducible local checks.
+These do not establish a Binary Spartan proof, arbitrary-point extension, complete cross-layer
+transcript or performance result. Those remain explicit acceptance gates for future work.

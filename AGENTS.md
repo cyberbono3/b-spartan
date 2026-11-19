@@ -11,9 +11,9 @@ This is non-zero-knowledge research. Commitments and proofs may expose witness-d
 small instances may reveal the entire witness. Make no production, audit, knowledge-soundness,
 end-to-end 100-bit security or quantum-security claims.
 
-The repository contains the S1–S3 four-member Rust 2024 component workspace, version 0.1.0.
+The repository contains the S1–S4 four-member Rust 2024 component workspace, version 0.1.0.
 Core supplies public tower-field bytes, checked layouts, packed claims, a provisional shared
-transcript and component tests;
+transcript, bounded codec/shared-budget primitives and component tests;
 PCS, protocol and testing
 are scaffolds. CLI, protocol operations and benchmarks below remain planned. Local proving
 features only forward scaffold markers; no native proving functionality is present.

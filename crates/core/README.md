@@ -1,9 +1,10 @@
 # Core contracts
 
 Core provides public tower fields and bytes, checked numeric layouts, borrowed packed
-evaluation claims, and a provisional shared transcript. These component contracts do not validate
-Boolean circuits, prove witness Booleanity, select a PCS branch, or approve a security profile.
-Bounded codecs remain future work.
+evaluation claims, a provisional shared transcript, and bounded codec primitives. These contracts
+do not validate Boolean circuits, prove witness Booleanity, select a PCS branch, or approve a
+security profile.
+Complete proof codecs remain future work.
 
 `PackedShape::new(OriginalDimensions, &LayoutLimits)` derives geometry without allocating.
 Supply dimensions and limits from trusted caller context. Original fields are `batch_size=b`,
@@ -112,7 +113,7 @@ computation, with no clock, jitter, hidden retries or independent native initial
 
 The frame cap and fallible reservation cover temporary frame assembly only. P3's internal
 challenger buffers and typed-driver allocations remain infallible. Callers must bound total
-observations, driver work and proof storage; shared aggregate codec budgets belong to S4.
+observations, driver work and proof storage; the codec budget below does not wrap these paths.
 No allocation-failure recovery or composed resource guarantee follows from this API.
 
 Transcript tests independently construct seed/frame bytes and hash those buffers with the
@@ -120,3 +121,99 @@ selected Keccak primitive, anchored by the known empty-message Keccak256 digest.
 length/padding boundaries, field/digest paths, extraction, invalidation and shared driver
 continuation. A controlled zero-byte source exercises the reused binary sampler's zero result;
 it is not a real Keccak zero-output fixture. No fixtures are regenerated during validation.
+
+## Bounded codec primitives
+
+The provisional component contract is `core-1/s4-codec-v1`. `CodecReader` borrows an input
+slice; `CodecWriter` borrows a fixed output slice. Both borrow one `&mut CodecBudget`.
+Pass the same reader or writer by mutable reference to nested consumers. No child budget,
+reset, cloning, growable output, or implicit whole-proof copy is provided. Constructors
+perform no work on the slice and do not debit it; each actual transfer is charged once.
+
+`read_u32`/`write_u32` and `read_u64`/`write_u64` use four and eight little-endian bytes.
+Fields use the existing 16-byte little-endian `TowerBytes` contract; all bit patterns are valid.
+Digests use 32 unchanged bytes. Raw byte operations borrow or copy exactly the requested length.
+The field encoding differs from P3 typed big-endian serialization and native memory layouts.
+Offsets and count products use checked arithmetic. A failed write leaves that operation's output
+range unchanged; earlier successful writes remain. Discard partial output after any error.
+
+`CodecLimits` has no defaults. Its three `usize` caps are supplied by trusted caller policy:
+
+| Resource | Cumulative charge |
+| --- | --- |
+| `Bytes` | Bytes actually read or written, including repeat processing of a slice. |
+| `Allocation` | Requested usable storage, `count * size_of::<T>()`, before each reservation. |
+| `Work` | `max(byte_length,1)` per transfer, plus `max(count,1)` per admitted collection. |
+
+Collection work admits element materialization/traversal; transfer work accounts separately
+for byte processing. Do not charge either operation again in a nested consumer. Additional
+semantic work must be charged explicitly with `charge(CodecResource::Work, amount)` before
+execution. Byte counts are not CPU-cycle measurements. Zero-length operations and zero-sized
+elements still consume work. Limits do not bound caller code that omits these operations.
+
+Allocation charges are cumulative and never released, even after a buffer is dropped or a
+reservation fails. They are not live, peak or retained memory measurements, and exclude allocator
+metadata/over-allocation. `try_reserve_exact` guarantees at least the requested capacity, not
+exact physical allocation. Existing input/output buffers are borrowed and not automatically
+charged as new allocations. Owners must separately admit their live/retained capacity and charge
+any caller-owned new or temporary storage once before allocation. No capacity reuse or memory
+erasure guarantee is supplied.
+
+`CodecBudget::count(count, maximum)` validates a wire `u64` or typed count against a trusted
+maximum, converts it to `usize`, and debits collection work before returning the loop bound.
+Use it for already materialized typed collections without allocating a duplicate. The caller
+must also enforce exact expected lengths and semantic invariants when its grammar requires them.
+`CodecBudget::allocate::<T>(count, maximum)` performs that preflight, charges allocation and
+fallibly reserves an empty `Vec<T>`; length is zero and capacity is at least `count`. Initialize
+each element before use and do not grow beyond the admitted count. Do not call `count` separately
+for the same allocation. For additional copies, charge their separate allocation/work.
+
+`CodecReader::allocate::<T>(count, maximum, minimum_wire_bytes)` additionally checks that
+`count * minimum_wire_bytes` can fit in the remaining input before charging or reserving.
+The caller supplies the encoded minimum per element from its grammar, not `size_of::<T>()`.
+Zero is permitted for zero-byte elements; work and count caps still apply. This preflight does
+not advance the cursor or charge input bytes: subsequent reads charge the bytes once. An empty
+vector is returned, so the caller retains the validated count for bounded initialization.
+
+Every failure latches the shared budget. Later operations, including zero charges, new readers
+or writers borrowing that budget, allocations and `finish`, return `CodecError::Failed`.
+Earlier debits remain spent; a multi-resource operation may debit one resource before failing
+on another. There is no rollback or recovery within the call. A fresh independent top-level
+operation needs a fresh budget; nested consumers must never replace it after failure.
+
+`CodecError` distinguishes input count limits/conversion, arithmetic overflow, truncated input,
+short output, trailing input, incomplete output, resource exhaustion and allocation failure.
+Allocation errors preserve `TryReserveError` as their source. Unknown versions, flags, profiles
+and noncanonical structured records belong to PCS/protocol errors; core assigns no grammar.
+The top-level owner calls `reader.finish()` to reject trailing bytes and `writer.finish()` to
+require every output byte to be written. Nested consumers must not finish the whole message.
+
+These primitives establish the initial core handoff only. S5 still requires the PCS/protocol
+schema and corpus, identical-schema utility comparison, native representations and call mapping,
+real ring/PCS continuation, cross-layer vectors, fixture suites and final B3 reconciliation.
+The transcript's internal buffers and future native allocations are not automatically budgeted.
+No whole-proof typed validation, runtime/profile approval or B1/B2/B3 technical acceptance follows.
+
+Codec regression schema `core-codec-regressions-v1` uses hand-written 60-byte primitive and
+36-byte collection controls in `tests/codec.rs`. The collection is a test-only u32 LE count of
+two tower fields, with coordinates 1 and `0x80000000000000018877665544332211`; it is not a proof
+envelope. There is no random seed or runtime fixture generator. The deterministic corpus flips
+each of 32 count bits and 256 payload bits, checks all 36 strict prefixes and one trailing-byte
+case. Samples contain at most 37 bytes and admit at most 32 collection bytes. Numeric overflow
+and capacity tests reject before large allocation. Expected bytes and field coordinates are
+literal or independently derived by bit position, not generated by the writer under test.
+
+`tests/codec/properties.rs` supplements these cases with three bounded properties using pinned
+`proptest 1.11.0` as a core-only development dependency (`std` without default features):
+arbitrary primitive encodings against independent integer LE bytes, charge sequences against
+a cumulative-spend model, and combinations of collection counts, input lengths and resource
+caps. The deterministic vectors and exhaustive boundary/mutation cases remain unchanged.
+
+Each property runs 256 cases using ChaCha with fixed seeds `0xB5A40001`, `0xB5A40002` and
+`0xB5A40003`, respectively. Generated charge sequences contain at most 32 operations; collection
+inputs and requested allocations are at most 256 bytes. Shrinking is limited to 2048 iterations
+with no time-based cutoff. These limits and seeds are explicit rather than environment defaults.
+No disk-backed failure corpus is loaded or written. A failed property reports its final shrunk
+input; replay with the same source, lockfile, target and seed, then preserve it as an explicit
+deterministic regression before changing the strategy or seed. The fixed sample is reproducible
+coverage of these properties, not exhaustive coverage of arbitrary operation sequences.
