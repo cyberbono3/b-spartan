@@ -12,6 +12,7 @@ prover = []
 
 [dependencies]
 b-spartan-core.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true

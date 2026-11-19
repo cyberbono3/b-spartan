@@ -35,6 +35,7 @@ name = "b-spartan-pcs"
 version = "0.1.0"
 dependencies = [
  "b-spartan-core",
+ "thiserror",
 ]
 
 [[package]]

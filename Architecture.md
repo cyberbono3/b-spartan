@@ -13,8 +13,9 @@ checked layouts and borrowed packed claims, documented in [core contracts](crate
 S3 adds a provisional shared P3/Keccak transcript and framing/typed-driver contract tests.
 S4 adds bounded byte primitives and shared cumulative byte/allocation/work budgets; whole-proof
 codecs and final cross-layer conformance remain pending.
-PCS, protocol and
-testing remain empty scaffolds. The CLI and remaining APIs and execution paths below are
+PCS adds allocation-free candidate O2 geometry, event counts and fail-closed profile admission,
+documented in [PCS contracts](crates/pcs/README.md). It has no native operations or approved profile.
+Protocol and testing remain empty scaffolds. The CLI and remaining APIs and execution paths below are
 target designs. B1–B3 technical acceptance remains pending.
 
 **Experimental and non-zero-knowledge.** Queries and terminal data expose
