@@ -11,6 +11,8 @@ default = []
 
 [dependencies]
 p3-binary-field.workspace = true
+p3-multilinear-util.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 p3-field.workspace = true
