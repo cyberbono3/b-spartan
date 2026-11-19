@@ -6,6 +6,9 @@ use b_spartan_core::{
 };
 use p3_binary_field::TowerLevel;
 
+#[path = "codec/properties.rs"]
+mod properties;
+
 type TestResult = Result<(), Box<dyn Error>>;
 
 const UNBOUNDED: CodecLimits = CodecLimits {

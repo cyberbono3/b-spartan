@@ -40,6 +40,7 @@ rust-code-analysis-cli -m -p crates/core/tests/transcript.rs -O json > target/s1
 rust-code-analysis-cli -m -p crates/core/tests/transcript/framing.rs -O json > target/s1/transcript-framing-complexity.json
 rust-code-analysis-cli -m -p crates/core/src/codec.rs -O json > target/s1/codec-complexity.json
 rust-code-analysis-cli -m -p crates/core/tests/codec.rs -O json > target/s1/codec-tests-complexity.json
+rust-code-analysis-cli -m -p crates/core/tests/codec/properties.rs -O json > target/s1/codec-properties-complexity.json
 ```
 
 Measure every changed named function, including the test helpers. Use RCA 0.0.25 cognitive complexity
