@@ -23,7 +23,9 @@ dependencies = [
  "p3-binary-field",
  "p3-challenger",
  "p3-field",
+ "p3-keccak",
  "p3-multilinear-util",
+ "p3-symmetric",
  "thiserror",
 ]
 
