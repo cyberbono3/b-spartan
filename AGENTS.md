@@ -14,10 +14,11 @@ end-to-end 100-bit security or quantum-security claims.
 The repository contains the S1–S4 four-member Rust 2024 component workspace, version 0.1.0.
 Core supplies public tower-field bytes, checked layouts, packed claims, a provisional shared
 transcript, bounded codec/shared-budget primitives and component tests;
-PCS supplies checked candidate O2 geometry, event counts and fail-closed profile admission;
+PCS supplies checked candidate O2 geometry, event counts, fail-closed profile admission and
+a prover-gated native commitment/retained-state component;
 protocol and testing are scaffolds. CLI, protocol operations and benchmarks below remain planned.
-Local proving
-features only forward scaffold markers; no native proving functionality is present.
+Local proving features enable that commitment component. Arbitrary-point openings and native
+proof verification remain unimplemented; normal profile admission stays closed.
 Dependency compilation and field tests do not establish composed protocol correctness.
 
 Preserve these distinctions when describing decisions:
@@ -43,7 +44,8 @@ implementation. Preserve both facts; plan adoption does not supply implementatio
   native encoder/tensor correspondence, generalized equality pairs, initial claim coefficient,
   powers-of-alpha row batching and beta gluing. Establish binding to the original root for
   direct/scalar and recursive branches, including both recursive terminal checks. Deliver a
-  reviewed external extension with an immutable pin, retained-state APIs and independent positive
+  reviewed local PCS implementation at an immutable first-party revision, with exact released
+  dependency/checksum/lock/feature identities, retained-state APIs and independent positive
   and adversarial tests through real native paths.
 - **B2 — security and model:** justify fixed-candidate binding/extraction, theorem applicability
   and adaptive composition. Account for every executed algebraic event and separate hash and
@@ -58,6 +60,12 @@ Start with ordinary sumcheck and sequential orchestration. Spark, zero-knowledge
 grinding are excluded. Skipping, chaining, advanced equality/byte-table optimizations, parallelism
 and explicit hardware tuning remain deferred. These instructions do not approve a runtime profile.
 
+The user selected local PCS ownership on 2026-11-21. Native PCS stage S2 accepts real
+commitment/state behavior and reviewed future opening/transcript contracts; S3 must implement
+and test every transferred consuming-opening, callback, resource and recovery obligation.
+Contract review is not runtime evidence. Preserve the historical external work and its exact
+acceptance limits; neither ownership reconciliation nor S2 acceptance closes B1.
+
 ## Planned architecture and dependency reuse
 
 The planned workspace has five members:
@@ -65,7 +73,7 @@ The planned workspace has five members:
 | Member / package | Responsibility |
 | --- | --- |
 | `core` / `b-spartan-core` | Field, layout, claim, transcript and bounded byte contracts. |
-| `pcs` / `b-spartan-pcs` | Native adapter, profile, opening codec, retained state and scratch. |
+| `pcs` / `b-spartan-pcs` | Local native-compatible opening driver, adapter, profile, codec, retained state and scratch. |
 | `protocol` / `b-spartan` | Facade, Boolean R1CS, composition, policy and prover workspace. |
 | `cli` / `b-spartan-cli` | Thin facade consumer for arguments, I/O and presentation. |
 | `testing` / `b-spartan-tests` | Unpublished integration, E2E, negative and verifier fixtures. |
@@ -87,8 +95,9 @@ The planned workspace has five members:
   discovery in members. Benchmark runners use `harness = false`; prover-only targets require
   `prover`. Development dependencies must not enable proving implicitly. Examples use the
   facade and verify their produced proofs.
-- Library and testing defaults are empty. PCS `prover` enables commit/open state and upstream
-  prover/encoder functionality; facade `prover` forwards it. Testing `prover` explicitly forwards
+- Library and testing defaults are empty. Native dependencies disable defaults and explicitly
+  enable `std`. PCS `prover` enables local commit/open state and `ligerito/prover`;
+  facade `prover` forwards it. Testing `prover` explicitly forwards
   facade/PCS proving and enables integration/E2E. The demo CLI enables facade proving. Cargo
   features are additive: enabling the CLI does not enable testing's own `prover` feature.
 
@@ -106,11 +115,16 @@ adapter, external extension, new application code, inactive alternative or defer
   to the exact `pastey 0.2.3` alias, removing the unmaintained `paste` dependency without
   an advisory exception. Disable defaults and add dependencies only to their owners.
   Do not mix Git/registry copies that create duplicate same-ecosystem field or proof types.
-- The native selection extends `ligerito 0.8.0`, retaining its binary-field arithmetic, additive
-  Reed–Solomon encoder, generator machinery, recursive driver, row batching and Merkle stack.
-  Its audited components are binary-fields 0.7.2, reed-solomon 0.7.0 and merkle 0.7.1. Stock
-  indexed claims lack the required arbitrary-point and retained-state APIs. The extension stays
-  external and needs its own reviewed immutable pin; do not invent a revision or copy its engine.
+- The native selection reuses released `ligerito 0.8.0` and audited binary-fields 0.7.2,
+  reed-solomon 0.7.0 and merkle 0.7.1 primitives. New retained-state, arbitrary-point recurrence,
+  factored-verifier and integration code belongs in PCS; create or extend no Ligerito fork.
+  Preserve native basis, row batching, gluing and commitment semantics; the stock private
+  indexed driver is a reference, not a callable retained-opening API. Do not copy field,
+  FFT/RS or Merkle engines. Review the first-party revision, exact released dependencies,
+  checksums, lock/features, licenses and clean replay; do not invent an extension pin.
+  Direct verification uses released RS/Merkle helpers without native `prover`. No released
+  `direct-verifier` feature exists. Record the serde closure of `std` and proving's random
+  dependencies; feature markers alone do not establish isolation.
 - The P3-only PCS route is inactive. Do not substitute its normalized encoder, Keccak commitment,
   independent row coefficients or BaseFold accounting into the native profile. BaseFold, WHIR,
   prime-field Spartan engines and multiplicative-domain ZK encoders are not replacements.
@@ -238,9 +252,18 @@ unapproved for runtime use until their technical acceptance requirements are met
 Direct reveal reconstructs the exact original native Merkle root and checks the MLE; it has no
 PCS random queries or recursive sumchecks. Recursive levels use rate 1/4 and 160 distinct row
 queries. The small recursive branch commits its 256-element intermediate table and has encoded
-row domains 1024 and 512. Zero-variable native terminal folds remain unsupported. Reject
-unapproved branches before native calls; neither the one-commitment nor wider-row alternative
-is selected. Arithmetic schedule feasibility alone does not approve a branch.
+row domains 1024 and 512. Zero-variable native terminal folds remain unsupported. Normal
+application entry points reject unapproved branches before native calls; neither the
+one-commitment nor wider-row alternative is selected. Arithmetic schedule feasibility alone
+does not approve a branch.
+
+Reviewed owner-private component controls may exercise the same checked commitment/driver
+functions under validated candidate geometry while application admission remains closed.
+Preserve every shape, field/layout, resource, ownership and protocol check, including the exact
+selected query schedule. Real commit is the sole state constructor. No approval token, public
+invariant escape, bypass feature, dummy success or reduced-security fixture may enable these
+controls. Report component conformance separately; later cross-crate success needs its scoped
+interface review and supplies no runtime-profile approval.
 
 ## Transcript, wire format and security accounting
 
