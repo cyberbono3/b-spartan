@@ -23,7 +23,8 @@ PCS adds allocation-free candidate O2 geometry, event counts and fail-closed pro
 documented in [PCS contracts](crates/pcs/README.md). Its prover-gated commitment/state component
 reuses published native encoding and trees with checked ownership/resource boundaries.
 Arbitrary-point opening and verification remain pending, and no runtime profile is approved.
-Protocol and testing remain empty scaffolds. The CLI and remaining APIs and execution paths below are
+Testing runs the PCS commitment/field component controls; protocol remains an empty scaffold.
+The CLI and remaining APIs and execution paths below are
 target designs. B1–B3 technical acceptance remains pending.
 
 **Experimental and non-zero-knowledge.** Queries and terminal data expose
@@ -59,6 +60,12 @@ or optimized performance is assumed. See [Spec §§1–3](.codex/Spec.md#1-purpo
 
 Arrows mean “depends on.” Published native primitive packages stay outside the workspace;
 the required new PCS orchestration is local.
+
+PCS commitment/field tests execute in the testing crate's prover-only integration target.
+It includes the canonical PCS source files as private modules so private ownership assertions
+need no public test API. This compiles a source-equivalent component; the public admission check
+also calls the actual PCS dependency, and the relocated borrow-check doctest targets its public API.
+Optional native test dependencies use the same workspace pins. No library depends on testing.
 
 ```text
 b-spartan-cli

@@ -69,7 +69,8 @@ power-of-two input. Supported public sizes are 1 through 2^28; no native autosiz
 
 Tests independently enumerate all 29 schedules, including scalar and branch boundaries, and
 check caps and rejection paths without allocating witness tables. Both feature modes exercise
-the geometry component; `prover` also enables commitment/state and conversion tests.
+the geometry component. Commitment/state and conversion tests execute through
+`b-spartan-tests` with its own `prover` feature.
 This is experimental non-zero-knowledge
 research with B1–B3 technical acceptance pending, not a production or composed security claim.
 
@@ -78,6 +79,13 @@ owning implementation. Public integration tests live in `tests/params_public.rs`
 registered as the `params` test target. Automatic integration-test discovery is disabled so
 the private test file is not compiled as a separate crate. New integration targets must be
 registered in the PCS manifest. No constructor visibility or testing feature is added.
+
+The commitment and field controls live in `crates/testing/tests/pcs/` and execute in that
+crate's explicitly registered, prover-only `integration` target. The harness includes the
+canonical PCS implementation files as private modules; it does not export internals or copy
+an implementation. These controls exercise a source-equivalent compilation. The admission
+control also calls the actual PCS dependency. The relocated ownership compile-fail doctest
+targets the PCS public API. See [testing instructions](../testing/README.md) for isolated commands.
 
 ## Commitment ownership and admission
 

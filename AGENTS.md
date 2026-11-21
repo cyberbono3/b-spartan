@@ -16,7 +16,8 @@ Core supplies public tower-field bytes, checked layouts, packed claims, a provis
 transcript, bounded codec/shared-budget primitives and component tests;
 PCS supplies checked candidate O2 geometry, event counts, fail-closed profile admission and
 a prover-gated native commitment/retained-state component;
-protocol and testing are scaffolds. CLI, protocol operations and benchmarks below remain planned.
+Testing runs PCS component controls; protocol remains a scaffold. CLI, protocol operations and
+benchmarks below remain planned.
 Local proving features enable that commitment component. Arbitrary-point openings and native
 proof verification remain unimplemented; normal profile admission stays closed.
 Dependency compilation and field tests do not establish composed protocol correctness.
@@ -84,6 +85,13 @@ The planned workspace has five members:
 - Testing consumes the three libraries. No application member or benchmark/example target
   may depend back on testing, including through dev-dependencies. Keep private invariants with
   their owner; do not expose unsafe constructors, bypass features or native types for tests.
+  The user-requested PCS test relocation compiles the canonical commitment/field source files
+  as private modules in testing's prover-only integration target. This preserves module privacy
+  without a Cargo dependency from PCS to testing. These are source-equivalent component controls,
+  not cross-crate positive calls through an approved PCS API. Test the actual dependency's
+  public admission separately and run the relocated ownership doctest against the actual PCS
+  dependency. Native test dependencies remain
+  optional under testing's own `prover`; no production test hook or engine copy is permitted.
 - Keep the facade in protocol, errors beside their owning contracts and error mapping at the
   facade. Add no separate facade/errors crate or generic backend/plugin framework.
 - Use a virtual workspace with resolver 3, protocol as the default member, shared dependency pins,
