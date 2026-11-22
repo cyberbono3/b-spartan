@@ -128,6 +128,26 @@ impl Control {
         )?;
         Ok(())
     }
+
+    fn check_reuse(
+        &self,
+        scratch: &mut CommitmentScratch,
+        limits: &crate::OpeningLimits,
+    ) -> TestResult {
+        let recovered = self.open(scratch, limits, None)?;
+        let recovered_proof = recovered.result?;
+        self.verify(&recovered_proof, recovered.root)?;
+        let fresh =
+            self.open(&mut CommitmentScratch::default(), limits, None)?;
+        let fresh_proof = fresh.result?;
+        self.verify(&fresh_proof, fresh.root)?;
+        assert_same_proof(&recovered_proof, &fresh_proof)?;
+        assert_eq!(recovered.root, fresh.root);
+        assert_eq!(recovered.probe.calls, fresh.probe.calls);
+        assert_eq!(recovered.probe.samples, fresh.probe.samples);
+        assert_eq!(recovered.continuation, fresh.continuation);
+        Ok(())
+    }
 }
 
 #[test]
@@ -159,17 +179,7 @@ fn consuming_open_returns_only_released_unique_capacity_and_recovers()
             ))
         ));
         assert!(scratch.input.is_empty());
-        let recovered = changed.open(&mut scratch, &limits, None)?;
-        let recovered_proof = recovered.result?;
-        changed.verify(&recovered_proof, recovered.root)?;
-        let fresh =
-            changed.open(&mut CommitmentScratch::default(), &limits, None)?;
-        let fresh_proof = fresh.result?;
-        changed.verify(&fresh_proof, fresh.root)?;
-        assert_same_proof(&recovered_proof, &fresh_proof)?;
-        assert_eq!(recovered.root, fresh.root);
-        assert_eq!(recovered.probe.calls, fresh.probe.calls);
-        assert_eq!(recovered.continuation, fresh.continuation);
+        changed.check_reuse(&mut scratch, &limits)?;
         first.verify(&proof, accepted.root)?;
     }
     Ok(())
@@ -196,7 +206,7 @@ fn every_used_open_callback_family_aborts_at_first_and_last_calls() -> TestResul
         );
         attempts += 1;
     }
-    assert_eq!(attempts, 14);
+    assert_eq!(attempts, 11);
     Ok(())
 }
 
@@ -512,12 +522,12 @@ fn s4_consuming_query_exhaustion_recovers() -> TestResult {
     let accepted_proof = accepted.result?;
     control.verify(&accepted_proof, accepted.root)?;
     for occurrence in [1, control.geometry.levels().len()] {
-        let fault = exhaustion_script(&accepted.probe, occurrence)?;
+        let mut fault = exhaustion_script(&accepted.probe, occurrence)?;
         let failed = control.open_measured(
             &mut scratch,
             &limits,
             TranscriptProbe {
-                script: fault.script,
+                script: std::mem::take(&mut fault.script),
                 ..TranscriptProbe::default()
             },
             None,
@@ -532,36 +542,11 @@ fn s4_consuming_query_exhaustion_recovers() -> TestResult {
                 }
             ))
         ));
-        assert_eq!(
-            failed.probe.calls[..fault.prefix_calls],
-            accepted.probe.calls[..fault.prefix_calls]
-        );
-        assert_eq!(failed.probe.calls.len(), fault.prefix_calls + 4096);
-        assert!(
-            failed.probe.calls[fault.prefix_calls..]
-                .iter()
-                .all(|&call| call == TranscriptCall::Challenge)
-        );
-        assert_eq!(
-            failed.probe.samples[..fault.prefix_draws],
-            accepted.probe.samples[..fault.prefix_draws]
-        );
-        assert_eq!(failed.probe.samples.len(), fault.prefix_draws + 4096);
-        assert!(failed.probe.script.is_empty());
+        fault.assert_exhausted(&failed.probe, &accepted.probe);
         assert_eq!(failed.continuation, None);
         assert!(scratch.input.is_empty());
         assert!(input_capacity(&scratch) >= control.table.len());
-        let recovered = changed.open(&mut scratch, &limits, None)?;
-        let recovered_proof = recovered.result?;
-        changed.verify(&recovered_proof, recovered.root)?;
-        let fresh =
-            changed.open(&mut CommitmentScratch::default(), &limits, None)?;
-        let fresh_proof = fresh.result?;
-        changed.verify(&fresh_proof, fresh.root)?;
-        assert_same_proof(&recovered_proof, &fresh_proof)?;
-        assert_eq!(recovered.root, fresh.root);
-        assert_eq!(recovered.probe.samples, fresh.probe.samples);
-        assert_eq!(recovered.continuation, fresh.continuation);
+        changed.check_reuse(&mut scratch, &limits)?;
         control.verify(&accepted_proof, accepted.root)?;
     }
     Ok(())

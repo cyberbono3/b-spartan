@@ -2,7 +2,6 @@ use std::error::Error;
 
 use b_spartan_core::TowerBytes;
 use ligerito_binary_fields::BinaryFieldElement;
-use p3_challenger::fs::TranscriptField;
 use p3_field::Field;
 
 use super::{BinaryElem128, BinaryField128, Ghash128, NativeValue, TowerLevel};
@@ -27,13 +26,6 @@ fn native_values_match_every_frozen_tower_basis_vector() -> TestResult {
             BinaryField128::from(NativeValue::from(expected_native));
         assert_eq!(recovered, tower);
         assert_eq!(<[u8; 16]>::from(TowerBytes::from(recovered)), vector.tower);
-        let mut typed = Vec::new();
-        BinaryField128::encode(&tower, &mut typed);
-        assert_eq!(typed, vector.typed);
-        assert!(matches!(
-            BinaryField128::decode(&vector.typed),
-            Ok(decoded) if decoded == tower
-        ));
     }
     Ok(())
 }

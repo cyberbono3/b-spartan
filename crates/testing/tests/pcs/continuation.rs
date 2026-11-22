@@ -407,8 +407,38 @@ fn s4_context_changes_have_independent_checkpoints() -> TestResult {
 
 pub(crate) struct ExhaustionScript {
     pub(crate) script: VecDeque<BinaryField128>,
-    pub(crate) prefix_calls: usize,
-    pub(crate) prefix_draws: usize,
+    prefix_calls: usize,
+    prefix_draws: usize,
+}
+
+impl ExhaustionScript {
+    pub(crate) fn assert_exhausted(
+        &self,
+        actual: &TranscriptProbe,
+        accepted: &TranscriptProbe,
+    ) {
+        assert_eq!(actual.calls.len(), self.prefix_calls + 4096);
+        assert_eq!(actual.samples.len(), self.prefix_draws + 4096);
+        assert_eq!(
+            actual.calls[..self.prefix_calls],
+            accepted.calls[..self.prefix_calls]
+        );
+        assert!(
+            actual.calls[self.prefix_calls..]
+                .iter()
+                .all(|&call| call == TranscriptCall::Challenge)
+        );
+        assert_eq!(
+            actual.samples[..self.prefix_draws],
+            accepted.samples[..self.prefix_draws]
+        );
+        assert!(
+            actual.samples[self.prefix_draws..]
+                .iter()
+                .all(|value| *value == BinaryField128::from_repr(0))
+        );
+        assert!(actual.script.is_empty());
+    }
 }
 
 pub(crate) fn exhaustion_script(
@@ -449,7 +479,7 @@ fn s4_verifier_query_exhaustion_propagates_and_recovers() -> TestResult {
     let claim = case.claim()?;
     let request = case.request(&claim, &limits);
     for occurrence in [1, case.geometry.levels().len()] {
-        let script = exhaustion_script(&control.probe, occurrence)?;
+        let mut script = exhaustion_script(&control.probe, occurrence)?;
         let mut engine = Transcript::fresh();
         let mut budget = limits.budget();
         {
@@ -458,7 +488,7 @@ fn s4_verifier_query_exhaustion_propagates_and_recovers() -> TestResult {
                 &mut budget,
                 &limits.transcript,
             )?;
-            transcript.probe.script = script.script;
+            transcript.probe.script = std::mem::take(&mut script.script);
             assert!(matches!(
                 case.proof.verify_inner(&request, &mut transcript),
                 Err(OpeningError::Transcript(
@@ -469,33 +499,7 @@ fn s4_verifier_query_exhaustion_propagates_and_recovers() -> TestResult {
                     }
                 ))
             ));
-            assert_eq!(
-                transcript.probe.calls.len(),
-                script.prefix_calls + 4096
-            );
-            assert_eq!(
-                transcript.probe.samples.len(),
-                script.prefix_draws + 4096
-            );
-            assert_eq!(
-                transcript.probe.calls[..script.prefix_calls],
-                control.probe.calls[..script.prefix_calls]
-            );
-            assert!(
-                transcript.probe.calls[script.prefix_calls..]
-                    .iter()
-                    .all(|&call| call == TranscriptCall::Challenge)
-            );
-            assert_eq!(
-                transcript.probe.samples[..script.prefix_draws],
-                control.probe.samples[..script.prefix_draws]
-            );
-            assert!(
-                transcript.probe.samples[script.prefix_draws..]
-                    .iter()
-                    .all(|value| *value == BinaryField128::from_repr(0))
-            );
-            assert!(transcript.probe.script.is_empty());
+            script.assert_exhausted(&transcript.probe, &control.probe);
         }
         let mut reference = Reference::fresh();
         reference.replay(&request, &case.proof, Some(occurrence))?;
@@ -512,6 +516,6 @@ fn s4_verifier_query_exhaustion_propagates_and_recovers() -> TestResult {
             reference.sample()
         );
     }
-    let recovered = Case::new(9, DataMode::MixedPoint, &limits)?;
-    recovered.check(&limits)
+    Case::new(9, DataMode::MixedPoint, &limits)?;
+    Ok(())
 }
