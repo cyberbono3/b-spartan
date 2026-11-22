@@ -31,11 +31,12 @@ impl Expected {
         }
     }
 
-    pub(crate) const fn checkpoint(self) -> &'static str {
+    pub(crate) const fn checkpoint(self, case: Case) -> &'static str {
         match self {
+            Self::Accept if case.variables() <= 8 => "pcs.direct",
             Self::Accept => "pcs.terminal",
             Self::DirectRoot | Self::DirectValue => "pcs.direct",
-            Self::Sumcheck => "pcs.initial",
+            Self::Sumcheck => "pcs.round",
             Self::Authentication(_) | Self::Siblings { .. } => "pcs.queries",
         }
     }
@@ -130,7 +131,7 @@ impl Record {
             self.case.mode().name(),
             self.suffix.unwrap_or("-"),
             self.expected.tag(),
-            self.expected.checkpoint(),
+            self.expected.checkpoint(self.case),
             self.path,
             self.length,
             hex(&self.hash),
@@ -241,6 +242,27 @@ mod tests {
             }
             .tag(),
             "Count:Siblings:82:81"
+        );
+        assert_eq!(
+            Expected::Accept.checkpoint(Case::new(
+                0,
+                super::super::model::Mode::FullField
+            )?),
+            "pcs.direct"
+        );
+        assert_eq!(
+            Expected::Accept.checkpoint(Case::new(
+                9,
+                super::super::model::Mode::FullField
+            )?),
+            "pcs.terminal"
+        );
+        assert_eq!(
+            Expected::Sumcheck.checkpoint(Case::new(
+                9,
+                super::super::model::Mode::FullField
+            )?),
+            "pcs.round"
         );
         Ok(())
     }

@@ -66,11 +66,12 @@ impl Expected {
         Err(FixtureError::Record { line: 0 })
     }
 
-    fn checkpoint(self) -> &'static str {
+    fn checkpoint(self, variables: usize) -> &'static str {
         match self {
+            Self::Accept if variables <= 8 => "pcs.direct",
             Self::Accept => "pcs.terminal",
             Self::DirectRoot | Self::DirectValue => "pcs.direct",
-            Self::Sumcheck => "pcs.initial",
+            Self::Sumcheck => "pcs.round",
             Self::Authentication(_) | Self::Siblings { .. } => "pcs.queries",
         }
     }
@@ -274,7 +275,7 @@ impl Case {
         };
         if row[1] != id
             || row[1].len() > 256
-            || row[17] != expected.checkpoint()
+            || row[17] != expected.checkpoint(n)
         {
             return Err(FixtureError::Context { case: id });
         }
@@ -512,7 +513,7 @@ mod tests {
             "-",
             "-",
             "accept",
-            "pcs.terminal",
+            "pcs.direct",
             "proofs/000.bin",
             "32",
             &digest,
@@ -527,7 +528,7 @@ mod tests {
             (4, "small_recursive"),
             (5, "2"),
             (14, "parent"),
-            (17, "pcs.direct"),
+            (17, "pcs.terminal"),
             (18, "../000.bin"),
         ] {
             let mut altered = row;
