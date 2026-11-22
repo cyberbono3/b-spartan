@@ -295,3 +295,20 @@ and encoding counts scratch returned by an earlier consuming opening.
 header mismatch and understated caller-buffer size. Typed and decoded proofs share shape,
 capacity and execution validation. Private instrumentation and fixture provenance are test
 evidence; no public approval token or invariant bypass is provided.
+
+The checked-in `tests/fixtures/opening-v1/` corpus contains 18 accepted contexts at dimensions
+0, 1, 8, 9, 16 and 17, plus 41 semantic mutations. Its manifest records the immutable generator
+revision, dependency identities, expected root/point/value and each asset hash. The adjacent
+`opening-v1.sha256` anchors the reviewed manifest. Generation inputs are separate; tests never
+regenerate fixtures. The verifier suite checks all 291,315 frozen proper-prefix offsets, including
+every selected atomic/structural boundary and the bounded interior selections.
+
+```sh
+cargo test -p b-spartan-pcs --release --no-default-features --locked \
+    --test contracts --test verifier_fixtures --test negative -- --test-threads=1
+cargo test -p b-spartan-pcs --release --no-default-features --features prover --locked \
+    --test opening -- --test-threads=1
+```
+
+These are component codec and verifier controls. Full S5 acceptance still requires its complete
+validation matrix, coverage/CRAP measurements, final reviews and cross-owner evidence handoffs.

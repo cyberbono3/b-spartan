@@ -476,6 +476,7 @@ fn negatives(
         }
         for mutation in mutations {
             let mut bytes = input::read(&output.join(&parent.path))?;
+            check_parent(&parent, &bytes)?;
             let mut record = parent.clone();
             record.suffix = Some(mutation.suffix());
             let mixed = records.get(index + 1).map(|record| record.root);
@@ -493,6 +494,15 @@ fn negatives(
     }
     if slot != 30 {
         return Err(GeneratorError::Negative);
+    }
+    Ok(())
+}
+
+fn check_parent(parent: &Record, bytes: &[u8]) -> Result<(), GeneratorError> {
+    if bytes.len() != parent.length || digest(bytes) != parent.hash {
+        return Err(GeneratorError::AssetIntegrity {
+            path: parent.path.clone().into(),
+        });
     }
     Ok(())
 }
@@ -678,6 +688,32 @@ fn siblings(queries: &[usize], depth: u32) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parent_integrity_rejects_changed_and_short_snapshots()
+    -> Result<(), GeneratorError> {
+        let parent = Record {
+            case: Case::new(0, Mode::FullField)?,
+            suffix: None,
+            expected: Expected::Accept,
+            path: "proofs/000.bin".into(),
+            length: 3,
+            hash: super::super::model::parse_hex(
+                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            )?,
+            root: [0; 32],
+            point: Vec::new(),
+            value: [0; 16],
+        };
+        check_parent(&parent, b"abc")?;
+        for bytes in [b"abd".as_slice(), b"ab".as_slice()] {
+            assert!(matches!(
+                check_parent(&parent, bytes),
+                Err(GeneratorError::AssetIntegrity { .. })
+            ));
+        }
+        Ok(())
+    }
 
     #[test]
     fn independent_sibling_inventory_covers_shared_subtrees() {

@@ -18,6 +18,8 @@ pub(crate) enum GeneratorError {
     },
     #[error("maintenance size {actual} exceeds {maximum}")]
     Size { actual: usize, maximum: usize },
+    #[error("accepted parent asset changed: {path:?}")]
+    AssetIntegrity { path: PathBuf },
     #[error("invalid TSV record at line {line}, column {column}")]
     Record { line: usize, column: usize },
     #[error("invalid integer at line {line}")]
