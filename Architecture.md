@@ -7,6 +7,12 @@ mathematical definitions, dependency evidence and acceptance criteria; this docu
 organizes them into component responsibilities and integration contracts. It does not
 resolve the specification's research gates or define a final interoperable wire format.
 
+ENGINEERING CHOICE, selected by the user on 2026-11-21: new retained-state, arbitrary-point
+driver, factored-verifier and integration code belongs in PCS over published native primitives.
+No Ligerito fork is created or extended. This changes ownership and implementation identity,
+not the selected algebra, bytes, profile or technical acceptance requirements. Historical
+external work keeps its original evidence scope.
+
 S1 implements a four-member component workspace and the core tower-field byte contract,
 with independent field tests and the existing Rust 1.98.1 toolchain pin. S2 adds allocation-free
 checked layouts and borrowed packed claims, documented in [core contracts](crates/core/README.md).
@@ -14,8 +20,11 @@ S3 adds a provisional shared P3/Keccak transcript and framing/typed-driver contr
 S4 adds bounded byte primitives and shared cumulative byte/allocation/work budgets; whole-proof
 codecs and final cross-layer conformance remain pending.
 PCS adds allocation-free candidate O2 geometry, event counts and fail-closed profile admission,
-documented in [PCS contracts](crates/pcs/README.md). It has no native operations or approved profile.
-Protocol and testing remain empty scaffolds. The CLI and remaining APIs and execution paths below are
+documented in [PCS contracts](crates/pcs/README.md). Its prover-gated commitment/state component
+reuses published native encoding and trees with checked ownership/resource boundaries.
+Arbitrary-point opening and verification remain pending, and no runtime profile is approved.
+Testing runs the PCS commitment/field component controls; protocol remains an empty scaffold.
+The CLI and remaining APIs and execution paths below are
 target designs. B1–B3 technical acceptance remains pending.
 
 **Experimental and non-zero-knowledge.** Queries and terminal data expose
@@ -38,7 +47,7 @@ checked Boolean batch
     -> outer Spartan sumcheck
     -> inner Spartan sumcheck and public-input identity
     -> P3 bit ring switching
-    -> exact packed point/value opening in extended native Ligerito
+    -> exact packed point/value opening in local PCS over native Ligerito primitives
 ```
 
 The baseline uses GF(2^128), 128 witness bits per packed element, ordinary sumchecks,
@@ -49,7 +58,14 @@ or optimized performance is assumed. See [Spec §§1–3](.codex/Spec.md#1-purpo
 
 ## 2. Workspace and dependency direction
 
-Arrows mean “depends on.” The external Ligerito extension stays outside the workspace.
+Arrows mean “depends on.” Published native primitive packages stay outside the workspace;
+the required new PCS orchestration is local.
+
+PCS commitment/field tests execute in the testing crate's prover-only integration target.
+It includes the canonical PCS source files as private modules so private ownership assertions
+need no public test API. This compiles a source-equivalent component; the public admission check
+also calls the actual PCS dependency, and the relocated borrow-check doctest targets its public API.
+Optional native test dependencies use the same workspace pins. No library depends on testing.
 
 ```text
 b-spartan-cli
@@ -60,7 +76,7 @@ b-spartan (public facade)
   |      `--> P3 field, point, challenger and Keccak
   +--> b-spartan-pcs
   |      +--> b-spartan-core
-  |      `--> Reviewed external Ligerito extension
+  |      `--> Published Ligerito commitment helpers
   |             `--> Native binary fields, Reed-Solomon and Merkle
   `--> P3 sumcheck, MLE and bit ring switching
 
@@ -73,7 +89,7 @@ b-spartan-tests (unpublished; development only)
 | Directory / package | Responsibility | Boundary |
 | --- | --- | --- |
 | `crates/core` / `b-spartan-core` | Field bytes, validated layout, packed claim, transcript engine and bounded byte primitives | No circuit, whole proof, backend or CLI dependency. |
-| `crates/pcs` / `b-spartan-pcs` | Native PCS profile, commit/open/verify wrappers, conversion, retained state, scratch and opening codec | Depends on core and the reviewed backend; never imports the facade or R1CS. |
+| `crates/pcs` / `b-spartan-pcs` | Local native-compatible driver, factored functional, profile, conversion, retained state, scratch and opening codec | Depends on core and reviewed native primitives; never imports the facade or R1CS. |
 | `crates/protocol` / `b-spartan` | Facade, canonical R1CS, Spartan composition, ring adapter, workspace, aggregate proof and policy | Uses core and PCS contracts; native field/proof types remain hidden. |
 | `crates/cli` / `b-spartan-cli` | Arguments, input/output and demonstrations | Uses the facade; contains no cryptographic protocol logic. |
 | `crates/testing` / `b-spartan-tests` | Cross-crate integration, E2E, adversarial tests and whole-proof fixtures | Unpublished consumer of the three libraries; no application or development target depends back on it. |
@@ -102,7 +118,9 @@ crates/
       lib.rs                    concrete PCS boundary
       params.rs                 geometry, approved profile and branch selection
       adapter.rs                field/order mapping, ProverState and ProverScratch
-      transcript.rs             borrowed Ligerito transcript adapter
+      opening.rs                local consuming opening and verification driver
+      functional.rs             factored equality/generator functional
+      transcript.rs             fallible adapter borrowing core transcript
       wire.rs                   bounded native opening codec
     benches/
       pcs.rs                    conversion, commitment and retained opening
@@ -319,12 +337,13 @@ Only the PCS adapter converts that point into native order. See
 
 ## 6. Native PCS integration contract
 
-The selected route extends released `ligerito 0.8.0` in an external reviewed revision.
-Stock indexed claims cannot open the arbitrary field point emitted by ring switching.
-The extension must generalize both the initial equality functional and verifier
-factored representation, and expose opening from retained commitment state.
+The selected route implements the missing orchestration in PCS over released `ligerito 0.8.0`
+and its selected native primitives. Stock indexed claims cannot open the arbitrary field point
+emitted by ring switching. The local driver must generalize the initial equality functional and
+factored verifier and open retained commitment state. Reuse field, RS and Merkle algorithms;
+their private indexed driver is a reference, not a public arbitrary-point retained-state API.
 
-The local boundary has concrete `commit`, `open` and `verify` operations:
+The planned local boundary uses concrete `commit`, `open` and `verify` operations:
 
 | Operation | Inputs / result |
 | --- | --- |
@@ -374,19 +393,27 @@ requires a separately reviewed profile.
 | Input range / branch | Proposed handling | Readiness |
 | --- | --- | --- |
 | `P<=256`, including `P=1` | `R=P,C=1,M_code=4P`; reveal table, rebuild exact original native root and check MLE directly. | Requires reviewed direct/scalar branch; no PCS random queries or sumchecks. |
-| `9<=n_p<=16` | Selected O2: two committed levels, folds `[n_p-8,1]`, row domains 1024/512, terminal reveal of 128 elements. | Preserves native minimum recursion; arbitrary-point extension and branch review still required. |
-| Larger recursive inputs | Native folds, rows, glues and terminal checks. | Arbitrary-point extension and approved geometry still required. |
+| `9<=n_p<=16` | Selected O2: two committed levels, folds `[n_p-8,1]`, row domains 1024/512, terminal reveal of 128 elements. | Preserves native minimum recursion; local arbitrary-point implementation and branch review still required. |
+| Larger recursive inputs | Native folds, rows, glues and terminal checks. | Local arbitrary-point implementation and approved geometry still required. |
 
 Reject unsupported branches before calling native APIs that can assert or index an
 empty scalar terminal. No branch becomes approved merely because its dimensions pass
 the stock validator. See [Spec §5.2](.codex/Spec.md#52-selected-native-ligerito-extension-contract)
 and the [reuse verdict](.codex/plans/binary-spartan-evidence/ligerito-reuse-verdict.md).
 
+Normal application entry points stay closed without profile approval. Reviewed owner-private
+component controls use real checked functions and candidate geometry with every non-policy
+validation and the selected query schedule intact. Real commit alone constructs state; no
+approval token, bypass feature or public invariant escape is added for tests. Report these
+controls as component conformance. Cross-crate successful access needs its own interface review.
+
 ## 7. Transcript, wire format and failure handling
 
-Core owns one Keccak-based P3 challenger. Protocol owns sequencing; a local
-`LigeritoTranscriptAdapter<'a>` in PCS implements the native trait while borrowing the
-same state. It must not reseed or create an independent PCS transcript. Keccak circuit/FS
+Core owns one Keccak-based P3 challenger. Protocol owns sequencing; one local selected-field,
+fallible PCS adapter borrows the same state for the local driver. The released generic native
+trait is infallible and does not satisfy this contract. Core sampling itself is infallible;
+the adapter checks its work/draw limits and propagates actual framing/reservation errors.
+It must not reseed or create an independent PCS transcript. Keccak circuit/FS
 hashing and SHA256/BLAKE3 commitments have distinct roles and security obligations.
 
 The proposed identifiers are `binary-spartan/research-v1` and
@@ -453,7 +480,7 @@ establish these obligations. Direct reveal needs its own branch accounting.
 
 | Gate | Affected owners | Evidence required before implementation readiness |
 | --- | --- | --- |
-| B1: complete native construction | External dependency and PCS | Reviewed arbitrary-point recurrence, tensor/generator ordering, direct/scalar and O2 small two-commitment branches against one pinned construction. |
+| B1: complete native construction | PCS and native dependency reviewers | Reviewed arbitrary-point recurrence, tensor/generator ordering, direct/scalar and O2 small two-commitment branches against one immutable first-party/dependency identity. |
 | B2: security/profile approval | PCS parameters and facade policy | Approved per-size schedule, theorem applicability, complete algebraic/binding composition, claimed property/model and hash/FS budgets. |
 | B3: transcript and bytes | Core, PCS and protocol | Frozen call mapping, messages, encodings, query sampling and bounds; validated native byte layout; hand-derived cross-layer transcript/commitment vectors. |
 
@@ -477,15 +504,17 @@ single source: its only change from upstream
 exact `pastey 0.2.3`. The field and protocol source bytes remain unchanged; dependency
 qualification remains distinct from protocol acceptance. The audited native base is
 `ligerito 0.8.0`, with field 0.7.2,
-Reed–Solomon 0.7.0 and Merkle 0.7.1 components. The extension needs its own real immutable
-revision or exact release; the stock release pin cannot stand in for it. A development
-path patch is not a reproducible dependency identity.
+Reed–Solomon 0.7.0 and Merkle 0.7.1 components. Require the reviewed immutable first-party
+implementation revision plus exact native release/checksum/lock/feature identities and clean
+replay. Stock dependency success is not evidence for the new local driver. A development
+path patch is not a reproducible dependency identity. Native direct dependencies disable
+defaults and explicitly enable `std`; inspect sibling resolution and duplicate types.
 
 | Feature boundary | Planned behavior |
 | --- | --- |
 | Core | Shared native Rust contracts; no prover feature or implied `no_std` guarantee. |
 | PCS, empty defaults | Verification/profile/codec path, native defaults disabled and required `std` explicit. |
-| PCS `prover` | Commit/open, state/scratch and required native prover/encoder features. |
+| PCS `prover` | Local commit/open and state/scratch; adds `ligerito/prover` to the explicit native `std` selection. |
 | Facade, empty defaults | Checked statements and verification; no proving entry points or workspace types. |
 | Facade `prover` | Enables proving and forwards PCS `prover`. |
 | CLI | Enables facade `prover` for demonstrations. |
@@ -496,6 +525,8 @@ Cargo feature unification can enable proving through the CLI during workspace bu
 Test verifier-only packages in separate invocations and inspect their feature graph;
 the native empty `verifier-only` marker does not disable defaults. Enabling facade
 proving through another package does not enable the testing member's own `prover` gate.
+Direct-root verification uses published RS/Merkle helpers without native `prover`; no released
+`direct-verifier` feature is assumed. Native `std` includes serde; proving adds RNG dependencies.
 
 Register the PCS benchmark with `path = "benches/pcs.rs"` in `crates/pcs/Cargo.toml`.
 Protocol uses `../../benches/protocol.rs` and `../../examples/...` in its manifest.
@@ -533,7 +564,7 @@ For `s=nnz(A)+nnz(B)+nnz(C)` and `p=b*l`, the design budgets:
 
 Budget original and padded sizes before allocation. Distinguish scratch, reusable
 capacity and retained commitment data. An accidental second commitment pass or buffer
-clone must appear in measurements; retained opening is a required extension, not an
+clone must appear in measurements; local retained opening is required work, not an
 assumed stock capability.
 
 Benchmark cold `prove` and repeated `prove_with_workspace` separately. Record phase
@@ -590,7 +621,7 @@ The full feature matrix, slow-test lane and benchmark commands remain in
 do not run their `main` functions. Record actual passed/failed/skipped counts and run
 verifier-only API absence checks in isolation.
 
-Delivery order follows [Spec §8](.codex/Spec.md#8-future-implementation-milestones):
+Full application delivery follows [Spec §8](.codex/Spec.md#8-future-implementation-milestones):
 
 1. Resolve B1–B3 and record an approved construction, dependency revision and profile.
 2. Establish workspace/feature boundaries, shared contracts and representation vectors.
@@ -598,6 +629,12 @@ Delivery order follows [Spec §8](.codex/Spec.md#8-future-implementation-milesto
 4. Integrate arbitrary-point native PCS, retained state and ring-to-PCS claim binding.
 5. Complete facade/codec/workspace lifecycle and real cross-layer adversarial fixtures.
 6. Validate resource/scaling contracts before considering deferred optimizations.
+
+Scoped native PCS development precedes runtime approval under reviewed provisional contracts.
+Its S2 accepts real commit/state behavior and reviews future opening/transcript contracts;
+S3 implements the consuming driver and closes every transferred callback, resource, ownership
+and recovery runtime obligation. S4 qualifies the same implementation rather than adding a
+second driver. These component exits do not approve an application profile or close B1 alone.
 
 Existing research evidence consists of source inspection, adjacent primitive compilation,
 bounded native dependency tests and utility probes. S1–S4 add the component workspace, core

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added checked native PCS commitment and retained-state ownership with exclusive scratch reuse,
+  explicit native dependency features and independent field/root controls. Runtime profiles
+  remained closed; arbitrary-point opening and verification remained pending.
+  ([#14](https://github.com/cyberbono3/b-spartan/pull/14))
 - Added allocation-free O2 candidate PCS geometry, event counts and explicit resource caps;
   all runtime profiles remained unapproved and rejected by the separate admission check.
   ([#11](https://github.com/cyberbono3/b-spartan/pull/11))

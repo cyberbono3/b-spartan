@@ -10,12 +10,32 @@ autobins = false
 
 [features]
 default = []
-prover = ["b-spartan/prover", "b-spartan-pcs/prover"]
+prover = [
+    "b-spartan/prover",
+    "b-spartan-pcs/prover",
+    "dep:ligerito",
+    "dep:ligerito-binary-fields",
+    "dep:ligerito-reed-solomon",
+    "dep:ligerito-merkle",
+    "dep:p3-binary-field",
+    "dep:thiserror",
+]
 
 [dependencies]
 b-spartan-core.workspace = true
 b-spartan-pcs.workspace = true
 b-spartan.workspace = true
+ligerito = { workspace = true, optional = true }
+ligerito-binary-fields = { workspace = true, optional = true }
+ligerito-reed-solomon = { workspace = true, optional = true }
+ligerito-merkle = { workspace = true, optional = true }
+p3-binary-field = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+
+[[test]]
+name = "integration"
+path = "tests/integration.rs"
+required-features = ["prover"]
 
 [lints]
 workspace = true

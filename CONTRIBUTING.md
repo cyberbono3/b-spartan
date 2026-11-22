@@ -5,8 +5,9 @@ For larger changes, open an issue describing the problem and proposed approach b
 
 The project contains a four-member component workspace at an early stage of development.
 Core field, layout, packed claim, provisional transcript and bounded codec contracts are implemented;
-PCS has checked candidate geometry and fail-closed admission; native PCS operations, protocol
-and testing remain scaffolds. Keep changes
+PCS has checked candidate geometry, fail-closed admission and a prover-gated native commitment/state
+component. Testing runs its commitment/field controls; arbitrary-point opening, verification and
+protocol operations remain pending. Keep changes
 focused, explain their purpose, and include enough context for review.
 
 ## Getting started
