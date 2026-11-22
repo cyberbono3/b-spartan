@@ -8,8 +8,8 @@ use super::{
     DirectOpening, FactoredFunctional, LevelGeometry, LevelOpening,
     OpeningError, OpeningPart, OpeningProof, OpeningRequest, PcsBranch,
     PcsTranscript, RecursiveOpening, ReedSolomon, RoundPosition, RowClaims,
-    advance_round, bind_next, count, final_rows, glue_with_alpha,
-    tensorized_dot_product, verify_residual,
+    advance_round, bind_next, check_capacity, count, final_rows,
+    glue_with_alpha, tensorized_dot_product, verify_residual,
 };
 
 struct ProverRounds {
@@ -41,6 +41,7 @@ pub(crate) fn prove(
     let mut current = witness;
     let mut levels = Vec::new();
     levels.try_reserve_exact(request.geometry.levels().len())?;
+    check_capacity(&levels, request.geometry.levels().len())?;
     for (index, level) in request.geometry.levels().iter().enumerate() {
         transcript.level(index, level)?;
         let rounds = prove_rounds(
@@ -117,7 +118,9 @@ fn prove_rounds(
     let mut rounds = Vec::new();
     let mut challenges = Vec::new();
     rounds.try_reserve_exact(level.fold_variables as usize)?;
+    check_capacity(&rounds, level.fold_variables as usize)?;
     challenges.try_reserve_exact(level.fold_variables as usize)?;
+    check_capacity(&challenges, level.fold_variables as usize)?;
     for round in 0..level.fold_variables as usize {
         let coefficients = product_round_coeffs(input, &basis);
         let challenge = advance_round(
@@ -164,8 +167,17 @@ fn reveal_rows(
 ) -> Result<LevelOpening, OpeningError> {
     let mut rows = Vec::new();
     rows.try_reserve_exact(queries.len())?;
-    rows.extend(queries.iter().map(|&query| witness.row(query)));
+    check_capacity(&rows, queries.len())?;
+    for &query in queries {
+        let row = witness.row(query);
+        check_capacity(&row, witness.num_cols())?;
+        rows.push(row);
+    }
     let authentication = witness.tree.prove(queries);
+    check_capacity(
+        &authentication.siblings,
+        queries.len() * witness.num_rows().ilog2() as usize,
+    )?;
     drop(witness);
     Ok(LevelOpening {
         rounds,
@@ -181,6 +193,7 @@ fn finish(
 ) -> Result<OpeningProof, OpeningError> {
     let mut terminal = Vec::new();
     terminal.try_reserve_exact(input.len())?;
+    check_capacity(&terminal, input.len())?;
     terminal.extend_from_slice(input);
     Ok(OpeningProof::Recursive(RecursiveOpening {
         levels,

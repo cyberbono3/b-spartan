@@ -9,6 +9,12 @@ use crate::opening::tests::{limits as opening_limits, shape};
 
 type TestResult = Result<(), Box<dyn Error>>;
 
+impl PcsTranscript<'_> {
+    pub(crate) fn resources(&mut self) -> (&Transcript, &mut CodecBudget) {
+        (self.core, self.budget)
+    }
+}
+
 fn limits() -> TranscriptLimits {
     TranscriptLimits {
         max_frame_bytes: 1 << 20,
@@ -50,6 +56,11 @@ fn context_and_direct_observations_match_hand_written_payloads() -> TestResult {
     let claim = PackedClaim::new(PointView::new(&[]), tower(7), &shape)?;
     let root = CommitmentRoot::from([0x33; 32]);
     let request = OpeningRequest {
+        caller_memory: crate::CallerMemory {
+            live_bytes: 0,
+            retained_bytes: 0,
+        },
+        wire_version: crate::OpeningWireVersion::V1,
         profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
         geometry: &geometry,
         root,
@@ -394,6 +405,56 @@ fn accounting_overflow_is_structured_and_precedes_core_calls() -> TestResult {
         Err(PcsTranscriptError::SizeOverflow)
     ));
     let mut expected = Transcript::fresh();
+    assert_eq!(
+        CanSample::<BinaryField128>::sample(&mut core),
+        expected.sample()
+    );
+    Ok(())
+}
+
+#[test]
+fn context_sizing_rejects_aggregate_and_identifier_overflow() -> TestResult {
+    let identifiers =
+        context_identifiers(PcsProfile::LigeritoNativeGf128ExtensionV2);
+    assert_eq!(context_length(&identifiers, 1, 0)?, 299);
+    for (levels, coordinates) in
+        [(usize::MAX / 56, 1), (0, (usize::MAX - 88) / 16)]
+    {
+        assert!(matches!(
+            context_length(&identifiers, levels, coordinates),
+            Err(PcsTranscriptError::SizeOverflow)
+        ));
+    }
+    Ok(())
+}
+
+#[test]
+fn terminal_frame_limit_preserves_state_for_a_valid_retry() -> TestResult {
+    let mut limits = limits();
+    limits.max_frame_bytes = 55;
+    let mut core = Transcript::fresh();
+    let mut shared = budget();
+    let values = [NativeValue::from(tower(7)).into()];
+    let mut transcript = PcsTranscript::new(&mut core, &mut shared, &limits)?;
+    assert!(matches!(
+        transcript.terminal(&values),
+        Err(PcsTranscriptError::Core(TranscriptError::FrameLimit {
+            length: 56,
+            limit: 55,
+        }))
+    ));
+    assert_eq!(transcript.probe.calls, [TranscriptCall::Terminal]);
+    limits.max_frame_bytes = 56;
+    let mut transcript = PcsTranscript::new(&mut core, &mut shared, &limits)?;
+    transcript.terminal(&values)?;
+    let mut payload = 1_u64.to_le_bytes().to_vec();
+    payload.extend_from_slice(&7_u128.to_le_bytes());
+    let mut expected = Transcript::fresh();
+    expected.append_message(
+        &TranscriptLabel::from(b"pcs/opening/terminal".as_slice()),
+        &payload,
+        56,
+    )?;
     assert_eq!(
         CanSample::<BinaryField128>::sample(&mut core),
         expected.sample()

@@ -1,6 +1,6 @@
 use b_spartan_core::{
     BinaryField128, CodecBudget, CodecError, CodecResource, TowerBytes,
-    Transcript, TranscriptError, TranscriptLabel,
+    Transcript, TranscriptError, TranscriptFrameLimits, TranscriptLabel,
 };
 use ligerito_binary_fields::BinaryElem128;
 use p3_challenger::{CanObserve, CanSample};
@@ -12,10 +12,84 @@ use crate::opening::OpeningRequest;
 use crate::schedule::QUERIES as QUERY_COUNT;
 use crate::{CommitmentRoot, LevelGeometry, PcsBranch, PcsProfile};
 
-const QUERY_ATTEMPTS: usize = 4096;
+pub(crate) const QUERY_ATTEMPTS: usize = 4096;
+pub(crate) const OBSERVATION_WORK_PER_BYTE: usize = 32;
+pub(crate) const DRAW_WORK_PER_BYTE: usize = 64;
+pub(crate) const DRAW_WORK_BASE: usize = 512;
+pub(crate) const QUERY_WORK_BOUND: usize =
+    QUERY_COUNT + QUERY_ATTEMPTS * QUERY_COUNT + QUERY_COUNT * QUERY_COUNT;
 const CONTEXT_LABEL: &[u8] = b"pcs/opening/context";
 const LEVEL_LABEL: &[u8] = b"pcs/opening/level";
 const TERMINAL_LABEL: &[u8] = b"pcs/opening/terminal";
+const LEVEL_BYTES: usize = 7 * 8;
+
+pub(crate) struct TranscriptFrameSize {
+    payload: usize,
+    frame: usize,
+}
+
+impl TranscriptFrameSize {
+    fn new(label: &[u8], payload: usize) -> Result<Self, PcsTranscriptError> {
+        let frame = payload
+            .checked_add(label.len())
+            .and_then(|bytes| bytes.checked_add(12))
+            .ok_or(PcsTranscriptError::SizeOverflow)?;
+        Ok(Self { payload, frame })
+    }
+
+    pub(crate) fn context(
+        profile: PcsProfile,
+        levels: usize,
+        coordinates: usize,
+    ) -> Result<Self, PcsTranscriptError> {
+        Self::new(
+            CONTEXT_LABEL,
+            context_length(&context_identifiers(profile), levels, coordinates)?,
+        )
+    }
+
+    pub(crate) fn level() -> Result<Self, PcsTranscriptError> {
+        Self::new(LEVEL_LABEL, 8 + LEVEL_BYTES)
+    }
+
+    pub(crate) fn terminal(values: usize) -> Result<Self, PcsTranscriptError> {
+        let payload = values
+            .checked_mul(16)
+            .and_then(|bytes| bytes.checked_add(8))
+            .ok_or(PcsTranscriptError::SizeOverflow)?;
+        Self::new(TERMINAL_LABEL, payload)
+    }
+
+    pub(crate) const fn payload_bytes(&self) -> usize {
+        self.payload
+    }
+
+    pub(crate) const fn frame_bytes(&self) -> usize {
+        self.frame
+    }
+
+    pub(crate) fn observed_bytes(&self) -> Result<usize, PcsTranscriptError> {
+        self.frame
+            .div_ceil(16)
+            .checked_add(1)
+            .and_then(|chunks| chunks.checked_mul(16))
+            .ok_or(PcsTranscriptError::SizeOverflow)
+    }
+
+    pub(crate) fn check_limit(
+        &self,
+        limit: usize,
+    ) -> Result<(), PcsTranscriptError> {
+        if self.frame > limit {
+            return Err(TranscriptError::FrameLimit {
+                length: self.frame,
+                limit,
+            }
+            .into());
+        }
+        Ok(())
+    }
+}
 
 /// Current frame, inherited-buffer and full-field draw limits.
 pub struct TranscriptLimits {
@@ -62,6 +136,10 @@ pub(crate) struct PcsTranscript<'a> {
 }
 
 impl<'a> PcsTranscript<'a> {
+    #[cfg(test)]
+    pub(crate) const fn core(&self) -> &Transcript {
+        self.core
+    }
     pub(crate) fn new(
         core: &'a mut Transcript,
         budget: &'a mut CodecBudget,
@@ -107,12 +185,13 @@ impl<'a> PcsTranscript<'a> {
         self.callback(TranscriptCall::Context)?;
         let identifiers = context_identifiers(request.profile);
         let point = request.claim.point().into_slice();
-        let length = context_length(
-            &identifiers,
+        let frame = TranscriptFrameSize::context(
+            request.profile,
             request.geometry.levels().len(),
             point.len(),
         )?;
-        let mut payload = self.begin_frame(CONTEXT_LABEL, length)?;
+        let mut payload =
+            self.begin_frame(CONTEXT_LABEL, frame.payload_bytes())?;
         for identifier in identifiers {
             let count = u32::try_from(identifier.len())
                 .map_err(|_| PcsTranscriptError::SizeOverflow)?;
@@ -151,7 +230,9 @@ impl<'a> PcsTranscript<'a> {
     ) -> Result<(), PcsTranscriptError> {
         #[cfg(test)]
         self.callback(TranscriptCall::Level)?;
-        let mut payload = self.begin_frame(LEVEL_LABEL, 64)?;
+        let frame = TranscriptFrameSize::level()?;
+        let mut payload =
+            self.begin_frame(LEVEL_LABEL, frame.payload_bytes())?;
         append_size(&mut payload, index)?;
         append_level(&mut payload, level)?;
         self.finish_frame(LEVEL_LABEL, &payload)
@@ -176,13 +257,10 @@ impl<'a> PcsTranscript<'a> {
     ) -> Result<(), PcsTranscriptError> {
         #[cfg(test)]
         self.callback(TranscriptCall::Terminal)?;
-        let length = values
-            .len()
-            .checked_mul(16)
-            .and_then(|bytes| bytes.checked_add(8))
-            .ok_or(PcsTranscriptError::SizeOverflow)?;
-        let mut payload = self.begin_frame(TERMINAL_LABEL, length)?;
-        append_size(&mut payload, values.len())?;
+        let frame = TranscriptFrameSize::terminal(values.len())?;
+        let mut payload =
+            self.begin_frame(TERMINAL_LABEL, frame.payload_bytes())?;
+        payload.extend_from_slice(&(values.len() as u64).to_le_bytes());
         for &value in values {
             let tower = BinaryField128::from(NativeValue::from(value));
             payload
@@ -228,6 +306,11 @@ impl<'a> PcsTranscript<'a> {
         let count = u64::try_from(QUERY_COUNT)
             .map_err(|_| PcsTranscriptError::SizeOverflow)?;
         let mut queries = self.budget.allocate::<usize>(count, count)?;
+        let capacity = queries
+            .capacity()
+            .checked_mul(size_of::<usize>())
+            .ok_or(PcsTranscriptError::SizeOverflow)?;
+        check_capacity(capacity, QUERY_COUNT * size_of::<usize>())?;
         for _ in 0..QUERY_ATTEMPTS {
             self.charge(CodecResource::Work, QUERY_COUNT)?;
             let bytes = <[u8; 16]>::from(TowerBytes::from(self.draw()?));
@@ -269,8 +352,8 @@ impl<'a> PcsTranscript<'a> {
         let work = self
             .hash_input_bound
             .checked_add(1)
-            .and_then(|bytes| bytes.checked_mul(64))
-            .and_then(|bytes| bytes.checked_add(512))
+            .and_then(|bytes| bytes.checked_mul(DRAW_WORK_PER_BYTE))
+            .and_then(|bytes| bytes.checked_add(DRAW_WORK_BASE))
             .ok_or(PcsTranscriptError::SizeOverflow)?;
         self.charge(CodecResource::Work, work)?;
         self.charge(CodecResource::Bytes, 16)?;
@@ -293,29 +376,14 @@ impl<'a> PcsTranscript<'a> {
         label: &[u8],
         payload_bytes: usize,
     ) -> Result<Vec<u8>, PcsTranscriptError> {
-        let frame_bytes = payload_bytes
-            .checked_add(label.len())
-            .and_then(|bytes| bytes.checked_add(12))
-            .ok_or(PcsTranscriptError::SizeOverflow)?;
-        if frame_bytes > self.limits.max_frame_bytes {
-            return Err(TranscriptError::FrameLimit {
-                length: frame_bytes,
-                limit: self.limits.max_frame_bytes,
-            }
-            .into());
-        }
-        let padded_chunks = (frame_bytes / 16)
-            .checked_add(usize::from(frame_bytes % 16 != 0))
-            .ok_or(PcsTranscriptError::SizeOverflow)?;
-        let observed = padded_chunks
-            .checked_add(1)
-            .and_then(|chunks| chunks.checked_mul(16))
-            .ok_or(PcsTranscriptError::SizeOverflow)?;
-        self.prepare_observation(observed)?;
-        self.charge(CodecResource::Allocation, frame_bytes)?;
+        let frame = TranscriptFrameSize::new(label, payload_bytes)?;
+        frame.check_limit(self.limits.max_frame_bytes)?;
+        self.prepare_observation(frame.observed_bytes()?)?;
         let count = u64::try_from(payload_bytes)
             .map_err(|_| PcsTranscriptError::SizeOverflow)?;
-        Ok(self.budget.allocate(count, count)?)
+        let payload = self.budget.allocate(count, count)?;
+        check_capacity(payload.capacity(), payload_bytes)?;
+        Ok(payload)
     }
 
     fn finish_frame(
@@ -323,10 +391,19 @@ impl<'a> PcsTranscript<'a> {
         label: &[u8],
         payload: &[u8],
     ) -> Result<(), PcsTranscriptError> {
-        Ok(self.core.append_message(
+        let frame = TranscriptFrameSize::new(label, payload.len())?;
+        let capacity = frame
+            .frame_bytes()
+            .checked_mul(2)
+            .ok_or(PcsTranscriptError::SizeOverflow)?;
+        Ok(self.core.append_message_budgeted(
             &TranscriptLabel::from(label),
             payload,
-            self.limits.max_frame_bytes,
+            &TranscriptFrameLimits {
+                max_frame_bytes: self.limits.max_frame_bytes,
+                max_frame_capacity_bytes: capacity,
+            },
+            self.budget,
         )?)
     }
 
@@ -341,7 +418,7 @@ impl<'a> PcsTranscript<'a> {
             .checked_add(bytes)
             .ok_or(PcsTranscriptError::SizeOverflow)?;
         let work = bytes
-            .checked_mul(32)
+            .checked_mul(OBSERVATION_WORK_PER_BYTE)
             .ok_or(PcsTranscriptError::SizeOverflow)?;
         self.charge(CodecResource::Work, work)?;
         self.charge(CodecResource::Bytes, bytes)?;
@@ -374,6 +451,22 @@ impl<'a> PcsTranscript<'a> {
         }
         Ok(())
     }
+}
+
+fn check_capacity(
+    capacity: usize,
+    requested: usize,
+) -> Result<(), PcsTranscriptError> {
+    let limit = requested
+        .checked_mul(2)
+        .ok_or(PcsTranscriptError::SizeOverflow)?;
+    if capacity > limit {
+        return Err(PcsTranscriptError::BufferLimit {
+            required: capacity,
+            limit,
+        });
+    }
+    Ok(())
 }
 
 fn check_buffer(
@@ -411,7 +504,7 @@ fn context_length(
 ) -> Result<usize, PcsTranscriptError> {
     let fixed = 4 * 8 + 32 + 8 + 16;
     let levels = levels
-        .checked_mul(7 * 8)
+        .checked_mul(LEVEL_BYTES)
         .ok_or(PcsTranscriptError::SizeOverflow)?;
     let coordinates = coordinates
         .checked_mul(16)

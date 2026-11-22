@@ -5,9 +5,9 @@ For larger changes, open an issue describing the problem and proposed approach b
 
 The project contains a four-member component workspace at an early stage of development.
 Core field, layout, packed claim, provisional transcript and bounded codec contracts are implemented;
-PCS has checked candidate geometry, fail-closed admission and a prover-gated native commitment/state
-component. Testing runs its commitment/field controls; arbitrary-point opening, verification and
-protocol operations remain pending. Keep changes
+PCS has checked candidate geometry, fail-closed admission, native commitment/opening components
+and bounded component bytes. Testing runs component controls and explicit fixture maintenance;
+protocol operations and runtime profile approval remain pending. Keep changes
 focused, explain their purpose, and include enough context for review.
 
 ## Getting started
@@ -26,7 +26,8 @@ Cargo in this repository. The configuration pins Rust `1.98.1` and includes Rust
 Rust source components. Use that toolchain for development and validation.
 
 The virtual workspace configuration is in [Cargo.toml](Cargo.toml); its default member is
-the `b-spartan` protocol library. No executable targets exist yet. Use `cargo build --locked`
+the `b-spartan` protocol library. Testing owns the prover-gated `b1_fixturegen` maintenance
+binary; there is no application CLI. Use `cargo build --locked`
 with the checked-in root lockfile. Core's public field contract is in
 [crates/core/src/field.rs](crates/core/src/field.rs); layout and claim contracts are documented in
 [crates/core/README.md](crates/core/README.md).

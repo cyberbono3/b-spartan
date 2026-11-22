@@ -17,6 +17,13 @@ use crate::transcript::{TranscriptCall, TranscriptProbe};
 
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
+#[test]
+#[expect(clippy::unnecessary_wraps, reason = "Repository tests return Result.")]
+fn fixture_descriptor_ceiling_covers_actual_owner_layout() -> TestResult {
+    assert!(size_of::<LevelOpening>() <= 128);
+    Ok(())
+}
+
 pub(crate) struct CallbackFaultCase {
     pub(crate) family: TranscriptCall,
     pub(crate) occurrence: usize,
@@ -38,8 +45,7 @@ pub(crate) fn callback_fault_cases(
     ] {
         let total = calls.iter().filter(|&&call| call == family).count();
         assert!(total > 0);
-        for occurrence in
-            std::iter::once(1).chain((total > 1).then_some(total))
+        for occurrence in std::iter::once(1).chain((total > 1).then_some(total))
         {
             let ordinal = calls
                 .iter()
@@ -63,7 +69,12 @@ pub(crate) fn verify_control(
     request: &OpeningRequest<'_>,
     transcript: &mut Transcript,
 ) -> Result<(), OpeningError> {
-    proof.verify_component(request, transcript)
+    super::verify_component(
+        proof,
+        request,
+        transcript,
+        &mut crate::opening::tests::budget(),
+    )
 }
 
 pub(crate) fn assert_same_proof(
@@ -95,18 +106,52 @@ pub(crate) fn assert_same_proof(
     Ok(())
 }
 
-pub(crate) fn limits() -> OpeningLimits {
-    OpeningLimits {
-        commitment: commitment_limits(),
-        cumulative: CodecLimits {
+pub(crate) struct TestOpeningLimits {
+    owner: super::OpeningLimits,
+    pub(crate) cumulative: b_spartan_core::CodecLimits,
+}
+
+impl std::ops::Deref for TestOpeningLimits {
+    type Target = super::OpeningLimits;
+    fn deref(&self) -> &Self::Target {
+        &self.owner
+    }
+}
+
+impl std::ops::DerefMut for TestOpeningLimits {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.owner
+    }
+}
+
+impl TestOpeningLimits {
+    pub(crate) fn budget(&self) -> CodecBudget {
+        CodecBudget::new(b_spartan_core::CodecLimits {
+            bytes: self.cumulative.bytes,
+            allocation: self.cumulative.allocation,
+            work: self.cumulative.work,
+        })
+    }
+}
+
+pub(crate) fn budget() -> CodecBudget {
+    limits().budget()
+}
+
+pub(crate) fn limits() -> TestOpeningLimits {
+    TestOpeningLimits {
+        cumulative: b_spartan_core::CodecLimits {
             bytes: usize::MAX,
             allocation: usize::MAX,
             work: usize::MAX,
         },
-        transcript: TranscriptLimits {
-            max_frame_bytes: 8192,
-            max_buffer_bytes: 1 << 20,
-            max_draws: 20_000,
+        owner: super::OpeningLimits {
+            commitment: commitment_limits(),
+            transcript: TranscriptLimits {
+                max_frame_bytes: 8192,
+                max_buffer_bytes: 1 << 20,
+                max_draws: 20_000,
+            },
         },
     }
 }
@@ -222,7 +267,7 @@ impl Case {
     fn new(
         variables: u32,
         mode: DataMode,
-        limits: &OpeningLimits,
+        limits: &TestOpeningLimits,
     ) -> TestResult<Self> {
         Self::configured(variables, mode, tower(0), None, limits)
     }
@@ -232,7 +277,7 @@ impl Case {
         mode: DataMode,
         error: BinaryField128,
         initial_alpha: Option<BinaryField128>,
-        limits: &OpeningLimits,
+        limits: &TestOpeningLimits,
     ) -> TestResult<Self> {
         let table = table(variables, mode);
         let geometry =
@@ -241,6 +286,10 @@ impl Case {
         let state = commit_for_opening(
             &mut scratch,
             CommitmentRequest {
+                caller_memory: crate::CallerMemory {
+                    live_bytes: 0,
+                    retained_bytes: 0,
+                },
                 profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
                 geometry: &geometry,
                 table: &table,
@@ -255,6 +304,11 @@ impl Case {
         let claim =
             PackedClaim::new(PointView::new(point.as_slice()), value, &shape)?;
         let request = OpeningRequest {
+            caller_memory: crate::CallerMemory {
+                live_bytes: 0,
+                retained_bytes: 0,
+            },
+            wire_version: crate::OpeningWireVersion::V1,
             profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
             geometry: &geometry,
             root,
@@ -294,9 +348,14 @@ impl Case {
     fn request<'a>(
         &'a self,
         claim: &'a PackedClaim<'a>,
-        limits: &'a OpeningLimits,
+        limits: &'a TestOpeningLimits,
     ) -> OpeningRequest<'a> {
         OpeningRequest {
+            caller_memory: crate::CallerMemory {
+                live_bytes: 0,
+                retained_bytes: 0,
+            },
+            wire_version: crate::OpeningWireVersion::V1,
             profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
             geometry: &self.geometry,
             root: self.root,
@@ -307,7 +366,7 @@ impl Case {
 
     fn attempt(
         &self,
-        limits: &OpeningLimits,
+        limits: &TestOpeningLimits,
         failure: Option<(TranscriptCall, usize)>,
     ) -> TestResult<VerificationAttempt> {
         let claim = self.claim()?;
@@ -325,7 +384,7 @@ impl Case {
         })
     }
 
-    fn check(&self, limits: &OpeningLimits) -> TestResult {
+    fn check(&self, limits: &TestOpeningLimits) -> TestResult {
         let attempt = self.attempt(limits, None)?;
         attempt.result?;
         assert_eq!(attempt.probe.calls, self.calls);
@@ -350,7 +409,7 @@ impl Case {
 
 fn opening_error(
     case: &Case,
-    limits: &OpeningLimits,
+    limits: &TestOpeningLimits,
 ) -> TestResult<OpeningError> {
     match case.attempt(limits, None)?.result {
         Err(error) => Ok(error),
@@ -427,7 +486,11 @@ fn normal_verification_admission_remains_closed() -> TestResult {
         let claim = case.claim()?;
         let request = case.request(&claim, &limits);
         assert!(matches!(
-            case.proof.verify(&request, &mut Transcript::fresh()),
+            case.proof.verify(
+                &request,
+                &mut Transcript::fresh(),
+                &mut crate::opening::tests::budget()
+            ),
             Err(OpeningError::Admission(
                 AdmissionError::UnapprovedProfile { .. }
             ))
@@ -481,7 +544,7 @@ struct Replay {
     levels: Vec<LevelCheckpoint>,
 }
 
-fn replay(case: &Case, limits: &OpeningLimits) -> TestResult<Replay> {
+fn replay(case: &Case, limits: &TestOpeningLimits) -> TestResult<Replay> {
     let claim = case.claim()?;
     let request = case.request(&claim, limits);
     request.validate()?;
@@ -554,12 +617,10 @@ fn replay(case: &Case, limits: &OpeningLimits) -> TestResult<Replay> {
     })
 }
 
-#[test]
-fn both_terminal_obligations_fail_independently_after_authentication()
--> TestResult {
-    let limits = limits();
-    let case = Case::new(9, DataMode::FullField, &limits)?;
-    let replay = replay(&case, &limits)?;
+fn assert_residual_rejects_changed_claim(
+    case: &Case,
+    replay: &Replay,
+) -> TestResult {
     let proof = case.recursive()?;
     let last = proof.levels.len() - 1;
     let checkpoint = &replay.levels[last];
@@ -577,13 +638,40 @@ fn both_terminal_obligations_fail_independently_after_authentication()
         ),
         Err(OpeningError::Residual)
     ));
+    Ok(())
+}
+
+fn assert_final_row_rejects_compensated_terminal(
+    case: &Case,
+    replay: &Replay,
+) -> TestResult {
+    let proof = case.recursive()?;
+    let last = proof.levels.len() - 1;
+    let checkpoint = &replay.levels[last];
     let mut false_terminal = proof.terminal.clone();
     false_terminal[0] = false_terminal[0].add(&native(1));
     let compensating_claim = replay.functional.inner(&false_terminal)?;
     verify_residual(&replay.functional, &false_terminal, compensating_claim)?;
-    assert!(
-        matches!(final_rows(&proof.levels[last].rows, &checkpoint.queries, &checkpoint.challenges, &false_terminal), Err(OpeningError::FinalRow { query }) if query == checkpoint.queries[0])
-    );
+    assert!(matches!(
+        final_rows(
+            &proof.levels[last].rows,
+            &checkpoint.queries,
+            &checkpoint.challenges,
+            &false_terminal
+        ),
+        Err(OpeningError::FinalRow { query }) if query == checkpoint.queries[0]
+    ));
+    Ok(())
+}
+
+#[test]
+fn both_terminal_obligations_fail_independently_after_authentication()
+-> TestResult {
+    let limits = limits();
+    let case = Case::new(9, DataMode::FullField, &limits)?;
+    let replay = replay(&case, &limits)?;
+    assert_residual_rejects_changed_claim(&case, &replay)?;
+    assert_final_row_rejects_compensated_terminal(&case, &replay)?;
     Ok(())
 }
 
@@ -690,6 +778,30 @@ fn changed_queries(
     Err("no valid-sized query mutation found".into())
 }
 
+fn assert_query_association_rejects_changed_indices(
+    case: &Case,
+    replay: &Replay,
+) -> TestResult {
+    let proof = &case.recursive()?.levels[0];
+    let geometry = &case.geometry.levels()[0];
+    let queries = &replay.levels[0].queries;
+    authenticate(0, case.root, proof, geometry, queries)?;
+    let changed = changed_queries(queries, geometry)?;
+    assert_eq!(changed.len(), 160);
+    assert_ne!(&changed, queries);
+    assert!(changed.windows(2).all(|pair| pair[0] < pair[1]));
+    assert!(changed.iter().all(|&query| query < geometry.encoded_rows));
+    assert_eq!(
+        sibling_count(&changed, geometry.tree_depth)?,
+        sibling_count(queries, geometry.tree_depth)?
+    );
+    assert!(matches!(
+        authenticate(0, case.root, proof, geometry, &changed),
+        Err(OpeningError::Authentication { level: 0 })
+    ));
+    Ok(())
+}
+
 #[test]
 fn unrelated_root_and_in_range_queries_fail_authentication_locally()
 -> TestResult {
@@ -698,20 +810,15 @@ fn unrelated_root_and_in_range_queries_fail_authentication_locally()
     let other = Case::new(9, DataMode::BoundaryUnit, &limits)?;
     assert_ne!(case.root, other.root);
     let replay = replay(&case, &limits)?;
-    let proof = &case.recursive()?.levels[0];
-    let geometry = &case.geometry.levels()[0];
-    let queries = &replay.levels[0].queries;
-    authenticate(0, case.root, proof, geometry, queries)?;
+    assert_query_association_rejects_changed_indices(&case, &replay)?;
     assert!(matches!(
-        authenticate(0, other.root, proof, geometry, queries),
-        Err(OpeningError::Authentication { level: 0 })
-    ));
-    let changed = changed_queries(queries, geometry)?;
-    assert_eq!(changed.len(), 160);
-    assert!(changed.windows(2).all(|pair| pair[0] < pair[1]));
-    assert!(changed.iter().all(|&query| query < geometry.encoded_rows));
-    assert!(matches!(
-        authenticate(0, case.root, proof, geometry, &changed),
+        authenticate(
+            0,
+            other.root,
+            &case.recursive()?.levels[0],
+            &case.geometry.levels()[0],
+            &replay.levels[0].queries
+        ),
         Err(OpeningError::Authentication { level: 0 })
     ));
     Ok(())
@@ -886,7 +993,7 @@ struct Compensation {
 
 fn check_compensation(
     case: Compensation,
-    limits: &OpeningLimits,
+    limits: &TestOpeningLimits,
 ) -> TestResult {
     let geometry = CandidateGeometry::new(512, &limits.commitment.geometry)?;
     let level = &geometry.levels()[0];
@@ -1014,27 +1121,38 @@ fn verifier_callback_faults_abort_at_first_and_last_family_calls() -> TestResult
 
 fn exact_resource_limits(
     case: &Case,
-    baseline: &OpeningLimits,
-) -> TestResult<OpeningLimits> {
+    baseline: &TestOpeningLimits,
+) -> TestResult<TestOpeningLimits> {
+    let engine = Transcript::fresh();
+    let claim = case.claim()?;
+    let request = case.request(&claim, baseline);
+    let preflight = request.preflight(&engine, OpeningOperation::Verify)?;
     let resources = OpeningResources::new(
         &case.geometry,
         false,
-        case.proof.retained_bytes()?,
+        case.proof
+            .retained_bytes()?
+            .max(preflight.requested_proof_bytes()),
     )?;
-    let mut engine = Transcript::fresh();
-    let mut budget = baseline.budget();
-    let transcript =
-        PcsTranscript::new(&mut engine, &mut budget, &baseline.transcript)?;
+    let transcript = resource::TranscriptResources::new(
+        request.profile,
+        &case.geometry,
+        &engine,
+        baseline,
+    )?;
     let mut exact = limits();
     exact.commitment.max_peak_bytes =
-        resources.peak + transcript.buffer_bound(8192)? + 16384;
+        resources.peak + transcript.buffer + transcript.overlap;
     exact.commitment.max_retained_bytes = resources.retained;
-    exact.commitment.max_work_units = resources.work;
+    exact.commitment.max_work_units = REQUEST_WORK
+        + preflight.shape_work()
+        + resources.work
+        + transcript.work;
     Ok(exact)
 }
 
 fn lower_resource_cap(
-    limits: &mut OpeningLimits,
+    limits: &mut TestOpeningLimits,
     quantity: CommitmentQuantity,
 ) -> usize {
     let cap = match quantity {
@@ -1225,6 +1343,11 @@ fn independently_valid_claim_shape_cannot_replace_expected_pcs_dimension()
         &other_shape,
     )?;
     let request = OpeningRequest {
+        caller_memory: crate::CallerMemory {
+            live_bytes: 0,
+            retained_bytes: 0,
+        },
+        wire_version: crate::OpeningWireVersion::V1,
         profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
         geometry: &case.geometry,
         root: case.root,
@@ -1249,7 +1372,7 @@ fn independently_valid_claim_shape_cannot_replace_expected_pcs_dimension()
 
 fn verifier_spent_budget(
     case: &Case,
-    limits: &OpeningLimits,
+    limits: &TestOpeningLimits,
     resource: CodecResource,
 ) -> TestResult<usize> {
     let claim = case.claim()?;
@@ -1283,7 +1406,7 @@ pub(crate) fn spent_budget(
 }
 
 pub(crate) fn cumulative_cap(
-    limits: &mut OpeningLimits,
+    limits: &mut TestOpeningLimits,
     resource: CodecResource,
 ) -> &mut usize {
     match resource {
@@ -1311,9 +1434,23 @@ fn verifier_exact_cumulative_caps_pass_and_one_below_fails_by_resource()
             case.check(&current)?;
             *cumulative_cap(&mut current, resource) = spent - 1;
             let attempt = case.attempt(&current, None)?;
-            assert!(
-                matches!(attempt.result, Err(OpeningError::Transcript(PcsTranscriptError::Budget(b_spartan_core::CodecError::ResourceLimit { resource: actual, .. }))) if actual == resource)
-            );
+            assert!(matches!(
+                attempt.result,
+                Err(OpeningError::Transcript(
+                    PcsTranscriptError::Budget(
+                        b_spartan_core::CodecError::ResourceLimit {
+                            resource: actual, ..
+                        }
+                    )
+                    | PcsTranscriptError::Core(
+                        b_spartan_core::TranscriptError::Budget(
+                            b_spartan_core::CodecError::ResourceLimit {
+                                resource: actual, ..
+                            }
+                        )
+                    )
+                )) if actual == resource
+            ));
         }
     }
     Ok(())
@@ -1430,6 +1567,10 @@ fn s4_point_conversion_preserves_table_order() -> TestResult {
     let state = commit_for_opening(
         &mut scratch,
         CommitmentRequest {
+            caller_memory: crate::CallerMemory {
+                live_bytes: 0,
+                retained_bytes: 0,
+            },
             profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
             geometry: &geometry,
             table: &table,
@@ -1441,6 +1582,11 @@ fn s4_point_conversion_preserves_table_order() -> TestResult {
         [0, 1, 2, 4]
     );
     let request = OpeningRequest {
+        caller_memory: crate::CallerMemory {
+            live_bytes: 0,
+            retained_bytes: 0,
+        },
+        wire_version: crate::OpeningWireVersion::V1,
         profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
         geometry: &geometry,
         root: state.root(),
@@ -1458,7 +1604,11 @@ fn s4_point_conversion_preserves_table_order() -> TestResult {
         PcsTranscript::new(&mut engine, &mut budget, &limits.transcript)?;
     let proof = open_for_test(state, &request, &mut transcript)?;
     assert!(transcript.probe.samples.is_empty());
-    proof.verify_component(&request, &mut Transcript::fresh())?;
+    proof.verify_component(
+        &request,
+        &mut Transcript::fresh(),
+        &mut crate::opening::tests::budget(),
+    )?;
     let OpeningProof::Direct(direct) = &proof else {
         return Err("expected direct opening".into());
     };

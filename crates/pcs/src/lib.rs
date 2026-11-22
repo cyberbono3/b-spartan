@@ -1,5 +1,6 @@
 #[cfg(feature = "prover")]
 mod commitment;
+pub mod component;
 mod field;
 mod functional;
 mod opening;
@@ -13,11 +14,14 @@ mod transcript;
 pub use commitment::{CommitmentRequest, CommitmentScratch, CommitmentState};
 
 pub use functional::FunctionalError;
+pub use opening::wire::{OpeningCodecError, OpeningHeaderField};
 pub use opening::{
     DirectOpening, OpeningError, OpeningLimits, OpeningPart, OpeningProof,
-    OpeningRequest, RecursiveOpening,
+    OpeningRequest, OpeningWireVersion, RecursiveOpening,
 };
-pub use resources::{CommitmentError, CommitmentLimits, CommitmentQuantity};
+pub use resources::{
+    CallerMemory, CommitmentError, CommitmentLimits, CommitmentQuantity,
+};
 pub use root::CommitmentRoot;
 pub use transcript::{PcsTranscriptError, TranscriptLimits};
 

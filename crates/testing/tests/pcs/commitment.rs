@@ -8,11 +8,56 @@ use crate::{AdmissionError, GeometryLimits, ParameterError};
 
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
+#[test]
+fn caller_memory_and_reserved_capacity_bounds_are_explicit() -> TestResult {
+    CallerMemory {
+        live_bytes: 32,
+        retained_bytes: 16,
+    }
+    .validate()?;
+    assert!(matches!(
+        CallerMemory {
+            live_bytes: 16,
+            retained_bytes: 32
+        }
+        .validate(),
+        Err(CommitmentError::CallerMemory {
+            live_bytes: 16,
+            retained_bytes: 32
+        })
+    ));
+    let mut buffer = Vec::<BinaryElem128>::new();
+    check_capacity(&buffer, 0)?;
+    buffer.try_reserve_exact(3)?;
+    check_capacity(&buffer, buffer.capacity())?;
+    assert!(matches!(check_capacity(&buffer, 1),
+        Err(CommitmentError::LimitExceeded { quantity: CommitmentQuantity::RetainedBytes, actual, limit: 32 })
+        if actual == buffer.capacity() * 16));
+    Ok(())
+}
+
+impl CommitmentState<'_> {
+    fn open_inner(
+        self,
+        request: &OpeningRequest<'_>,
+        transcript: &mut PcsTranscript<'_>,
+    ) -> Result<OpeningProof, OpeningError> {
+        let (core, budget) = transcript.resources();
+        let resources = self.prepare_opening(request, core, budget)?;
+        resources.charge(transcript)?;
+        self.open_checked(request, transcript)
+    }
+}
+
 pub(crate) fn commit_for_opening<'a>(
     scratch: &'a mut CommitmentScratch,
     request: CommitmentRequest<'_>,
 ) -> Result<CommitmentState<'a>, CommitmentError> {
-    scratch.commit_component(request)
+    super::commit_component(
+        scratch,
+        request,
+        &mut crate::opening::tests::budget(),
+    )
 }
 
 pub(crate) fn open_for_test(
@@ -49,6 +94,10 @@ pub(super) fn request<'a>(
     limits: &'a CommitmentLimits,
 ) -> CommitmentRequest<'a> {
     CommitmentRequest {
+        caller_memory: crate::CallerMemory {
+            live_bytes: 0,
+            retained_bytes: 0,
+        },
         profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
         geometry,
         table,
@@ -117,8 +166,10 @@ fn commitments_match_independent_native_root_vectors() -> TestResult {
             .collect();
         let geometry = CandidateGeometry::new(table.len(), &limits.geometry)?;
         let mut scratch = CommitmentScratch::default();
-        let state =
-            scratch.commit_component(request(&table, &geometry, &limits))?;
+        let state = scratch.commit_component(
+            request(&table, &geometry, &limits),
+            &mut crate::opening::tests::budget(),
+        )?;
         let expected_bytes = expected_root(hex)?;
         let expected = CommitmentRoot::from(expected_bytes);
         assert_eq!(state.root(), expected);
@@ -163,8 +214,10 @@ fn recursive_shape_rows_match_independent_novel_basis() -> TestResult {
         table[index] = BinaryField128::from(Ghash128::from_repr(value));
     }
     let mut state_scratch = CommitmentScratch::default();
-    let state =
-        state_scratch.commit_component(request(&table, &geometry, &limits))?;
+    let state = state_scratch.commit_component(
+        request(&table, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     assert_eq!(state.retained.witness.num_cols(), 2);
     assert_eq!(state.retained.witness.num_rows(), 1024);
     for q in 0..1024 {
@@ -201,7 +254,10 @@ fn public_admission_rejects_before_native_commitment() -> TestResult {
     let table = [BinaryField128::from_repr(1)];
     let mut scratch = CommitmentScratch::default();
     assert!(matches!(
-        scratch.commit(request(&table, &geometry, &limits)),
+        scratch.commit(
+            request(&table, &geometry, &limits),
+            &mut crate::opening::tests::budget()
+        ),
         Err(CommitmentError::Admission(
             AdmissionError::UnapprovedProfile {
                 profile: PcsProfile::LigeritoNativeGf128ExtensionV2
@@ -218,12 +274,19 @@ fn public_admission_rejects_before_native_commitment() -> TestResult {
     };
     let mut public_scratch = b_spartan_pcs::CommitmentScratch::default();
     assert!(matches!(
-        public_scratch.commit(b_spartan_pcs::CommitmentRequest {
-            profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
-            geometry: &geometry,
-            table: &table,
-            limits: &public_limits,
-        }),
+        public_scratch.commit(
+            b_spartan_pcs::CommitmentRequest {
+                caller_memory: b_spartan_pcs::CallerMemory {
+                    live_bytes: 0,
+                    retained_bytes: 0
+                },
+                profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
+                geometry: &geometry,
+                table: &table,
+                limits: &public_limits,
+            },
+            &mut crate::opening::tests::budget()
+        ),
         Err(b_spartan_pcs::CommitmentError::Admission(
             AdmissionError::UnapprovedProfile {
                 profile: PcsProfile::LigeritoNativeGf128ExtensionV2
@@ -240,8 +303,10 @@ fn move_release_and_changed_input_preserve_unique_ownership() -> TestResult {
     let table = [BinaryField128::from_repr(0); 4];
     let changed = [BinaryField128::from_repr(u128::MAX); 4];
     let mut scratch = CommitmentScratch::default();
-    let state =
-        scratch.commit_component(request(&table, &geometry, &limits))?;
+    let state = scratch.commit_component(
+        request(&table, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     let identity = StateIdentity::from(&state);
     let root = identity.root;
     let input_pointer = identity.input;
@@ -252,11 +317,15 @@ fn move_release_and_changed_input_preserve_unique_ownership() -> TestResult {
     assert_eq!(scratch.input.as_ptr(), input_pointer);
     assert_eq!(scratch.input.capacity(), capacity);
     assert!(scratch.input.is_empty());
-    let reused =
-        scratch.commit_component(request(&changed, &geometry, &limits))?;
+    let reused = scratch.commit_component(
+        request(&changed, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     let mut fresh_scratch = CommitmentScratch::default();
-    let fresh = fresh_scratch
-        .commit_component(request(&changed, &geometry, &limits))?;
+    let fresh = fresh_scratch.commit_component(
+        request(&changed, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     assert_eq!(reused.retained.input.as_ptr(), input_pointer);
     assert_eq!(reused.root(), fresh.root());
     assert_ne!(reused.root(), root);
@@ -275,12 +344,17 @@ fn invalid_attempt_clears_input_and_recovers_with_changed_values() -> TestResult
     let geometry = CandidateGeometry::new(4, &limits.geometry)?;
     let table = [BinaryField128::from_repr(1); 4];
     let mut scratch = CommitmentScratch::default();
-    let state =
-        scratch.commit_component(request(&table, &geometry, &limits))?;
+    let state = scratch.commit_component(
+        request(&table, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     state.release(&limits)?;
     let pointer = scratch.input.as_ptr();
     assert!(matches!(
-        scratch.commit_component(request(&table[..3], &geometry, &limits)),
+        scratch.commit_component(
+            request(&table[..3], &geometry, &limits),
+            &mut crate::opening::tests::budget()
+        ),
         Err(CommitmentError::TableLength {
             expected: 4,
             actual: 3
@@ -289,11 +363,15 @@ fn invalid_attempt_clears_input_and_recovers_with_changed_values() -> TestResult
     assert!(scratch.input.is_empty());
     assert_eq!(scratch.input.as_ptr(), pointer);
     let changed = [BinaryField128::from_repr(1 << 127); 4];
-    let recovered =
-        scratch.commit_component(request(&changed, &geometry, &limits))?;
+    let recovered = scratch.commit_component(
+        request(&changed, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     let mut fresh_scratch = CommitmentScratch::default();
-    let fresh = fresh_scratch
-        .commit_component(request(&changed, &geometry, &limits))?;
+    let fresh = fresh_scratch.commit_component(
+        request(&changed, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     assert_eq!(recovered.root(), fresh.root());
     assert_eq!(recovered.retained.input, fresh.retained.input);
     assert_eq!(recovered.retained.input.as_ptr(), pointer);
@@ -309,13 +387,16 @@ fn exact_budgets_succeed_and_each_tightened_cap_rejects() -> TestResult {
         &geometry,
     );
     let required = CommitmentResources::new(context, 4)?;
+    let work = required.work_units + REQUEST_WORK + tree_work(context) + 4;
     limits.max_peak_bytes = required.peak_bytes;
     limits.max_retained_bytes = required.retained_bytes;
-    limits.max_work_units = required.work_units;
+    limits.max_work_units = work;
     let table = [BinaryField128::from_repr(0); 4];
     let mut state_scratch = CommitmentScratch::default();
-    let state =
-        state_scratch.commit_component(request(&table, &geometry, &limits))?;
+    let state = state_scratch.commit_component(
+        request(&table, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     assert_eq!(<[u8; 32]>::from(state.root()).len(), 32);
     for quantity in [
         CommitmentQuantity::PeakBytes,
@@ -331,13 +412,13 @@ fn exact_budgets_succeed_and_each_tightened_cap_rejects() -> TestResult {
         }
         let mut scratch = CommitmentScratch::default();
         assert!(
-            matches!(scratch.commit_component(request(&table, &geometry, &limits)), Err(CommitmentError::LimitExceeded { quantity: observed, actual, limit }) if observed == quantity && actual == limit + 1)
+            matches!(scratch.commit_component(request(&table, &geometry, &limits), &mut crate::opening::tests::budget()), Err(CommitmentError::LimitExceeded { quantity: observed, actual, limit }) if observed == quantity && actual == limit + 1)
         );
         assert_eq!(scratch.input.capacity(), 0);
         assert!(scratch.context.is_none());
         limits.max_peak_bytes = required.peak_bytes;
         limits.max_retained_bytes = required.retained_bytes;
-        limits.max_work_units = required.work_units;
+        limits.max_work_units = work;
     }
     Ok(())
 }
@@ -348,15 +429,20 @@ fn reused_capacity_is_charged_before_conversion() -> TestResult {
     let geometry = CandidateGeometry::new(4, &limits.geometry)?;
     let table = [BinaryField128::from_repr(1); 4];
     let mut scratch = CommitmentScratch::default();
-    let state =
-        scratch.commit_component(request(&table, &geometry, &limits))?;
+    let state = scratch.commit_component(
+        request(&table, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     let context = state.retained.context;
     state.release(&limits)?;
     scratch.input.try_reserve_exact(64)?;
     limits.max_retained_bytes =
         CommitmentResources::new(context, 4)?.retained_bytes;
     assert!(matches!(
-        scratch.commit_component(request(&table, &geometry, &limits)),
+        scratch.commit_component(
+            request(&table, &geometry, &limits),
+            &mut crate::opening::tests::budget()
+        ),
         Err(CommitmentError::LimitExceeded {
             quantity: CommitmentQuantity::RetainedBytes,
             ..
@@ -365,8 +451,10 @@ fn reused_capacity_is_charged_before_conversion() -> TestResult {
     assert!(scratch.input.is_empty());
     assert!(scratch.input.capacity() >= 64);
     limits.max_retained_bytes = usize::MAX;
-    let state =
-        scratch.commit_component(request(&table, &geometry, &limits))?;
+    let state = scratch.commit_component(
+        request(&table, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     assert_eq!(state.retained.input.len(), 4);
     assert!(state.retained.input.capacity() >= 64);
     Ok(())
@@ -379,16 +467,24 @@ fn incompatible_context_and_current_geometry_limits_reject() -> TestResult {
     let scalar = CandidateGeometry::new(1, &limits.geometry)?;
     let table = [BinaryField128::from_repr(0); 4];
     let mut scratch = CommitmentScratch::default();
-    let state =
-        scratch.commit_component(request(&table, &geometry, &limits))?;
+    let state = scratch.commit_component(
+        request(&table, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     state.release(&limits)?;
     assert!(matches!(
-        scratch.commit_component(request(&table[..1], &scalar, &limits)),
+        scratch.commit_component(
+            request(&table[..1], &scalar, &limits),
+            &mut crate::opening::tests::budget()
+        ),
         Err(CommitmentError::ContextMismatch)
     ));
     limits.geometry.max_packed_elements = 3;
     assert!(matches!(
-        scratch.commit_component(request(&table, &geometry, &limits)),
+        scratch.commit_component(
+            request(&table, &geometry, &limits),
+            &mut crate::opening::tests::budget()
+        ),
         Err(CommitmentError::Parameters(ParameterError::LimitExceeded {
             quantity: crate::GeometryQuantity::PackedElements,
             actual: 4,
@@ -396,8 +492,10 @@ fn incompatible_context_and_current_geometry_limits_reject() -> TestResult {
         }))
     ));
     limits.geometry.max_packed_elements = 4;
-    let recovered =
-        scratch.commit_component(request(&table, &geometry, &limits))?;
+    let recovered = scratch.commit_component(
+        request(&table, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     recovered.release(&limits)?;
     Ok(())
 }
@@ -413,8 +511,10 @@ fn release_checks_current_caps_and_consumes_failed_state() -> TestResult {
         CommitmentQuantity::PeakBytes,
         CommitmentQuantity::WorkUnits,
     ] {
-        let state =
-            scratch.commit_component(request(&table, &geometry, &limits))?;
+        let state = scratch.commit_component(
+            request(&table, &geometry, &limits),
+            &mut crate::opening::tests::budget(),
+        )?;
         match quantity {
             CommitmentQuantity::RetainedBytes => {
                 limits.max_retained_bytes = 0;
@@ -430,19 +530,27 @@ fn release_checks_current_caps_and_consumes_failed_state() -> TestResult {
         limits.max_peak_bytes = usize::MAX;
         limits.max_work_units = usize::MAX;
     }
-    let recovered =
-        scratch.commit_component(request(&table, &geometry, &limits))?;
+    let recovered = scratch.commit_component(
+        request(&table, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     let mut fresh_scratch = CommitmentScratch::default();
-    let fresh =
-        fresh_scratch.commit_component(request(&table, &geometry, &limits))?;
+    let fresh = fresh_scratch.commit_component(
+        request(&table, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     assert_eq!(recovered.root(), fresh.root());
     recovered.release(&limits)?;
-    let dropped =
-        scratch.commit_component(request(&table, &geometry, &limits))?;
+    let dropped = scratch.commit_component(
+        request(&table, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     drop(dropped);
     assert_eq!(scratch.input.capacity(), 0);
-    let after_drop =
-        scratch.commit_component(request(&table, &geometry, &limits))?;
+    let after_drop = scratch.commit_component(
+        request(&table, &geometry, &limits),
+        &mut crate::opening::tests::budget(),
+    )?;
     assert_eq!(after_drop.root(), fresh.root());
     Ok(())
 }

@@ -83,6 +83,24 @@ failures; allocation errors retain their source. These failures leave the transc
 An empty message is an observation; omitting it is different. Empty labels are supported by the
 framing primitive; the eventual protocol event registry must prescribe actual labels.
 
+`append_message_budgeted(label, payload, &TranscriptFrameLimits, &mut CodecBudget)`
+uses the same framing and observation path. The caller supplies separate limits for
+serialized frame length and actual reserved frame capacity. It checks the requested
+length against both limits, charges collection work and requested allocation through
+the existing budget, then charges any returned capacity excess. Actual capacity must
+fit the capacity limit before frame population or transcript observation. A failed
+primitive charge latches the shared budget; `TranscriptError::Budget` retains that
+error as its source. `FrameCapacity` identifies a capacity-limit failure, which leaves
+the transcript unchanged without itself latching the budget. Abort the attempted
+operation on either error; earlier debits are never refunded.
+
+This method meters frame assembly only: it charges no `Bytes` for observations and
+does not precharge challenger growth, hashing, payload storage or field conversion.
+The borrowing driver owns those separate charges and live-memory overlap checks.
+It must not also charge the full-frame allocation now performed by this method.
+The original unbudgeted `append_message` remains available for existing callers;
+using it does not supply shared-budget evidence.
+
 Seed observation adds a 16-byte block containing the seed length as u64 LE followed by eight
 zero bytes, then the seed in 16-byte blocks with a zero-padded last block. It does not hash the
 raw frame directly. Direct `CanObserve<BinaryField128>` delegates the pinned 16-byte LE field
@@ -160,6 +178,12 @@ Pass the same reader or writer by mutable reference to nested consumers. No chil
 reset, cloning, growable output, or implicit whole-proof copy is provided. Constructors
 perform no work on the slice and do not debit it; each actual transfer is charged once.
 
+Both cursors expose `charge_work(amount)` for additional semantic work while they
+exclusively borrow the budget. This operation only debits Work and preserves the
+failure latch; it does not expose or replace the budget. `buffer_len()` returns the
+full borrowed slice length, unchanged as the cursor advances. It supplies a lower
+bound for caller-owned live storage, not the backing allocation's capacity.
+
 `read_u32`/`write_u32` and `read_u64`/`write_u64` use four and eight little-endian bytes.
 Fields use the existing 16-byte little-endian `TowerBytes` contract; all bit patterns are valid.
 Digests use 32 unchanged bytes. Raw byte operations borrow or copy exactly the requested length.
@@ -172,19 +196,23 @@ range unchanged; earlier successful writes remain. Discard partial output after 
 | Resource | Cumulative charge |
 | --- | --- |
 | `Bytes` | Bytes actually read or written, including repeat processing of a slice. |
-| `Allocation` | Requested usable storage, `count * size_of::<T>()`, before each reservation. |
+| `Allocation` | Requested usable storage before reservation, plus any returned Vec capacity excess before use. |
 | `Work` | `max(byte_length,1)` per transfer, plus `max(count,1)` per admitted collection. |
 
 Collection work admits element materialization/traversal; transfer work accounts separately
 for byte processing. Do not charge either operation again in a nested consumer. Additional
 semantic work must be charged explicitly with `charge(CodecResource::Work, amount)` before
-execution. Byte counts are not CPU-cycle measurements. Zero-length operations and zero-sized
-elements still consume work. Limits do not bound caller code that omits these operations.
+execution. Byte counts are not CPU-cycle measurements. Zero-length transfers and collection
+admission still consume work, including for zero-sized elements. Limits do not bound caller code
+that omits these operations.
 
 Allocation charges are cumulative and never released, even after a buffer is dropped or a
 reservation fails. They are not live, peak or retained memory measurements, and exclude allocator
-metadata/over-allocation. `try_reserve_exact` guarantees at least the requested capacity, not
-exact physical allocation. Existing input/output buffers are borrowed and not automatically
+metadata and physical storage beyond the Vec's reported capacity. `try_reserve_exact` guarantees
+at least the requested capacity, not exact physical allocation. The returned capacity is checked
+with overflow-safe arithmetic; an uncovered excess latches failure and drops the empty vector
+before it can be populated. Zero-sized vectors charge no allocation despite their sentinel
+capacity, but still consume count work. Existing input/output buffers are borrowed and not automatically
 charged as new allocations. Owners must separately admit their live/retained capacity and charge
 any caller-owned new or temporary storage once before allocation. No capacity reuse or memory
 erasure guarantee is supplied.
@@ -198,10 +226,21 @@ fallibly reserves an empty `Vec<T>`; length is zero and capacity is at least `co
 each element before use and do not grow beyond the admitted count. Do not call `count` separately
 for the same allocation. For additional copies, charge their separate allocation/work.
 
+`CodecBudget::reserve_capacity(&mut Vec<T>, count, maximum)` applies the same count validation
+and reservation accounting to reusable storage. Existing length and values are preserved. If
+capacity already covers `count`, no work or allocation is charged; the failure latch and count
+limit are still checked. This also applies to zero-sized capacity; separately charge any element
+initialization or traversal. Growth charges `max(count,1)` work and the entire replacement capacity,
+including any excess, without refunding earlier allocations. Owners must admit existing capacity
+and the overlap during growth separately. A failed reservation latches the shared budget, including
+when PCS commitment scratch requests it. Discard the attempt after failure; allocated capacity may
+have grown before an excess-capacity charge fails.
+
 `CodecReader::allocate::<T>(count, maximum, minimum_wire_bytes)` additionally checks that
 `count * minimum_wire_bytes` can fit in the remaining input before charging or reserving.
 The caller supplies the encoded minimum per element from its grammar, not `size_of::<T>()`.
-Zero is permitted for zero-byte elements; work and count caps still apply. This preflight does
+Zero is permitted for zero-byte elements or when the caller already proved exact source-slice
+availability using the same reader; work and count caps still apply. This preflight does
 not advance the cursor or charge input bytes: subsequent reads charge the bytes once. An empty
 vector is returned, so the caller retains the validated count for bounded initialization.
 

@@ -75,14 +75,18 @@ impl Control {
         resource: Option<CodecResource>,
     ) -> TestResult<Attempt> {
         let initial = opening_limits();
-        let state = scratch.commit_component(request(
-            &self.table,
-            &self.geometry,
-            &initial.commitment,
-        ))?;
+        let state = scratch.commit_component(
+            request(&self.table, &self.geometry, &initial.commitment),
+            &mut crate::opening::tests::budget(),
+        )?;
         let root = state.root();
         let claim = self.claim()?;
         let request = OpeningRequest {
+            caller_memory: crate::CallerMemory {
+                live_bytes: 0,
+                retained_bytes: 0,
+            },
+            wire_version: crate::OpeningWireVersion::V1,
             profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
             geometry: &self.geometry,
             root,
@@ -115,6 +119,11 @@ impl Control {
         let limits = opening_limits();
         let claim = self.claim()?;
         let request = OpeningRequest {
+            caller_memory: crate::CallerMemory {
+                live_bytes: 0,
+                retained_bytes: 0,
+            },
+            wire_version: crate::OpeningWireVersion::V1,
             profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
             geometry: &self.geometry,
             root,
@@ -274,11 +283,10 @@ fn retained_root_and_context_mismatch_consume_before_callbacks() -> TestResult {
     other_shape.verify(&other_control.result?, other_control.root)?;
     for mismatch in [false, true] {
         let mut scratch = CommitmentScratch::default();
-        let state = scratch.commit_component(request(
-            &first.table,
-            &first.geometry,
-            &limits.commitment,
-        ))?;
+        let state = scratch.commit_component(
+            request(&first.table, &first.geometry, &limits.commitment),
+            &mut crate::opening::tests::budget(),
+        )?;
         let root = if mismatch {
             state.root()
         } else {
@@ -287,6 +295,11 @@ fn retained_root_and_context_mismatch_consume_before_callbacks() -> TestResult {
         let selected = if mismatch { &other_shape } else { &first };
         let claim = selected.claim()?;
         let request = OpeningRequest {
+            caller_memory: crate::CallerMemory {
+                live_bytes: 0,
+                retained_bytes: 0,
+            },
+            wire_version: crate::OpeningWireVersion::V1,
             profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
             geometry: &selected.geometry,
             root,
@@ -331,13 +344,17 @@ fn inherited_transcript_capacity_is_checked_before_opening_after_flush()
         let inherited = engine.allocation_bound(0)?;
         limits.transcript.max_buffer_bytes = inherited - 1;
         let mut scratch = CommitmentScratch::default();
-        let state = scratch.commit_component(request(
-            &control.table,
-            &control.geometry,
-            &limits.commitment,
-        ))?;
+        let state = scratch.commit_component(
+            request(&control.table, &control.geometry, &limits.commitment),
+            &mut crate::opening::tests::budget(),
+        )?;
         let claim = control.claim()?;
         let request = OpeningRequest {
+            caller_memory: crate::CallerMemory {
+                live_bytes: 0,
+                retained_bytes: 0,
+            },
+            wire_version: crate::OpeningWireVersion::V1,
             profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
             geometry: &control.geometry,
             root: state.root(),
@@ -345,7 +362,7 @@ fn inherited_transcript_capacity_is_checked_before_opening_after_flush()
             limits: &limits,
         };
         assert!(
-            matches!(state.open_component(&request, &mut engine), Err(OpeningError::Transcript(PcsTranscriptError::BufferLimit { required, .. })) if required == inherited)
+            matches!(crate::commitment::open_component(state, &request, &mut engine, &mut crate::opening::tests::budget()), Err(OpeningError::Transcript(PcsTranscriptError::BufferLimit { required, .. })) if required == inherited)
         );
         assert_eq!(input_capacity(&scratch), 0);
     }
@@ -359,14 +376,18 @@ fn consuming_open_revalidates_claim_dimension_and_public_admission()
     let limits = opening_limits();
     for public in [false, true] {
         let mut scratch = CommitmentScratch::default();
-        let state = scratch.commit_component(request(
-            &control.table,
-            &control.geometry,
-            &limits.commitment,
-        ))?;
+        let state = scratch.commit_component(
+            request(&control.table, &control.geometry, &limits.commitment),
+            &mut crate::opening::tests::budget(),
+        )?;
         let selected = Control::new(if public { 9 } else { 10 }, 3)?;
         let claim = selected.claim()?;
         let request = OpeningRequest {
+            caller_memory: crate::CallerMemory {
+                live_bytes: 0,
+                retained_bytes: 0,
+            },
+            wire_version: crate::OpeningWireVersion::V1,
             profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
             geometry: &control.geometry,
             root: state.root(),
@@ -376,7 +397,11 @@ fn consuming_open_revalidates_claim_dimension_and_public_admission()
         let mut engine = Transcript::fresh();
         if public {
             assert!(matches!(
-                state.open(&request, &mut engine),
+                state.open(
+                    &request,
+                    &mut engine,
+                    &mut crate::opening::tests::budget()
+                ),
                 Err(OpeningError::Admission(
                     AdmissionError::UnapprovedProfile { .. }
                 ))

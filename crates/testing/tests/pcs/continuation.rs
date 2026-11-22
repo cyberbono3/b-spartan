@@ -2,8 +2,6 @@ use std::collections::{BTreeSet, VecDeque};
 
 use b_spartan_core::TranscriptLabel;
 use p3_challenger::{CanObserve, CanSample};
-use p3_keccak::Keccak256Hash;
-use p3_symmetric::CryptographicHasher;
 
 use super::*;
 
@@ -32,60 +30,30 @@ impl TryFrom<&LevelGeometry> for LevelBytes {
 }
 
 struct Reference {
-    pending: Vec<u8>,
-    output: Vec<u8>,
+    engine: b_spartan_tests::ReferenceChallenger,
     samples: Vec<BinaryField128>,
 }
 
 impl Reference {
-    fn fresh() -> Self {
-        let mut pending = vec![0; 64];
-        pending[0] = 39;
-        pending[16..55]
-            .copy_from_slice(b"binary-spartan/fiat-shamir/core-1-s3-v1");
-        Self {
-            pending,
-            output: Vec::new(),
+    fn fresh() -> TestResult<Self> {
+        Ok(Self {
+            engine: b_spartan_tests::ReferenceChallenger::new(1 << 20)?,
             samples: Vec::new(),
-        }
+        })
     }
 
-    fn observe(&mut self, bytes: &[u8]) {
-        self.output.clear();
-        self.pending.extend_from_slice(bytes);
+    fn observe(&mut self, bytes: &[u8]) -> TestResult {
+        Ok(self.engine.observe(bytes)?)
     }
 
     fn frame(&mut self, label: &[u8], payload: &[u8]) -> TestResult {
-        let mut frame = u32::try_from(label.len())?.to_le_bytes().to_vec();
-        frame.extend_from_slice(label);
-        frame.extend_from_slice(&u64::try_from(payload.len())?.to_le_bytes());
-        frame.extend_from_slice(payload);
-        let mut observations =
-            u128::try_from(frame.len())?.to_le_bytes().to_vec();
-        observations.extend(frame);
-        let padded = observations
-            .len()
-            .checked_next_multiple_of(16)
-            .ok_or("reference frame length overflow")?;
-        observations.resize(padded, 0);
-        self.observe(&observations);
-        Ok(())
+        Ok(self.engine.frame(label, payload)?)
     }
 
-    fn sample(&mut self) -> BinaryField128 {
-        if self.output.is_empty() {
-            let digest = Keccak256Hash.hash_slice(&self.pending);
-            self.pending.clear();
-            self.pending.extend_from_slice(&digest);
-            self.output.extend_from_slice(&digest);
-        }
-        let bytes = core::array::from_fn(|index| {
-            self.output[self.output.len() - 1 - index]
-        });
-        self.output.truncate(self.output.len() - 16);
-        let field = BinaryField128::from_le_bytes(bytes);
+    fn sample(&mut self) -> TestResult<BinaryField128> {
+        let field = BinaryField128::from_le_bytes(self.engine.sample()?);
         self.samples.push(field);
-        field
+        Ok(field)
     }
 
     fn context(&mut self, request: &OpeningRequest<'_>) -> TestResult {
@@ -123,10 +91,10 @@ impl Reference {
         self.frame(b"pcs/opening/level", &payload)
     }
 
-    fn field(&mut self, value: BinaryElem128) {
+    fn field(&mut self, value: BinaryElem128) -> TestResult {
         let tower =
             BinaryField128::from(Ghash128::from_repr(value.poly().value()));
-        self.observe(&tower.to_repr().to_le_bytes());
+        self.observe(&tower.to_repr().to_le_bytes())
     }
 
     fn terminal(&mut self, table: &[BinaryElem128]) -> TestResult {
@@ -142,7 +110,7 @@ impl Reference {
     fn queries(&mut self, domain: usize) -> TestResult {
         let mut distinct = BTreeSet::new();
         for _ in 0..4096 {
-            let value = self.sample().to_repr();
+            let value = self.sample()?.to_repr();
             distinct.insert(
                 usize::try_from(value & u128::from(u32::MAX))? % domain,
             );
@@ -174,20 +142,20 @@ impl Reference {
         proof: &RecursiveOpening,
         stop_query: Option<usize>,
     ) -> TestResult {
-        let _initial_coefficient = self.sample();
+        let _initial_coefficient = self.sample()?;
         for (index, (level, opening)) in
             geometry.levels().iter().zip(&proof.levels).enumerate()
         {
             self.level(index, level)?;
             let mut folds = Vec::new();
             for &(constant, linear, quadratic) in &opening.rounds {
-                self.field(constant);
-                self.field(linear);
-                self.field(quadratic);
-                folds.push(self.sample());
+                self.field(constant)?;
+                self.field(linear)?;
+                self.field(quadratic)?;
+                folds.push(self.sample()?);
             }
             match opening.next_root {
-                Some(root) => self.observe(&<[u8; 32]>::from(root)),
+                Some(root) => self.observe(&<[u8; 32]>::from(root))?,
                 None => self.terminal(&proof.terminal)?,
             }
             if stop_query == index.checked_add(1) {
@@ -195,10 +163,10 @@ impl Reference {
             }
             self.queries(level.encoded_rows)?;
             if opening.next_root.is_some() {
-                let alpha = self.sample();
+                let alpha = self.sample()?;
                 let sum = folded_batch(&opening.rows, &folds, alpha);
-                self.observe(&sum.to_repr().to_le_bytes());
-                let _beta = self.sample();
+                self.observe(&sum.to_repr().to_le_bytes())?;
+                let _beta = self.sample()?;
             }
         }
         Ok(())
@@ -247,12 +215,12 @@ fn prefix(
     reference.frame(b"s4/component-prefix", payload)?;
     for bytes in [[0; 16], [0xa7; 16]] {
         engine.observe(BinaryField128::from_le_bytes(bytes));
-        reference.observe(&bytes);
+        reference.observe(&bytes)?;
     }
     for _ in 0..3 {
         assert_eq!(
             CanSample::<BinaryField128>::sample(engine),
-            reference.sample()
+            reference.sample()?
         );
     }
     reference.samples.clear();
@@ -263,7 +231,7 @@ fn suffix(engine: &mut Transcript, reference: &mut Reference) -> TestResult {
     for _ in 0..3 {
         assert_eq!(
             CanSample::<BinaryField128>::sample(engine),
-            reference.sample()
+            reference.sample()?
         );
     }
     engine.append_message(
@@ -275,7 +243,7 @@ fn suffix(engine: &mut Transcript, reference: &mut Reference) -> TestResult {
     for _ in 0..3 {
         assert_eq!(
             CanSample::<BinaryField128>::sample(engine),
-            reference.sample()
+            reference.sample()?
         );
     }
     Ok(())
@@ -290,6 +258,10 @@ fn check_continuation(variables: u32, preceding: &[u8]) -> TestResult {
     let state = commit_for_opening(
         &mut scratch,
         CommitmentRequest {
+            caller_memory: crate::CallerMemory {
+                live_bytes: 0,
+                retained_bytes: 0,
+            },
             profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
             geometry: &geometry,
             table: &table,
@@ -302,6 +274,11 @@ fn check_continuation(variables: u32, preceding: &[u8]) -> TestResult {
     let claim =
         PackedClaim::new(PointView::new(&point), mle(&table, &point), &shape)?;
     let request = OpeningRequest {
+        caller_memory: crate::CallerMemory {
+            live_bytes: 0,
+            retained_bytes: 0,
+        },
+        wire_version: crate::OpeningWireVersion::V1,
         profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
         geometry: &geometry,
         root,
@@ -309,7 +286,7 @@ fn check_continuation(variables: u32, preceding: &[u8]) -> TestResult {
         limits: &limits,
     };
     let mut engine = Transcript::fresh();
-    let mut reference = Reference::fresh();
+    let mut reference = Reference::fresh()?;
     prefix(&mut engine, &mut reference, preceding)?;
     let mut budget = limits.budget();
     let (proof, probe) = {
@@ -327,7 +304,7 @@ fn check_continuation(variables: u32, preceding: &[u8]) -> TestResult {
     suffix(&mut engine, &mut reference)?;
 
     let mut engine = Transcript::fresh();
-    let mut reference = Reference::fresh();
+    let mut reference = Reference::fresh()?;
     prefix(&mut engine, &mut reference, preceding)?;
     let mut budget = limits.budget();
     let verified = {
@@ -377,6 +354,11 @@ fn s4_context_changes_have_independent_checkpoints() -> TestResult {
             BinaryField128::from_repr(if variant == 2 { 11 } else { 9 });
         let claim = PackedClaim::new(PointView::new(&point), value, &shape)?;
         let request = OpeningRequest {
+            caller_memory: crate::CallerMemory {
+                live_bytes: 0,
+                retained_bytes: 0,
+            },
+            wire_version: crate::OpeningWireVersion::V1,
             profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
             geometry: &geometry,
             root: CommitmentRoot::from([if variant == 1 { 4 } else { 3 }; 32]),
@@ -384,7 +366,7 @@ fn s4_context_changes_have_independent_checkpoints() -> TestResult {
             limits: &limits,
         };
         let mut engine = Transcript::fresh();
-        let mut reference = Reference::fresh();
+        let mut reference = Reference::fresh()?;
         prefix(&mut engine, &mut reference, &[u8::from(variant == 5)])?;
         let mut budget = limits.budget();
         let actual = {
@@ -398,7 +380,7 @@ fn s4_context_changes_have_independent_checkpoints() -> TestResult {
             transcript.probe.samples[0]
         };
         reference.context(&request)?;
-        assert_eq!(actual, reference.sample());
+        assert_eq!(actual, reference.sample()?);
         assert!(!checkpoints.contains(&actual));
         checkpoints.push(actual);
     }
@@ -501,7 +483,7 @@ fn s4_verifier_query_exhaustion_propagates_and_recovers() -> TestResult {
             ));
             script.assert_exhausted(&transcript.probe, &control.probe);
         }
-        let mut reference = Reference::fresh();
+        let mut reference = Reference::fresh()?;
         reference.replay(&request, &case.proof, Some(occurrence))?;
         assert_eq!(reference.samples.len(), script.prefix_draws);
         assert_eq!(
@@ -509,11 +491,11 @@ fn s4_verifier_query_exhaustion_propagates_and_recovers() -> TestResult {
             control.probe.samples[..script.prefix_draws]
         );
         for _ in 0..4096 {
-            let _consumed = reference.sample();
+            let _consumed = reference.sample()?;
         }
         assert_eq!(
             CanSample::<BinaryField128>::sample(&mut engine),
-            reference.sample()
+            reference.sample()?
         );
     }
     Case::new(9, DataMode::MixedPoint, &limits)?;

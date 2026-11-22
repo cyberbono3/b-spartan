@@ -22,9 +22,31 @@ p3-binary-field.workspace = true
 p3-challenger.workspace = true
 p3-symmetric.workspace = true
 
+[dev-dependencies]
+p3-multilinear-util.workspace = true
+sha2.workspace = true
+blake3.workspace = true
+
 [[test]]
 name = "params"
 path = "tests/params_public.rs"
+
+[[test]]
+name = "contracts"
+path = "tests/contracts.rs"
+
+[[test]]
+name = "opening"
+path = "tests/opening.rs"
+required-features = ["prover"]
+
+[[test]]
+name = "negative"
+path = "tests/negative.rs"
+
+[[test]]
+name = "verifier_fixtures"
+path = "tests/verifier_fixtures.rs"
 
 [lints]
 workspace = true

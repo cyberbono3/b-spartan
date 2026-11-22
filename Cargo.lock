@@ -41,13 +41,16 @@ name = "b-spartan-pcs"
 version = "0.1.0"
 dependencies = [
  "b-spartan-core",
+ "blake3",
  "ligerito",
  "ligerito-binary-fields",
  "ligerito-merkle",
  "ligerito-reed-solomon",
  "p3-binary-field",
  "p3-challenger",
+ "p3-multilinear-util",
  "p3-symmetric",
+ "sha2",
  "thiserror 2.0.18",
 ]
 
@@ -58,6 +61,7 @@ dependencies = [
  "b-spartan",
  "b-spartan-core",
  "b-spartan-pcs",
+ "blake3",
  "ligerito",
  "ligerito-binary-fields",
  "ligerito-merkle",
@@ -68,6 +72,7 @@ dependencies = [
  "p3-keccak",
  "p3-multilinear-util",
  "p3-symmetric",
+ "sha2",
  "thiserror 2.0.18",
 ]
 

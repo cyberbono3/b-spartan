@@ -17,7 +17,8 @@ approved cross-crate PCS API; runtime profile admission remains closed. The admi
 calls the actual PCS dependency. The ownership doctest in `tests/pcs/ownership.md` checks that
 dependency's public API; crate documentation includes it only with testing's own `prover` feature.
 The test executable re-exports scratch/state, opaque proof and transcript-limit types to preserve
-the canonical source's public-item lint behavior; the testing library exports no additional API.
+the canonical source's public-item lint behavior. The testing library shares its independent
+byte-challenger reference with the maintenance generator under its own `prover` feature.
 
 Native test dependencies are optional, use the workspace's exact pins and become available only
 with testing's `prover`. No application library depends on testing. Enabling another member's
@@ -35,3 +36,37 @@ query schedule and include 511 native unit encodings, four independent direct-ro
 54 three-mode positive cases at dimensions 0 through 17. They isolate both recursive terminal
 checks and cover typed callback failures, current limits and fresh/reused recovery. These
 component results do not approve application profiles or establish composed security.
+
+Nine private checks load the installed full-field opening fixtures at dimensions 9, 16 and 17.
+Each accepts the canonical decoded proof before separately testing query association, the final
+row relation and the residual identity. They reuse the canonical owner implementation and its
+replay helpers; their scope remains distinct from the public verifier fixture suite.
+
+The prover-gated `b1_fixturegen` binary maintains PCS opening fixtures through the actual PCS
+component API. Its only generation options are `--input PATH --output PATH`; `--help` is a
+standalone alternative. It accepts the reviewed strict TSV inventory at
+`.codex/reports/b1-finalization/fixture-inputs/pcs-opening-v1/generation.tsv` and its adjacent
+`limits.tsv`, and exclusively creates the candidate directory
+`.codex/reports/b1-finalization/fixture-candidates/pcs-opening-v1`.
+Existing candidates are never overwritten. Generation and installation require review of the
+source identity, finite limits, independent oracle outputs and complete asset hashes.
+
+Fixture maintenance and PCS verifier tests include the shared caps, metadata lexer and outcome
+schema from `crates/pcs/tests/support/fixture_{data,format,outcome}.rs`. The private checkpoint
+tests include only the cap data. This source sharing adds no library dependency or public API;
+wire, transcript and cryptographic oracle implementations remain independent. These Rust files
+enter the generator's tracked-source manifest when committed. The installed corpus retains its
+original generator revision and hashes until separately reviewed regeneration.
+Generator metadata errors now identify the exact record line and column for missing records
+and fixed-value mismatches; their error categories and accepted inputs are unchanged.
+
+```sh
+cargo run -p b-spartan-tests --no-default-features --features prover --locked \
+    --bin b1_fixturegen -- --help
+```
+
+The PCS `contracts`, `verifier_fixtures` and `negative` targets use the actual dependency with
+empty default features; `opening` explicitly requires `prover`. Verification reads checked-in
+bounded assets and never regenerates them. Generator inputs and witnesses stay separate from
+the verifier corpus. Component access preserves current resource and protocol checks while
+ordinary application profile admission remains closed.

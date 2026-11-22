@@ -1,6 +1,7 @@
 use std::collections::TryReserveError;
 use std::mem::{align_of, size_of};
 
+use b_spartan_core::CodecError;
 use ligerito_binary_fields::BinaryElem128;
 use ligerito_merkle::Hash;
 use thiserror::Error;
@@ -17,6 +18,25 @@ pub struct CommitmentLimits {
     pub max_work_units: usize,
 }
 
+/// Other caller-owned storage live throughout the current operation.
+#[derive(Clone, Copy, Debug)]
+pub struct CallerMemory {
+    pub live_bytes: usize,
+    pub retained_bytes: usize,
+}
+
+impl CallerMemory {
+    pub(crate) fn validate(self) -> Result<(), CommitmentError> {
+        if self.retained_bytes > self.live_bytes {
+            return Err(CommitmentError::CallerMemory {
+                live_bytes: self.live_bytes,
+                retained_bytes: self.retained_bytes,
+            });
+        }
+        Ok(())
+    }
+}
+
 /// The native storage or structural work budget involved in a failure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CommitmentQuantity {
@@ -29,6 +49,8 @@ pub enum CommitmentQuantity {
 #[derive(Debug, Error)]
 pub enum CommitmentError {
     #[error(transparent)]
+    Codec(#[from] CodecError),
+    #[error(transparent)]
     Admission(#[from] AdmissionError),
     #[error(transparent)]
     Parameters(#[from] ParameterError),
@@ -38,6 +60,13 @@ pub enum CommitmentError {
     ContextMismatch,
     #[error("the native memory layout is unsupported")]
     UnsupportedLayout,
+    #[error(
+        "caller retained bytes {retained_bytes} exceed live bytes {live_bytes}"
+    )]
+    CallerMemory {
+        live_bytes: usize,
+        retained_bytes: usize,
+    },
     #[error("{quantity:?} does not fit the supported allocation size")]
     SizeOverflow { quantity: CommitmentQuantity },
     #[error("{quantity:?} {actual} exceeds current limit {limit}")]
@@ -50,6 +79,21 @@ pub enum CommitmentError {
     Allocation(#[from] TryReserveError),
     #[error("native commitment construction returned no root")]
     MissingRoot,
+}
+
+pub(crate) fn check_capacity<T>(
+    buffer: &Vec<T>,
+    requested: usize,
+) -> Result<(), CommitmentError> {
+    let maximum = bounded_size(
+        requested as u128 * 2 * size_of::<T>() as u128,
+        CommitmentQuantity::RetainedBytes,
+    )?;
+    let actual = bounded_size(
+        buffer.capacity() as u128 * size_of::<T>() as u128,
+        CommitmentQuantity::RetainedBytes,
+    )?;
+    check_limit(actual, maximum, CommitmentQuantity::RetainedBytes)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

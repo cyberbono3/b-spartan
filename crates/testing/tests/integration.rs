@@ -4,11 +4,16 @@ use b_spartan_pcs::{
 };
 
 pub use commitment::{CommitmentScratch, CommitmentState};
-use opening::OpeningLimits;
-pub use opening::OpeningProof;
-use resources::{CommitmentError, CommitmentLimits, CommitmentQuantity};
+use opening::tests::TestOpeningLimits as OpeningLimits;
+pub use opening::{OpeningProof, OpeningWireVersion};
+use resources::{
+    CallerMemory, CommitmentError, CommitmentLimits, CommitmentQuantity,
+};
 use root::CommitmentRoot;
 pub use transcript::TranscriptLimits;
+
+#[path = "../../pcs/src/component.rs"]
+pub mod component;
 
 mod opening {
     include!("../../pcs/src/opening.rs");
@@ -18,6 +23,10 @@ mod opening {
 
         pub(crate) mod continuation {
             include!("pcs/continuation.rs");
+        }
+
+        mod fixture_checkpoints {
+            include!("pcs/fixture_checkpoints.rs");
         }
     }
 }

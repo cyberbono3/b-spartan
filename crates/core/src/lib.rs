@@ -14,4 +14,6 @@ pub use layout::{
     LayoutDimensions, LayoutError, LayoutLimits, LayoutQuantity,
     OriginalDimensions, PackedShape,
 };
-pub use transcript::{Transcript, TranscriptError, TranscriptLabel};
+pub use transcript::{
+    Transcript, TranscriptError, TranscriptFrameLimits, TranscriptLabel,
+};
