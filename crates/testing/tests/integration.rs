@@ -15,6 +15,10 @@ mod opening {
 
     pub(crate) mod tests {
         include!("pcs/opening.rs");
+
+        pub(crate) mod continuation {
+            include!("pcs/continuation.rs");
+        }
     }
 }
 

@@ -1358,7 +1358,9 @@ enum InitialOrder {
     CoefficientBeforeContext,
 }
 
-fn assert_reordered_initialization_rejected(order: &InitialOrder) -> TestResult {
+fn assert_reordered_initialization_rejected(
+    order: &InitialOrder,
+) -> TestResult {
     let limits = limits();
     let case = Case::new(9, DataMode::FullField, &limits)?;
     let claim = case.claim()?;
@@ -1413,4 +1415,65 @@ fn ordering_coefficient_before_context_rejects() -> TestResult {
     assert_reordered_initialization_rejected(
         &InitialOrder::CoefficientBeforeContext,
     )
+}
+
+#[test]
+fn s4_point_conversion_preserves_table_order() -> TestResult {
+    let limits = limits();
+    let geometry = CandidateGeometry::new(4, &limits.commitment.geometry)?;
+    let shape = shape(2)?;
+    let table = [0, 1, 2, 4].map(tower);
+    let point = [BinaryField128::from_repr(2), BinaryField128::from_repr(4)];
+    let value = tower(0x2b19_afa5_ce42_ec02_da37_4f2e_04f9_cb41);
+    let claim = PackedClaim::new(PointView::new(&point), value, &shape)?;
+    let mut scratch = CommitmentScratch::default();
+    let state = commit_for_opening(
+        &mut scratch,
+        CommitmentRequest {
+            profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
+            geometry: &geometry,
+            table: &table,
+            limits: &limits.commitment,
+        },
+    )?;
+    assert_eq!(
+        table.map(|value| Ghash128::from(value).to_repr()),
+        [0, 1, 2, 4]
+    );
+    let request = OpeningRequest {
+        profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
+        geometry: &geometry,
+        root: state.root(),
+        claim: &claim,
+        limits: &limits,
+    };
+    let expected_point = [
+        native(0x7959_d70c_e1ee_6942_53b8_5b64_02b1_e849),
+        native(0x295a_c0b1_f473_1af9_676a_ac9f_a4b2_0b08),
+    ];
+    assert_eq!(request.point()?, expected_point);
+    let mut engine = Transcript::fresh();
+    let mut budget = limits.budget();
+    let mut transcript =
+        PcsTranscript::new(&mut engine, &mut budget, &limits.transcript)?;
+    let proof = open_for_test(state, &request, &mut transcript)?;
+    assert!(transcript.probe.samples.is_empty());
+    proof.verify_component(&request, &mut Transcript::fresh())?;
+    let OpeningProof::Direct(direct) = &proof else {
+        return Err("expected direct opening".into());
+    };
+    assert_eq!(direct.table, [0, 1, 2, 4].map(native));
+    assert_eq!(
+        table.map(|value| Ghash128::from(value).to_repr()),
+        [0, 1, 2, 4]
+    );
+    assert!(matches!(
+        verify_direct(
+            &direct.table,
+            &[expected_point[1], expected_point[0]],
+            &request
+        ),
+        Err(OpeningError::DirectValue)
+    ));
+    Ok(())
 }

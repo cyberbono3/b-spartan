@@ -484,3 +484,87 @@ fn layout_and_size_checks_reject_before_allocating() -> TestResult {
     ));
     Ok(())
 }
+
+#[test]
+fn native_memory_row_hashes_match_independent_bytes() -> TestResult {
+    check_layout(
+        cfg!(target_endian = "little"),
+        size_of::<BinaryElem128>(),
+        align_of::<BinaryElem128>(),
+    )?;
+    let cases: &[(&[u128], &str)] = &[
+        (
+            &[0],
+            "21fc3f955c14305ed66b2f6064de082e8447f29048da3ab7c5c01090c1b722ab",
+        ),
+        (
+            &[1],
+            "2443085e6d56c5a38e87a1a3153ea6e48d03f3e53aeb0a1b98c02f948493a8e8",
+        ),
+        (
+            &[0x8001_0203_0405_0607_0809_0a0b_0c0d_0e0f],
+            "0fb364cacae2e1d121c914a1d56c9dec24b8683ffdcf4c5e8b6f25e42cddff47",
+        ),
+        (
+            &[
+                0x0123_4567_89ab_cdef_fedc_ba98_7654_3210,
+                0x8001_0203_0405_0607_0809_0a0b_0c0d_0e0f,
+            ],
+            "082cdf803038de0869a245d276ff8fe5ba5aeb0ebee8204fbce8415147a0f033",
+        ),
+        (
+            &[
+                0x8001_0203_0405_0607_0809_0a0b_0c0d_0e0f,
+                0x0123_4567_89ab_cdef_fedc_ba98_7654_3210,
+            ],
+            "9496f3d72db81f620b3596bec481fbb8ffc615be04ff52ad4f0ccd262f3dfb75",
+        ),
+    ];
+    for (raw, expected) in cases {
+        let row: Vec<_> =
+            raw.iter().copied().map(BinaryElem128::from_value).collect();
+        assert_eq!(ligerito::utils::hash_row(&row), expected_root(expected)?);
+    }
+    Ok(())
+}
+
+#[test]
+fn native_merkle_leaves_and_children_match_independent_bytes() -> TestResult {
+    let rows = [
+        expected_root(
+            "082cdf803038de0869a245d276ff8fe5ba5aeb0ebee8204fbce8415147a0f033",
+        )?,
+        expected_root(
+            "9496f3d72db81f620b3596bec481fbb8ffc615be04ff52ad4f0ccd262f3dfb75",
+        )?,
+    ];
+    let leaves = [
+        expected_root(
+            "a74ddd00ee4d04b7a972eaf977857d4bb815fe67f8986fcfc84f7596cd6efa5b",
+        )?,
+        expected_root(
+            "1fc3d5c3e93d54932cab70d6c4a218a546a6b8d78995fa72b15c7a32710406e8",
+        )?,
+    ];
+    assert_eq!(ligerito_merkle::hash_leaf(&rows[0]), leaves[0]);
+    assert_eq!(ligerito_merkle::hash_leaf(&rows[1]), leaves[1]);
+    let expected = expected_root(
+        "15d1eb8370bb6290472390416c154b97a5ce0211b10360196f41d2f338381858",
+    )?;
+    let reversed = expected_root(
+        "84cd883bcba9b0f812041e6b0ba3be9033f573e779ff484f427b4fbde62c6f96",
+    )?;
+    assert_ne!(expected, reversed);
+    assert_eq!(
+        ligerito_merkle::hash_siblings(&leaves[0], &leaves[1]),
+        expected
+    );
+    assert_eq!(
+        ligerito_merkle::hash_siblings(&leaves[1], &leaves[0]),
+        reversed
+    );
+    let tree = ligerito_merkle::build_merkle_tree(&rows);
+    assert_eq!(tree.layers, [leaves.to_vec(), vec![expected]]);
+    assert_eq!(tree.get_root().root, Some(expected));
+    Ok(())
+}

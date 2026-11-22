@@ -5,11 +5,12 @@ use b_spartan_core::{
 use p3_multilinear_util::point::PointView;
 
 use super::*;
+use crate::opening::tests::continuation::exhaustion_script;
 use crate::opening::tests::{
     assert_same_proof, callback_fault_cases, cumulative_cap,
     limits as opening_limits, shape, spent_budget,
 };
-use crate::transcript::{PcsTranscriptError, TranscriptCall};
+use crate::transcript::{PcsTranscriptError, TranscriptCall, TranscriptProbe};
 
 struct Control {
     table: Vec<BinaryField128>,
@@ -21,7 +22,7 @@ struct Control {
 struct Attempt {
     root: CommitmentRoot,
     result: Result<OpeningProof, OpeningError>,
-    calls: Vec<TranscriptCall>,
+    probe: TranscriptProbe,
     spent: Option<usize>,
     continuation: Option<BinaryField128>,
 }
@@ -55,14 +56,22 @@ impl Control {
         limits: &crate::OpeningLimits,
         failure: Option<(TranscriptCall, usize)>,
     ) -> TestResult<Attempt> {
-        self.open_measured(scratch, limits, failure, None)
+        self.open_measured(
+            scratch,
+            limits,
+            TranscriptProbe {
+                failure,
+                ..TranscriptProbe::default()
+            },
+            None,
+        )
     }
 
     fn open_measured(
         &self,
         scratch: &mut CommitmentScratch,
         limits: &crate::OpeningLimits,
-        failure: Option<(TranscriptCall, usize)>,
+        probe: TranscriptProbe,
         resource: Option<CodecResource>,
     ) -> TestResult<Attempt> {
         let initial = opening_limits();
@@ -84,9 +93,9 @@ impl Control {
         let mut budget = limits.budget();
         let mut transcript =
             PcsTranscript::new(&mut engine, &mut budget, &limits.transcript)?;
-        transcript.probe.failure = failure;
+        transcript.probe = probe;
         let result = state.open_inner(&request, &mut transcript);
-        let calls = transcript.probe.calls;
+        let probe = transcript.probe;
         let spent = resource
             .map(|resource| spent_budget(&mut budget, resource))
             .transpose()?;
@@ -96,7 +105,7 @@ impl Control {
         Ok(Attempt {
             root,
             result,
-            calls,
+            probe,
             spent,
             continuation,
         })
@@ -159,7 +168,7 @@ fn consuming_open_returns_only_released_unique_capacity_and_recovers()
         changed.verify(&fresh_proof, fresh.root)?;
         assert_same_proof(&recovered_proof, &fresh_proof)?;
         assert_eq!(recovered.root, fresh.root);
-        assert_eq!(recovered.calls, fresh.calls);
+        assert_eq!(recovered.probe.calls, fresh.probe.calls);
         assert_eq!(recovered.continuation, fresh.continuation);
         first.verify(&proof, accepted.root)?;
     }
@@ -175,13 +184,13 @@ fn every_used_open_callback_family_aborts_at_first_and_last_calls() -> TestResul
         control.open(&mut CommitmentScratch::default(), &limits, None)?;
     control.verify(&accepted.result?, accepted.root)?;
     let mut attempts = 0;
-    for fault in callback_fault_cases(&accepted.calls)? {
+    for fault in callback_fault_cases(&accepted.probe.calls)? {
         let attempt = control.open(
             &mut CommitmentScratch::default(),
             &limits,
             Some((fault.family, fault.occurrence)),
         )?;
-        assert_eq!(attempt.calls, accepted.calls[..fault.ordinal]);
+        assert_eq!(attempt.probe.calls, accepted.probe.calls[..fault.ordinal]);
         assert!(
             matches!(attempt.result, Err(OpeningError::Transcript(PcsTranscriptError::Injected { ordinal })) if ordinal == fault.ordinal)
         );
@@ -219,7 +228,7 @@ fn open_checks_current_limits_before_transcript_or_proof_work() -> TestResult {
         }
         let attempt =
             control.open(&mut CommitmentScratch::default(), &limits, None)?;
-        assert!(attempt.calls.is_empty());
+        assert!(attempt.probe.calls.is_empty());
         assert!(
             matches!(attempt.result, Err(OpeningError::Commitment(CommitmentError::LimitExceeded { quantity: actual, .. })) if actual == quantity)
         );
@@ -228,7 +237,7 @@ fn open_checks_current_limits_before_transcript_or_proof_work() -> TestResult {
     limits.cumulative.allocation = 0;
     let attempt =
         control.open(&mut CommitmentScratch::default(), &limits, None)?;
-    assert!(attempt.calls.is_empty());
+    assert!(attempt.probe.calls.is_empty());
     assert!(matches!(
         attempt.result,
         Err(OpeningError::Transcript(PcsTranscriptError::Budget(
@@ -405,7 +414,7 @@ fn rejected_cap(
     attempt: &Attempt,
     quantity: CommitmentQuantity,
 ) -> TestResult<usize> {
-    assert!(attempt.calls.is_empty());
+    assert!(attempt.probe.calls.is_empty());
     match &attempt.result {
         Err(OpeningError::Commitment(CommitmentError::LimitExceeded {
             quantity: actual,
@@ -468,7 +477,7 @@ fn consuming_open_enforces_exact_cumulative_budgets() -> TestResult {
         let measured = control.open_measured(
             &mut CommitmentScratch::default(),
             &limits,
-            None,
+            TranscriptProbe::default(),
             Some(resource),
         )?;
         control.verify(&measured.result?, measured.root)?;
@@ -485,7 +494,75 @@ fn consuming_open_enforces_exact_cumulative_budgets() -> TestResult {
             matches!(rejected.result, Err(OpeningError::Transcript(PcsTranscriptError::Budget(CodecError::ResourceLimit { resource: actual, .. }))) if actual == resource)
         );
         assert_eq!(rejected.continuation, None);
-        assert_eq!(rejected.calls, exact.calls[..rejected.calls.len()]);
+        assert_eq!(
+            rejected.probe.calls,
+            exact.probe.calls[..rejected.probe.calls.len()]
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn s4_consuming_query_exhaustion_recovers() -> TestResult {
+    let limits = opening_limits();
+    let control = Control::new(9, 3)?;
+    let changed = Control::new(9, 5)?;
+    let mut scratch = CommitmentScratch::default();
+    let accepted = control.open(&mut scratch, &limits, None)?;
+    let accepted_proof = accepted.result?;
+    control.verify(&accepted_proof, accepted.root)?;
+    for occurrence in [1, control.geometry.levels().len()] {
+        let fault = exhaustion_script(&accepted.probe, occurrence)?;
+        let failed = control.open_measured(
+            &mut scratch,
+            &limits,
+            TranscriptProbe {
+                script: fault.script,
+                ..TranscriptProbe::default()
+            },
+            None,
+        )?;
+        assert!(matches!(
+            failed.result,
+            Err(OpeningError::Transcript(
+                PcsTranscriptError::QueryExhausted {
+                    requested: 160,
+                    found: 1,
+                    draws: 4096,
+                }
+            ))
+        ));
+        assert_eq!(
+            failed.probe.calls[..fault.prefix_calls],
+            accepted.probe.calls[..fault.prefix_calls]
+        );
+        assert_eq!(failed.probe.calls.len(), fault.prefix_calls + 4096);
+        assert!(
+            failed.probe.calls[fault.prefix_calls..]
+                .iter()
+                .all(|&call| call == TranscriptCall::Challenge)
+        );
+        assert_eq!(
+            failed.probe.samples[..fault.prefix_draws],
+            accepted.probe.samples[..fault.prefix_draws]
+        );
+        assert_eq!(failed.probe.samples.len(), fault.prefix_draws + 4096);
+        assert!(failed.probe.script.is_empty());
+        assert_eq!(failed.continuation, None);
+        assert!(scratch.input.is_empty());
+        assert!(input_capacity(&scratch) >= control.table.len());
+        let recovered = changed.open(&mut scratch, &limits, None)?;
+        let recovered_proof = recovered.result?;
+        changed.verify(&recovered_proof, recovered.root)?;
+        let fresh =
+            changed.open(&mut CommitmentScratch::default(), &limits, None)?;
+        let fresh_proof = fresh.result?;
+        changed.verify(&fresh_proof, fresh.root)?;
+        assert_same_proof(&recovered_proof, &fresh_proof)?;
+        assert_eq!(recovered.root, fresh.root);
+        assert_eq!(recovered.probe.samples, fresh.probe.samples);
+        assert_eq!(recovered.continuation, fresh.continuation);
+        control.verify(&accepted_proof, accepted.root)?;
     }
     Ok(())
 }
