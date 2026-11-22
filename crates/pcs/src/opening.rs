@@ -2,7 +2,7 @@ use std::collections::TryReserveError;
 use std::mem::{align_of, size_of};
 
 use b_spartan_core::{
-    CodecBudget, CodecLimits, CodecResource, PackedClaim, Transcript,
+    CodecBudget, CodecError, CodecResource, PackedClaim, Transcript,
 };
 use ligerito::sumcheck_polys::{eval_round_poly, tensorized_dot_product};
 use ligerito::utils::hash_row;
@@ -14,14 +14,14 @@ use thiserror::Error;
 use crate::field::NativeValue;
 use crate::functional::{FactoredFunctional, FunctionalError, GeneratorBatch};
 use crate::resources::{
-    CommitmentContext, CommitmentResources, bounded_size, check_layout,
-    check_limit,
+    CommitmentContext, CommitmentResources, bounded_size, check_capacity,
+    check_layout,
 };
 use crate::transcript::{PcsTranscript, PcsTranscriptError, TranscriptLimits};
 use crate::{
-    AdmissionError, CandidateGeometry, CommitmentError, CommitmentLimits,
-    CommitmentQuantity, CommitmentRoot, LevelGeometry, ParameterError,
-    PcsBranch, PcsProfile,
+    AdmissionError, CallerMemory, CandidateGeometry, CommitmentError,
+    CommitmentLimits, CommitmentQuantity, CommitmentRoot, LevelGeometry,
+    ParameterError, PcsBranch, PcsProfile,
 };
 
 #[cfg(feature = "prover")]
@@ -30,15 +30,28 @@ mod prover;
 #[cfg(feature = "prover")]
 pub(crate) use prover::prove;
 
+#[path = "opening/resource.rs"]
+pub(super) mod resource;
+#[path = "wire.rs"]
+pub(super) mod wire;
+use resource::{OpeningOperation, REQUEST_WORK};
+
+/// Selected provisional component byte grammar; not runtime admission.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpeningWireVersion {
+    V1,
+}
+
 /// Current aggregate limits for a native opening attempt.
 pub struct OpeningLimits {
     pub commitment: CommitmentLimits,
-    pub cumulative: CodecLimits,
     pub transcript: TranscriptLimits,
 }
 
 /// Independently expected commitment, packed claim, geometry and current policy.
 pub struct OpeningRequest<'a> {
+    pub wire_version: OpeningWireVersion,
+    pub caller_memory: CallerMemory,
     pub profile: PcsProfile,
     pub geometry: &'a CandidateGeometry,
     pub root: CommitmentRoot,
@@ -73,6 +86,8 @@ struct LevelOpening {
 /// Native opening policy, shape, transcript, authentication and algebra failures.
 #[derive(Debug, Error)]
 pub enum OpeningError {
+    #[error(transparent)]
+    Codec(#[from] CodecError),
     #[error(transparent)]
     Admission(#[from] AdmissionError),
     #[error(transparent)]
@@ -129,18 +144,9 @@ impl From<FunctionalError> for OpeningError {
     }
 }
 
-impl OpeningLimits {
-    pub(crate) fn budget(&self) -> CodecBudget {
-        CodecBudget::new(CodecLimits {
-            bytes: self.cumulative.bytes,
-            allocation: self.cumulative.allocation,
-            work: self.cumulative.work,
-        })
-    }
-}
-
 impl OpeningRequest<'_> {
     pub(crate) fn validate(&self) -> Result<CandidateGeometry, OpeningError> {
+        self.caller_memory.validate()?;
         let geometry = CandidateGeometry::new(
             self.geometry.packed_elements(),
             &self.limits.commitment.geometry,
@@ -161,6 +167,7 @@ impl OpeningRequest<'_> {
     fn point(&self) -> Result<Vec<BinaryElem128>, OpeningError> {
         let mut point = Vec::new();
         point.try_reserve_exact(self.claim.point().num_variables())?;
+        check_capacity(&point, self.claim.point().num_variables())?;
         point.extend(
             self.claim
                 .point()
@@ -187,35 +194,65 @@ impl OpeningProof {
         &self,
         request: &OpeningRequest<'_>,
         transcript: &mut Transcript,
+        budget: &mut CodecBudget,
     ) -> Result<(), OpeningError> {
         request.profile.check_admission()?;
-        self.verify_component(request, transcript)
+        self.verify_component(request, transcript, budget)
     }
 
     fn verify_component(
         &self,
         request: &OpeningRequest<'_>,
         transcript: &mut Transcript,
+        budget: &mut CodecBudget,
     ) -> Result<(), OpeningError> {
-        let mut budget = request.limits.budget();
-        let mut transcript = PcsTranscript::new(
-            transcript,
-            &mut budget,
-            &request.limits.transcript,
-        )?;
-        self.verify_inner(request, &mut transcript)
+        let resources =
+            self.prepare_verification(request, transcript, budget)?;
+        let mut transcript =
+            PcsTranscript::new(transcript, budget, &request.limits.transcript)?;
+        resources.charge(&mut transcript)?;
+        self.verify_checked(request, &mut transcript)
     }
 
+    fn prepare_verification(
+        &self,
+        request: &OpeningRequest<'_>,
+        transcript: &Transcript,
+        budget: &mut CodecBudget,
+    ) -> Result<OpeningResources, OpeningError> {
+        budget.charge(CodecResource::Work, REQUEST_WORK)?;
+        let preflight =
+            request.preflight(transcript, OpeningOperation::Verify)?;
+        budget.charge(CodecResource::Work, preflight.shape_work())?;
+        self.validate_shape(preflight.geometry())?;
+        let retained = self.retained_bytes()?;
+        preflight.check_storage(retained)?;
+        OpeningResources::new(preflight.geometry(), false, retained)
+    }
+
+    #[cfg(test)]
     fn verify_inner(
         &self,
         request: &OpeningRequest<'_>,
         transcript: &mut PcsTranscript<'_>,
     ) -> Result<(), OpeningError> {
-        let geometry = request.validate()?;
-        self.validate_shape(&geometry)?;
-        let resources =
-            OpeningResources::new(&geometry, false, self.retained_bytes()?)?;
-        resources.check(request.limits, transcript)?;
+        transcript.charge(CodecResource::Work, REQUEST_WORK)?;
+        let preflight =
+            request.preflight(transcript.core(), OpeningOperation::Verify)?;
+        transcript.charge(CodecResource::Work, preflight.shape_work())?;
+        self.validate_shape(preflight.geometry())?;
+        let retained = self.retained_bytes()?;
+        preflight.check_storage(retained)?;
+        OpeningResources::new(preflight.geometry(), false, retained)?
+            .charge(transcript)?;
+        self.verify_checked(request, transcript)
+    }
+
+    fn verify_checked(
+        &self,
+        request: &OpeningRequest<'_>,
+        transcript: &mut PcsTranscript<'_>,
+    ) -> Result<(), OpeningError> {
         transcript.context(request)?;
         let point = request.point()?;
         match self {
@@ -229,7 +266,7 @@ impl OpeningProof {
         }
     }
 
-    fn validate_shape(
+    pub(crate) fn validate_shape(
         &self,
         geometry: &CandidateGeometry,
     ) -> Result<(), OpeningError> {
@@ -298,7 +335,7 @@ impl OpeningProof {
         }
     }
 
-    fn retained_bytes(&self) -> Result<usize, OpeningError> {
+    pub(crate) fn retained_bytes(&self) -> Result<usize, OpeningError> {
         let bytes = match self {
             Self::Direct(DirectOpening { table }) => {
                 table.capacity() as u128 * 16
@@ -323,6 +360,20 @@ impl OpeningProof {
         };
         Ok(bounded_size(bytes, CommitmentQuantity::RetainedBytes)?)
     }
+}
+
+/// Verify the selected mathematical component without granting profile approval.
+#[expect(
+    clippy::missing_errors_doc,
+    reason = "Contracts are in crates/pcs/README.md."
+)]
+pub fn verify_component(
+    proof: &OpeningProof,
+    request: &OpeningRequest<'_>,
+    transcript: &mut Transcript,
+    budget: &mut CodecBudget,
+) -> Result<(), OpeningError> {
+    proof.verify_component(request, transcript, budget)
 }
 
 fn count(
@@ -359,12 +410,14 @@ fn direct_root(
 ) -> Result<CommitmentRoot, OpeningError> {
     let mut encoded = Vec::new();
     encoded.try_reserve_exact(4 * table.len())?;
+    check_capacity(&encoded, 4 * table.len())?;
     encoded.extend_from_slice(table);
     encoded.resize(4 * table.len(), BinaryElem128::zero());
     let parameters = ReedSolomon::new(table.len(), encoded.len());
     encode_non_systematic_with_parallel(&parameters, &mut encoded, false);
     let mut hashes = Vec::new();
     hashes.try_reserve_exact(encoded.len())?;
+    check_capacity(&hashes, encoded.len())?;
     hashes.extend(
         encoded
             .iter()
@@ -432,6 +485,7 @@ fn verify_rounds(
 ) -> Result<Vec<BinaryElem128>, OpeningError> {
     let mut challenges = Vec::new();
     challenges.try_reserve_exact(rounds.len())?;
+    check_capacity(&challenges, rounds.len())?;
     for (round, &coefficients) in rounds.iter().enumerate() {
         let challenge = advance_round(
             &RoundPosition { level, round },
@@ -505,6 +559,7 @@ fn authenticate(
     )?;
     let mut hashes = Vec::new();
     hashes.try_reserve_exact(proof.rows.len())?;
+    check_capacity(&hashes, proof.rows.len())?;
     hashes.extend(proof.rows.iter().map(|row| hash_row(row)));
     if !ligerito_merkle::verify(
         &MerkleRoot {
@@ -523,6 +578,7 @@ fn authenticate(
 fn sibling_count(queries: &[usize], depth: u32) -> Result<usize, OpeningError> {
     let mut layer = Vec::new();
     layer.try_reserve_exact(queries.len())?;
+    check_capacity(&layer, queries.len())?;
     layer.extend_from_slice(queries);
     let mut siblings = 0;
     for _ in 0..depth {
@@ -694,31 +750,10 @@ impl OpeningResources {
         })
     }
 
-    pub(crate) fn check(
+    pub(crate) fn charge(
         &self,
-        limits: &OpeningLimits,
         transcript: &mut PcsTranscript<'_>,
     ) -> Result<(), OpeningError> {
-        let transcript_peak = transcript.buffer_bound(8192)?;
-        let peak = bounded_size(
-            self.peak as u128 + transcript_peak as u128 + 16384,
-            CommitmentQuantity::PeakBytes,
-        )?;
-        check_limit(
-            peak,
-            limits.commitment.max_peak_bytes,
-            CommitmentQuantity::PeakBytes,
-        )?;
-        check_limit(
-            self.retained,
-            limits.commitment.max_retained_bytes,
-            CommitmentQuantity::RetainedBytes,
-        )?;
-        check_limit(
-            self.work,
-            limits.commitment.max_work_units,
-            CommitmentQuantity::WorkUnits,
-        )?;
         transcript.charge(CodecResource::Allocation, self.allocation)?;
         transcript.charge(CodecResource::Work, self.work)?;
         Ok(())

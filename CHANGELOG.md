@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [BREAKING] Added bounded PCS component bytes and a scoped component maintenance interface.
+  Commit, open and verify now borrow one caller-owned `CodecBudget`; move former
+  `OpeningLimits::cumulative` values to the attempt's budget constructor and supply caller-memory
+  accounting and the explicit wire version. Normal application profile admission remains closed.
 - Added consuming native arbitrary-point PCS openings, factored verification, direct root/MLE
   checks and bounded shared-transcript callbacks with component and recovery controls.
   Runtime profiles remain closed; codecs, ring integration and B1–B3 acceptance remain pending.

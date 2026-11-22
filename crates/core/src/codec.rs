@@ -145,7 +145,22 @@ impl CodecBudget {
         if let Err(source) = output.try_reserve_exact(count) {
             return self.reject(CodecError::Allocation { bytes, source });
         }
+        self.charge_capacity::<T>(output.capacity(), bytes)?;
         Ok(output)
+    }
+
+    fn charge_capacity<T>(
+        &mut self,
+        capacity: usize,
+        requested_bytes: usize,
+    ) -> Result<(), CodecError> {
+        let Some(excess) = capacity
+            .checked_mul(size_of::<T>())
+            .and_then(|bytes| bytes.checked_sub(requested_bytes))
+        else {
+            return self.reject(CodecError::SizeOverflow);
+        };
+        self.charge(CodecResource::Allocation, excess)
     }
 
     fn transfer(&mut self, bytes: usize) -> Result<(), CodecError> {
@@ -184,6 +199,19 @@ impl<'input, 'budget> CodecReader<'input, 'budget> {
             position: 0,
             budget,
         }
+    }
+
+    #[must_use]
+    pub const fn buffer_len(&self) -> usize {
+        self.input.len()
+    }
+
+    #[expect(
+        clippy::missing_errors_doc,
+        reason = "Contracts are in crates/core/README.md."
+    )]
+    pub fn charge_work(&mut self, amount: usize) -> Result<(), CodecError> {
+        self.budget.charge(CodecResource::Work, amount)
     }
 
     #[expect(
@@ -305,6 +333,19 @@ impl<'output, 'budget> CodecWriter<'output, 'budget> {
         }
     }
 
+    #[must_use]
+    pub const fn buffer_len(&self) -> usize {
+        self.output.len()
+    }
+
+    #[expect(
+        clippy::missing_errors_doc,
+        reason = "Contracts are in crates/core/README.md."
+    )]
+    pub fn charge_work(&mut self, amount: usize) -> Result<(), CodecError> {
+        self.budget.charge(CodecResource::Work, amount)
+    }
+
     #[expect(
         clippy::missing_errors_doc,
         reason = "Contracts are in crates/core/README.md."
@@ -382,7 +423,10 @@ impl<'output, 'budget> CodecWriter<'output, 'budget> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CodecBudget, CodecError, CodecLimits, CodecResource};
+    use super::{
+        CodecBudget, CodecError, CodecLimits, CodecReader, CodecResource,
+        CodecWriter,
+    };
 
     #[test]
     fn failure_preserves_prior_and_partial_debits() -> Result<(), CodecError> {
@@ -408,6 +452,143 @@ mod tests {
             Err(CodecError::Failed)
         ));
         assert_eq!(budget.remaining.allocation, 6);
+        Ok(())
+    }
+
+    #[test]
+    fn reader_and_writer_share_conversion_work() -> Result<(), CodecError> {
+        let mut budget = CodecBudget::new(CodecLimits {
+            bytes: 8,
+            allocation: 0,
+            work: 13,
+        });
+        let input = 7_u32.to_le_bytes();
+        let mut reader = CodecReader::new(&input, &mut budget);
+        assert_eq!(reader.buffer_len(), 4);
+        reader.charge_work(3)?;
+        assert_eq!(reader.read_u32()?, 7);
+        assert_eq!(reader.buffer_len(), 4);
+        reader.finish()?;
+        let mut output = [0; 4];
+        let mut writer = CodecWriter::new(&mut output, &mut budget);
+        assert_eq!(writer.buffer_len(), 4);
+        writer.charge_work(2)?;
+        writer.write_u32(7)?;
+        assert_eq!(writer.buffer_len(), 4);
+        writer.finish()?;
+        assert_eq!(output, input);
+        assert_eq!(budget.remaining.bytes, 0);
+        assert_eq!(budget.remaining.work, 0);
+        assert_eq!(budget.remaining.allocation, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn borrowed_work_failure_poisoning_preserves_output()
+    -> Result<(), CodecError> {
+        let mut budget = CodecBudget::new(CodecLimits {
+            bytes: 4,
+            allocation: 0,
+            work: 2,
+        });
+        let mut reader = CodecReader::new(&[], &mut budget);
+        reader.charge_work(2)?;
+        assert!(matches!(
+            reader.charge_work(1),
+            Err(CodecError::ResourceLimit {
+                resource: CodecResource::Work,
+                requested: 1,
+                remaining: 0,
+            })
+        ));
+        assert!(matches!(reader.finish(), Err(CodecError::Failed)));
+        let mut output = [9; 4];
+        let mut writer = CodecWriter::new(&mut output, &mut budget);
+        assert_eq!(writer.buffer_len(), 4);
+        assert!(matches!(writer.charge_work(0), Err(CodecError::Failed)));
+        assert!(matches!(writer.write_u32(7), Err(CodecError::Failed)));
+        assert!(matches!(writer.finish(), Err(CodecError::Failed)));
+        assert_eq!(output, [9; 4]);
+        assert_eq!(budget.remaining.bytes, 4);
+        Ok(())
+    }
+
+    #[test]
+    fn reservation_charges_capacity_and_zero_sized_work()
+    -> Result<(), CodecError> {
+        let mut budget = CodecBudget::new(CodecLimits {
+            bytes: 0,
+            allocation: 32,
+            work: 4,
+        });
+        let values = budget.allocate::<u64>(3, 3)?;
+        assert_eq!(values.len(), 0);
+        assert!(values.capacity() >= 3);
+        assert_eq!(budget.remaining.allocation, 32 - 8 * values.capacity());
+        let empty = budget.allocate::<()>(1, 1)?;
+        assert_eq!(empty.len(), 0);
+        assert_eq!(budget.remaining.allocation, 32 - 8 * values.capacity());
+        assert_eq!(budget.remaining.work, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn capacity_excess_consumes_only_its_extra_allowance()
+    -> Result<(), CodecError> {
+        let mut budget = CodecBudget::new(CodecLimits {
+            bytes: 0,
+            allocation: 8,
+            work: 0,
+        });
+        budget.charge(CodecResource::Allocation, 4)?;
+        budget.charge_capacity::<u8>(8, 4)?;
+        assert_eq!(budget.remaining.allocation, 0);
+        budget.charge(CodecResource::Allocation, 0)?;
+        Ok(())
+    }
+
+    #[test]
+    fn uncovered_capacity_excess_latches_after_requested_debit()
+    -> Result<(), CodecError> {
+        let mut budget = CodecBudget::new(CodecLimits {
+            bytes: 0,
+            allocation: 7,
+            work: 0,
+        });
+        budget.charge(CodecResource::Allocation, 4)?;
+        assert!(matches!(
+            budget.charge_capacity::<u8>(8, 4),
+            Err(CodecError::ResourceLimit {
+                resource: CodecResource::Allocation,
+                requested: 4,
+                remaining: 3,
+            })
+        ));
+        assert_eq!(budget.remaining.allocation, 3);
+        assert!(matches!(
+            budget.charge(CodecResource::Allocation, 0),
+            Err(CodecError::Failed)
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn capacity_arithmetic_overflow_latches() -> Result<(), CodecError> {
+        let mut budget = CodecBudget::new(CodecLimits {
+            bytes: 0,
+            allocation: 8,
+            work: 0,
+        });
+        budget.charge(CodecResource::Allocation, 2)?;
+        assert!(matches!(
+            budget.charge_capacity::<u16>(usize::MAX, 2),
+            Err(CodecError::SizeOverflow)
+        ));
+        assert_eq!(budget.remaining.allocation, 6);
+        assert!(matches!(
+            budget.charge(CodecResource::Allocation, 0),
+            Err(CodecError::Failed)
+        ));
         Ok(())
     }
 }

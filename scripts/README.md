@@ -5,7 +5,8 @@ Run the [pre-PR checks](../.agents/skills/RUST-RULES.md#before-a-pr) and applica
 Core has field, layout, packed claim, transcript and codec tests. PCS has candidate geometry,
 resource-count and admission tests. Testing's explicit `prover` feature runs canonical private
 PCS commitment, opening, functional, transcript and recovery controls; protocol remains a scaffold.
-There are no maintenance binaries or `tooling` feature. No Python or Node source is required.
+Testing also owns the explicit prover-gated `b1_fixturegen` maintenance binary described in its
+[README](../crates/testing/README.md). There is no `tooling` feature. No Python or Node source is required.
 
 Install the qualified tools locally:
 

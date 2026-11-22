@@ -7,7 +7,7 @@ use p3_keccak::Keccak256Hash;
 use p3_symmetric::Hash;
 use thiserror::Error;
 
-use crate::BinaryField128;
+use crate::{BinaryField128, CodecBudget, CodecError, CodecResource};
 
 /// One exclusively owned, provisional Fiat–Shamir engine shared by borrowed drivers.
 pub struct Transcript {
@@ -51,6 +51,12 @@ impl<'a> From<&'a [u8]> for TranscriptLabel<'a> {
     }
 }
 
+/// Caller limits on serialized frame length and its actual reserved capacity.
+pub struct TranscriptFrameLimits {
+    pub max_frame_bytes: usize,
+    pub max_frame_capacity_bytes: usize,
+}
+
 /// Framing and buffer-accounting failures owned by the transcript.
 #[derive(Debug, Error)]
 pub enum TranscriptError {
@@ -64,6 +70,10 @@ pub enum TranscriptError {
     AccountingOverflow,
     #[error("transcript frame length {length} exceeds limit {limit}")]
     FrameLimit { length: usize, limit: usize },
+    #[error("transcript frame capacity {capacity} exceeds limit {limit}")]
+    FrameCapacity { capacity: usize, limit: usize },
+    #[error("transcript frame budget failed: {0}")]
+    Budget(#[from] CodecError),
     #[error("could not reserve {bytes} transcript frame bytes")]
     Allocation {
         bytes: usize,
@@ -129,13 +139,72 @@ impl Transcript {
                 source,
             }
         })?;
-        frame.extend_from_slice(&label_length.to_le_bytes());
-        frame.extend_from_slice(label.0);
-        frame.extend_from_slice(&payload_length.to_le_bytes());
-        frame.extend_from_slice(payload);
-        BinaryField128::observe_seed(self, &frame);
+        self.observe_frame(
+            label,
+            payload,
+            (label_length, payload_length),
+            &mut frame,
+        );
         Ok(())
     }
+
+    #[expect(
+        clippy::missing_errors_doc,
+        reason = "Error contracts are in crates/core/README.md per the comment policy."
+    )]
+    pub fn append_message_budgeted(
+        &mut self,
+        label: &TranscriptLabel<'_>,
+        payload: &[u8],
+        limits: &TranscriptFrameLimits,
+        budget: &mut CodecBudget,
+    ) -> Result<(), TranscriptError> {
+        budget.charge(CodecResource::Work, 0)?;
+        let (label_length, payload_length, length) = frame_lengths(
+            label.0.len(),
+            payload.len(),
+            limits.max_frame_bytes,
+        )?;
+        check_frame_capacity(length, limits.max_frame_capacity_bytes)?;
+        let count = u64::try_from(length)
+            .map_err(|_| TranscriptError::LengthOverflow)?;
+        let mut frame = budget.allocate::<u8>(count, count)?;
+        check_frame_capacity(
+            frame.capacity(),
+            limits.max_frame_capacity_bytes,
+        )?;
+        self.observe_frame(
+            label,
+            payload,
+            (label_length, payload_length),
+            &mut frame,
+        );
+        Ok(())
+    }
+
+    fn observe_frame(
+        &mut self,
+        label: &TranscriptLabel<'_>,
+        payload: &[u8],
+        lengths: (u32, u64),
+        frame: &mut Vec<u8>,
+    ) {
+        frame.extend_from_slice(&lengths.0.to_le_bytes());
+        frame.extend_from_slice(label.0);
+        frame.extend_from_slice(&lengths.1.to_le_bytes());
+        frame.extend_from_slice(payload);
+        BinaryField128::observe_seed(self, frame);
+    }
+}
+
+fn check_frame_capacity(
+    capacity: usize,
+    limit: usize,
+) -> Result<(), TranscriptError> {
+    if capacity > limit {
+        return Err(TranscriptError::FrameCapacity { capacity, limit });
+    }
+    Ok(())
 }
 
 fn frame_lengths(

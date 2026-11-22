@@ -4,11 +4,15 @@ use ligerito::utils::eval_sk_at_vks;
 use ligerito_binary_fields::{BinaryElem128, BinaryFieldElement};
 use thiserror::Error;
 
+use crate::CommitmentError;
+use crate::resources::check_capacity;
 use crate::schedule::{MAX_TERMS, MAX_VARIABLES, QUERIES};
 
 /// Functional shape, query, allocation and restriction failures.
 #[derive(Debug, Error)]
 pub enum FunctionalError {
+    #[error(transparent)]
+    Resources(#[from] CommitmentError),
     #[error("functional dimension {variables} exceeds {maximum}")]
     UnsupportedDimension { variables: usize, maximum: usize },
     #[error("functional dimension {actual} differs from expected {expected}")]
@@ -66,6 +70,7 @@ impl TensorTerm {
     ) -> Result<Self, FunctionalError> {
         let mut pairs = Vec::new();
         pairs.try_reserve_exact(variables)?;
+        check_capacity(&pairs, variables)?;
         let mut evaluation = BinaryElem128::from_bits(query as u64);
         for constant in constants.iter().take(variables) {
             pairs.push([BinaryElem128::one(), evaluation]);
@@ -129,11 +134,13 @@ impl FactoredFunctional {
         table_length(point_lsb.len())?;
         let mut pairs = Vec::new();
         pairs.try_reserve_exact(point_lsb.len())?;
+        check_capacity(&pairs, point_lsb.len())?;
         pairs.extend(point_lsb.iter().map(|coordinate| {
             [BinaryElem128::one().add(coordinate), *coordinate]
         }));
         let mut terms = Vec::new();
         terms.try_reserve_exact(1)?;
+        check_capacity(&terms, 1)?;
         terms.push(TensorTerm {
             coefficient,
             pairs,
@@ -185,6 +192,7 @@ impl FactoredFunctional {
         let length = table_length(self.variables)?;
         let mut table = Vec::new();
         table.try_reserve_exact(length)?;
+        check_capacity(&table, length)?;
         table.extend((0..length).map(|index| self.value(index)));
         Ok(table)
     }
@@ -195,6 +203,7 @@ impl FactoredFunctional {
     ) -> Result<(), FunctionalError> {
         self.check_batch(&batch)?;
         self.terms.try_reserve_exact(batch.queries.len())?;
+        check_capacity(&self.terms, self.terms.len() + batch.queries.len())?;
         let constants = eval_sk_at_vks(1 << batch.variables);
         let mut power = BinaryElem128::one();
         for &query in batch.queries {

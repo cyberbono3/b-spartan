@@ -9,6 +9,12 @@ use crate::opening::tests::{limits as opening_limits, shape};
 
 type TestResult = Result<(), Box<dyn Error>>;
 
+impl PcsTranscript<'_> {
+    pub(crate) fn resources(&mut self) -> (&Transcript, &mut CodecBudget) {
+        (self.core, self.budget)
+    }
+}
+
 fn limits() -> TranscriptLimits {
     TranscriptLimits {
         max_frame_bytes: 1 << 20,
@@ -50,6 +56,11 @@ fn context_and_direct_observations_match_hand_written_payloads() -> TestResult {
     let claim = PackedClaim::new(PointView::new(&[]), tower(7), &shape)?;
     let root = CommitmentRoot::from([0x33; 32]);
     let request = OpeningRequest {
+        caller_memory: crate::CallerMemory {
+            live_bytes: 0,
+            retained_bytes: 0,
+        },
+        wire_version: crate::OpeningWireVersion::V1,
         profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
         geometry: &geometry,
         root,

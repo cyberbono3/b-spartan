@@ -58,7 +58,7 @@ Recursive opening payloads depend on bounded query rows and terminal data, not f
 rows. The commitment payload describes prover storage; recursive verification does not allocate it.
 Work units omit encoder butterflies, field-operation costs and hash compression work. Native
 scratch, transcript buffers and retained capacity have separate opening preflights and shared-budget
-charges. Allocator overhead is excluded; exact multiproof wire encoding remains future work.
+charges. Allocator overhead is excluded; the component wire encoding is specified below.
 Native little-endian memory layout
 qualification belongs to the native commitment boundary below. Every profile stays closed
 until all required contracts and technical gates are met.
@@ -92,7 +92,8 @@ targets the PCS public API. See [testing instructions](../testing/README.md) for
 ## Commitment ownership and admission
 
 With `prover`, `CommitmentScratch::commit` takes a `CommitmentRequest` containing the expected
-profile, borrowed candidate geometry, tower-field table and current `CommitmentLimits`.
+profile, borrowed candidate geometry, tower-field table, current `CommitmentLimits` and
+`CallerMemory`. Commitment also borrows the caller's cumulative `CodecBudget`.
 The normal entry checks profile admission before native work and currently returns
 `CommitmentError::Admission(UnapprovedProfile)`. Owner-private component tests exercise the
 same checked lower-level implementation without creating an application approval token.
@@ -181,9 +182,9 @@ caller's existing core transcript; they never initialize a separate transcript. 
 entry points check profile admission first and currently reject the unapproved profile.
 Private component controls exercise the real checked driver with candidate geometry.
 
-The proof exposes only its direct/recursive branch and opaque branch data. There is no native
-type accessor, unchecked constructor or byte codec. Canonical opening bytes and cross-layer
-compatibility remain later work. The provisional `pcs-s3-opening-v1` transcript map binds the
+The proof exposes only its direct/recursive branch and opaque branch data. The bounded codec
+constructs the same representation without exposing native fields or unchecked constructors.
+Final cross-layer compatibility remains pending. The provisional `pcs-s3-opening-v1` transcript map binds the
 root, public MSB-order point, value and complete geometry before recursive challenges. Fields
 convert semantically through tower/GHASH/native representations. Only point coordinates reverse
 at the native LSB-fold boundary; the flat table does not reorder.
@@ -205,8 +206,10 @@ and driver errors return only the uniquely owned input allocation, cleared befor
 Preflight errors drop the consumed state. Proof-owned and live state buffers never become scratch.
 Errors end the attempt immediately; callers start a new transcript and commitment for a new proof.
 
-`OpeningLimits` separates current peak/retained/work caps, shared cumulative byte/allocation/work
-allowances and transcript frame/buffer/draw caps. Preflight checks actual retained capacities,
+`OpeningLimits` contains current peak/retained/work and transcript frame/buffer/draw caps.
+The caller constructs one `CodecBudget` for the entire attempt and passes it through commitment,
+opening and encoding, or through decoding and verification. `OpeningLimits::cumulative` has been
+removed; migrate its values to that single outer budget constructor. Preflight checks actual retained capacities,
 current geometry and core transcript buffer history before protected work. Conservative native
 and functional bounds precede allocation; callbacks charge the cumulative budget before each
 operation. These are qualified requested-buffer and structural-work bounds, excluding allocator
@@ -221,5 +224,74 @@ This engineering choice does not establish a composed security bound or final B3
 Component controls cover the native encoder oracle, 54 three-mode opening cases through
 dimension 17, independent terminal failures, original-root binding, callback faults, current
 limits, ownership and recovery. Source-equivalent positives remain distinct from approved
-cross-crate execution. B1–B3 technical acceptance, final profile approval, codecs, ring integration
-and the larger acceptance lanes remain pending.
+cross-crate application execution. B1–B3 technical acceptance, final profile approval, ring
+integration and the larger acceptance lanes remain pending.
+
+## Provisional bounded component bytes
+
+The `component` namespace provides checked mathematical conformance operations for explicit
+maintenance and verifier fixtures. `component::commit` is the sole state constructor;
+`component::open` consumes that state. `component::{decode_from,encoded_len,encode_into,verify}`
+remain available without `prover`. These operations preserve geometry, resource, ownership,
+transcript and authentication checks. Their success does not approve an application profile.
+The ordinary commitment/opening/verification and codec methods still check admission first.
+
+`OpeningRequest` adds `wire_version: OpeningWireVersion::V1` and `caller_memory: CallerMemory`.
+The request carries the independently expected root, exact packed claim, checked candidate
+geometry and current limits. The wire header echoes a fixed mapping; it cannot choose context:
+
+| Offset | Encoding | Required value |
+| --- | --- | --- |
+| 0 | u32 little endian | revision 1 |
+| 4 | u32 little endian | profile tag 1, `ligerito-native-gf128-extension-v2` |
+| 8 | u32 little endian | branch 0 direct, 1 small recursive, 2 large recursive |
+| 12 | u32 little endian | flags 0 |
+
+Direct payloads contain exactly P fields. Recursive payloads contain, for each derived level,
+the three coefficients of each product round, the next 32-byte root when nonfinal, 160 complete
+rows in derived sorted-query order, a u64 little-endian sibling count, and those 32-byte sibling
+digests in native batched traversal order. The complete terminal table follows all levels.
+Fields use 16-byte little-endian public tower coordinates. There are no transmitted query
+indices, geometry counts, original root, point, value, batched scalar or optional-root flags.
+All 128-bit field patterns are valid; unsupported header words and alternate layouts reject.
+
+With L recursive levels, K folded variables, widths C_i, sibling counts S_i and terminal size T:
+
+```text
+direct length = 16 + 16*P
+recursive length = 16 + 48*K + 32*(L-1) + 16*160*sum(C_i)
+                   + 8*L + 32*sum(S_i) + 16*T
+```
+
+Before queries exist, each S_i is bounded by `160*tree_depth_i`. The verifier later requires
+the exact query-derived sibling count before row hashing and native authentication. Parsing
+does not establish authentication. Native SHA256 row prehashes and BLAKE3 leaves/ordered parents
+remain unchanged. Serialization order never replaces the driver's transcript observation order.
+
+Decoding checks the current request and conservative storage/execution overlap before proof
+reservation. It scans the complete component into at most three stack views, then materializes
+validated field and digest blocks. Truncation therefore occurs before proof allocation or field
+conversion. Requested and returned capacities are checked and charged before population. The
+codec never resets a budget or observes serialized bytes as transcript messages.
+
+`decode_from` borrows the enclosing `CodecReader` and the actual transcript immutably. It leaves
+the reader positioned after one component and does not require outer EOF. The enclosing owner
+calls `finish`, releases the reader borrow, and passes the same remaining budget to `verify`.
+`encode_into` similarly borrows a fixed writer; its owner enforces complete output consumption.
+`encoded_len` admits prospective output capacity up to twice the exact length before the caller
+reserves it. Charge that reservation once through the same budget, reject excess capacity before
+use, and report actual output storage to `encode_into`. Errors abort the attempt; no allowance is
+refunded. The cumulative budget is distinct from current live/retained limits and process RSS.
+
+Caller memory includes input/output backing capacity, point storage, outer buffers and other
+live PCS objects. Exclude only the proof/state/scratch and transcript automatically counted by
+the current call. Retained bytes are a subset of live bytes. For another opaque object the
+caller may conservatively use its previously enforced retained ceiling, keeping that ceiling
+across failed calls until a successful checked transition or release. A requested tighter cap
+is not evidence that old capacity shrank. In particular, a second decode counts the first proof,
+and encoding counts scratch returned by an earlier consuming opening.
+
+`OpeningCodecError` preserves `OpeningError` and core `CodecError` sources and distinguishes
+header mismatch and understated caller-buffer size. Typed and decoded proofs share shape,
+capacity and execution validation. Private instrumentation and fixture provenance are test
+evidence; no public approval token or invariant bypass is provided.

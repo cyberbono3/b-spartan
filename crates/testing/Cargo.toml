@@ -24,6 +24,8 @@ prover = [
     "dep:p3-symmetric",
     "dep:p3-multilinear-util",
     "dep:thiserror",
+    "dep:sha2",
+    "dep:blake3",
 ]
 
 [dependencies]
@@ -41,6 +43,13 @@ p3-keccak = { workspace = true, optional = true }
 p3-symmetric = { workspace = true, optional = true }
 p3-multilinear-util = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+blake3 = { workspace = true, optional = true }
+
+[[bin]]
+name = "b1_fixturegen"
+path = "src/bin/b1_fixturegen.rs"
+required-features = ["prover"]
 
 [[test]]
 name = "integration"
