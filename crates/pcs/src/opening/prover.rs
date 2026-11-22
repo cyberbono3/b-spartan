@@ -121,7 +121,7 @@ fn prove_rounds(
     for round in 0..level.fold_variables as usize {
         let coefficients = product_round_coeffs(input, &basis);
         let challenge = advance_round(
-            RoundPosition {
+            &RoundPosition {
                 level: index,
                 round,
             },
