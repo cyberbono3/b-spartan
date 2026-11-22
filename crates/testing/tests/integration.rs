@@ -30,6 +30,10 @@ mod resources {
     include!("../../pcs/src/resources.rs");
 }
 
+mod schedule {
+    include!("../../pcs/src/schedule.rs");
+}
+
 mod root {
     include!("../../pcs/src/root.rs");
 }

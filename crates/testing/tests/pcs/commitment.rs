@@ -27,7 +27,7 @@ pub(crate) fn input_capacity(scratch: &CommitmentScratch) -> usize {
     scratch.input.capacity()
 }
 
-fn limits() -> CommitmentLimits {
+pub(crate) fn limits() -> CommitmentLimits {
     CommitmentLimits {
         geometry: GeometryLimits {
             max_packed_elements: 1 << 28,

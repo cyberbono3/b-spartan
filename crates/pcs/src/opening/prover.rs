@@ -7,8 +7,8 @@ use super::{
     BinaryElem128, BinaryFieldElement, CommitmentError, CommitmentRoot,
     DirectOpening, FactoredFunctional, LevelGeometry, LevelOpening,
     OpeningError, OpeningPart, OpeningProof, OpeningRequest, PcsBranch,
-    PcsTranscript, RecursiveOpening, ReedSolomon, RowClaims, bind_next, count,
-    eval_round_poly, final_rows, glue_with_alpha, observe_round,
+    PcsTranscript, RecursiveOpening, ReedSolomon, RoundPosition, RowClaims,
+    advance_round, bind_next, count, final_rows, glue_with_alpha,
     tensorized_dot_product, verify_residual,
 };
 
@@ -120,15 +120,16 @@ fn prove_rounds(
     challenges.try_reserve_exact(level.fold_variables as usize)?;
     for round in 0..level.fold_variables as usize {
         let coefficients = product_round_coeffs(input, &basis);
-        if coefficients.0.add(&coefficients.1) != *claim {
-            return Err(OpeningError::Sumcheck {
+        let challenge = advance_round(
+            RoundPosition {
                 level: index,
                 round,
-            });
-        }
-        let challenge = observe_round(coefficients, transcript)?;
-        *claim = eval_round_poly(coefficients, challenge);
-        functional.restrict(challenge)?;
+            },
+            coefficients,
+            claim,
+            functional,
+            transcript,
+        )?;
         partial_eval_multilinear(input, std::slice::from_ref(&challenge));
         partial_eval_multilinear(&mut basis, std::slice::from_ref(&challenge));
         rounds.push(coefficients);

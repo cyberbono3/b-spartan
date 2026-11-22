@@ -433,15 +433,41 @@ fn verify_rounds(
     let mut challenges = Vec::new();
     challenges.try_reserve_exact(rounds.len())?;
     for (round, &coefficients) in rounds.iter().enumerate() {
-        if coefficients.0.add(&coefficients.1) != *claim {
-            return Err(OpeningError::Sumcheck { level, round });
-        }
-        let challenge = observe_round(coefficients, transcript)?;
-        *claim = eval_round_poly(coefficients, challenge);
-        functional.restrict(challenge)?;
+        let challenge = advance_round(
+            RoundPosition { level, round },
+            coefficients,
+            claim,
+            functional,
+            transcript,
+        )?;
         challenges.push(challenge);
     }
     Ok(challenges)
+}
+
+#[derive(Clone, Copy)]
+struct RoundPosition {
+    level: usize,
+    round: usize,
+}
+
+fn advance_round(
+    position: RoundPosition,
+    coefficients: (BinaryElem128, BinaryElem128, BinaryElem128),
+    claim: &mut BinaryElem128,
+    functional: &mut FactoredFunctional,
+    transcript: &mut PcsTranscript<'_>,
+) -> Result<BinaryElem128, OpeningError> {
+    if coefficients.0.add(&coefficients.1) != *claim {
+        return Err(OpeningError::Sumcheck {
+            level: position.level,
+            round: position.round,
+        });
+    }
+    let challenge = observe_round(coefficients, transcript)?;
+    *claim = eval_round_poly(coefficients, challenge);
+    functional.restrict(challenge)?;
+    Ok(challenge)
 }
 
 fn observe_round(
@@ -609,7 +635,13 @@ impl OpeningResources {
         retained: usize,
     ) -> Result<Self, OpeningError> {
         let variables = u128::from(geometry.packed_elements().ilog2());
-        let terms = 1 + 160 * (geometry.levels().len() as u128 - 1);
+        let terms = 1 + geometry
+            .levels()
+            .iter()
+            .rev()
+            .skip(1)
+            .map(|level| level.queries as u128)
+            .sum::<u128>();
         let factors = terms * (32 * variables + 128);
         let proof = geometry
             .levels()

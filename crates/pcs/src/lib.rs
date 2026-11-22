@@ -6,6 +6,7 @@ mod opening;
 mod params;
 mod resources;
 mod root;
+mod schedule;
 mod transcript;
 
 #[cfg(feature = "prover")]

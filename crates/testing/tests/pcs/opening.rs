@@ -7,14 +7,54 @@ use p3_binary_field::{Ghash128, TowerLevel};
 use p3_multilinear_util::point::PointView;
 
 use super::*;
+use crate::CommitmentScratch;
 use crate::commitment::CommitmentRequest;
 use crate::commitment::tests::{
-    commit_for_opening, direct_root_vectors, expected_root, open_for_test,
+    commit_for_opening, direct_root_vectors, expected_root,
+    limits as commitment_limits, open_for_test,
 };
 use crate::transcript::{TranscriptCall, TranscriptProbe};
-use crate::{CommitmentScratch, GeometryLimits};
 
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
+
+pub(crate) struct CallbackFaultCase {
+    pub(crate) family: TranscriptCall,
+    pub(crate) occurrence: usize,
+    pub(crate) ordinal: usize,
+}
+
+pub(crate) fn callback_fault_cases(
+    calls: &[TranscriptCall],
+) -> TestResult<Vec<CallbackFaultCase>> {
+    let mut cases = Vec::new();
+    for family in [
+        TranscriptCall::Context,
+        TranscriptCall::Level,
+        TranscriptCall::Root,
+        TranscriptCall::Terminal,
+        TranscriptCall::Field,
+        TranscriptCall::Challenge,
+        TranscriptCall::Queries,
+    ] {
+        let total = calls.iter().filter(|&&call| call == family).count();
+        assert!(total > 0);
+        for occurrence in [1, total] {
+            let ordinal = calls
+                .iter()
+                .enumerate()
+                .filter(|(_, call)| **call == family)
+                .nth(occurrence - 1)
+                .map(|(index, _)| index + 1)
+                .ok_or("missing callback control")?;
+            cases.push(CallbackFaultCase {
+                family,
+                occurrence,
+                ordinal,
+            });
+        }
+    }
+    Ok(cases)
+}
 
 pub(crate) fn verify_control(
     proof: &OpeningProof,
@@ -55,19 +95,7 @@ pub(crate) fn assert_same_proof(
 
 pub(crate) fn limits() -> OpeningLimits {
     OpeningLimits {
-        commitment: CommitmentLimits {
-            geometry: GeometryLimits {
-                max_packed_elements: 1 << 28,
-                max_row_width: 256,
-                max_encoded_rows: 1 << 22,
-                max_tree_depth: 22,
-                max_allocation_bytes: usize::MAX,
-                max_work_units: usize::MAX,
-            },
-            max_peak_bytes: usize::MAX,
-            max_retained_bytes: usize::MAX,
-            max_work_units: usize::MAX,
-        },
+        commitment: commitment_limits(),
         cumulative: CodecLimits {
             bytes: usize::MAX,
             allocation: usize::MAX,
@@ -969,35 +997,15 @@ fn verifier_callback_faults_abort_at_first_and_last_family_calls() -> TestResult
 {
     let limits = limits();
     let case = Case::new(9, DataMode::FullField, &limits)?;
-    let families = [
-        TranscriptCall::Context,
-        TranscriptCall::Level,
-        TranscriptCall::Root,
-        TranscriptCall::Terminal,
-        TranscriptCall::Field,
-        TranscriptCall::Challenge,
-        TranscriptCall::Queries,
-    ];
     let mut attempts = 0;
-    for family in families {
-        let total = case.calls.iter().filter(|&&call| call == family).count();
-        assert!(total > 0);
-        for occurrence in [1, total] {
-            let ordinal = case
-                .calls
-                .iter()
-                .enumerate()
-                .filter(|(_, call)| **call == family)
-                .nth(occurrence - 1)
-                .map(|(index, _)| index + 1)
-                .ok_or("missing callback control")?;
-            let attempt = case.attempt(&limits, Some((family, occurrence)))?;
-            assert!(
-                matches!(attempt.result, Err(OpeningError::Transcript(PcsTranscriptError::Injected { ordinal: actual })) if actual == ordinal)
-            );
-            assert_eq!(attempt.probe.calls, case.calls[..ordinal]);
-            attempts += 1;
-        }
+    for fault in callback_fault_cases(&case.calls)? {
+        let attempt =
+            case.attempt(&limits, Some((fault.family, fault.occurrence)))?;
+        assert!(
+            matches!(attempt.result, Err(OpeningError::Transcript(PcsTranscriptError::Injected { ordinal: actual })) if actual == fault.ordinal)
+        );
+        assert_eq!(attempt.probe.calls, case.calls[..fault.ordinal]);
+        attempts += 1;
     }
     assert_eq!(attempts, 14);
     case.check(&limits)?;

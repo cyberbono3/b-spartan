@@ -6,8 +6,8 @@ use p3_multilinear_util::point::PointView;
 
 use super::*;
 use crate::opening::tests::{
-    assert_same_proof, cumulative_cap, limits as opening_limits, shape,
-    spent_budget,
+    assert_same_proof, callback_fault_cases, cumulative_cap,
+    limits as opening_limits, shape, spent_budget,
 };
 use crate::transcript::{PcsTranscriptError, TranscriptCall};
 
@@ -174,42 +174,20 @@ fn every_used_open_callback_family_aborts_at_first_and_last_calls() -> TestResul
     let accepted =
         control.open(&mut CommitmentScratch::default(), &limits, None)?;
     control.verify(&accepted.result?, accepted.root)?;
-    for family in [
-        TranscriptCall::Context,
-        TranscriptCall::Level,
-        TranscriptCall::Root,
-        TranscriptCall::Terminal,
-        TranscriptCall::Field,
-        TranscriptCall::Challenge,
-        TranscriptCall::Queries,
-    ] {
-        let total = accepted
-            .calls
-            .iter()
-            .filter(|&&call| call == family)
-            .count();
-        assert!(total > 0);
-        for occurrence in [1, total] {
-            let end = accepted
-                .calls
-                .iter()
-                .enumerate()
-                .filter(|(_, call)| **call == family)
-                .nth(occurrence - 1)
-                .ok_or("missing accepted callback")?
-                .0
-                + 1;
-            let attempt = control.open(
-                &mut CommitmentScratch::default(),
-                &limits,
-                Some((family, occurrence)),
-            )?;
-            assert_eq!(attempt.calls, accepted.calls[..end]);
-            assert!(
-                matches!(attempt.result, Err(OpeningError::Transcript(PcsTranscriptError::Injected { ordinal })) if ordinal == end)
-            );
-        }
+    let mut attempts = 0;
+    for fault in callback_fault_cases(&accepted.calls)? {
+        let attempt = control.open(
+            &mut CommitmentScratch::default(),
+            &limits,
+            Some((fault.family, fault.occurrence)),
+        )?;
+        assert_eq!(attempt.calls, accepted.calls[..fault.ordinal]);
+        assert!(
+            matches!(attempt.result, Err(OpeningError::Transcript(PcsTranscriptError::Injected { ordinal })) if ordinal == fault.ordinal)
+        );
+        attempts += 1;
     }
+    assert_eq!(attempts, 14);
     Ok(())
 }
 

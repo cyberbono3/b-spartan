@@ -9,9 +9,9 @@ use thiserror::Error;
 
 use crate::field::NativeValue;
 use crate::opening::OpeningRequest;
+use crate::schedule::QUERIES as QUERY_COUNT;
 use crate::{CommitmentRoot, LevelGeometry, PcsBranch, PcsProfile};
 
-const QUERY_COUNT: usize = 160;
 const QUERY_ATTEMPTS: usize = 4096;
 const CONTEXT_LABEL: &[u8] = b"pcs/opening/context";
 const LEVEL_LABEL: &[u8] = b"pcs/opening/level";

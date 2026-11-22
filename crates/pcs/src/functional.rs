@@ -4,9 +4,7 @@ use ligerito::utils::eval_sk_at_vks;
 use ligerito_binary_fields::{BinaryElem128, BinaryFieldElement};
 use thiserror::Error;
 
-const MAX_VARIABLES: usize = 28;
-const MAX_TERMS: usize = 321;
-const QUERIES: usize = 160;
+use crate::schedule::{MAX_TERMS, MAX_VARIABLES, QUERIES};
 
 /// Functional shape, query, allocation and restriction failures.
 #[derive(Debug, Error)]
