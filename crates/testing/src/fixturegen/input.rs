@@ -61,92 +61,16 @@ pub(crate) struct Input {
     pub(crate) cases: Vec<Case>,
 }
 
-pub(crate) struct Records<'a> {
-    lines: std::iter::Enumerate<std::str::Lines<'a>>,
-}
-
-impl<'a> Records<'a> {
-    pub(crate) fn new(text: &'a str) -> Result<Self, GeneratorError> {
-        if text.len() > FILE_CAP {
-            return Err(GeneratorError::Size {
-                actual: text.len(),
-                maximum: FILE_CAP,
-            });
-        }
-        if !text.ends_with('\n')
-            || text.contains('\r')
-            || text.starts_with('\u{feff}')
-        {
-            return Err(GeneratorError::Record { line: 0, column: 0 });
-        }
-        Ok(Self {
-            lines: text.lines().enumerate(),
-        })
-    }
-
-    pub(crate) fn next<const N: usize>(
-        &mut self,
-        key: &str,
-    ) -> Result<[&'a str; N], GeneratorError> {
-        let (index, line) = self
-            .lines
-            .next()
-            .ok_or(GeneratorError::Record { line: 0, column: 0 })?;
-        if line.len() > 4096 {
-            return Err(GeneratorError::Size {
-                actual: line.len(),
-                maximum: 4096,
-            });
-        }
-        let mut fields = line.split('\t');
-        let mut values = [""; N];
-        for (column, value) in values.iter_mut().enumerate() {
-            *value = fields.next().filter(|v| !v.is_empty()).ok_or(
-                GeneratorError::Record {
-                    line: index + 1,
-                    column,
-                },
-            )?;
-        }
-        if values.first() != Some(&key) || fields.next().is_some() {
-            return Err(GeneratorError::Record {
-                line: index + 1,
-                column: 0,
-            });
-        }
-        Ok(values)
-    }
-
-    pub(crate) fn fixed(
-        &mut self,
-        key: &str,
-        value: &str,
-    ) -> Result<(), GeneratorError> {
-        let fields = self.next::<2>(key)?;
-        if fields[1] != value {
-            return Err(GeneratorError::Record { line: 0, column: 1 });
-        }
-        Ok(())
-    }
-
-    pub(crate) fn finish(mut self) -> Result<(), GeneratorError> {
-        if let Some((index, _)) = self.lines.next() {
-            return Err(GeneratorError::Record {
-                line: index + 1,
-                column: 0,
-            });
-        }
-        Ok(())
-    }
-}
+pub(crate) type Records<'a> =
+    super::fixture_format::Records<'a, GeneratorError>;
 
 impl TryFrom<&str> for Input {
     type Error = GeneratorError;
     fn try_from(text: &str) -> Result<Self, Self::Error> {
         let mut records = Records::new(text)?;
-        records.fixed("format", "b1-fixturegen-input-v1")?;
-        records.fixed("scope", "pcs-only")?;
-        records.fixed("corpus", "pcs-opening-fixtures-v1")?;
+        records.fixed(["format", "b1-fixturegen-input-v1"])?;
+        records.fixed(["scope", "pcs-only"])?;
+        records.fixed(["corpus", "pcs-opening-fixtures-v1"])?;
         if records.next::<3>("contract")?
             != ["contract", "pcs-s5-component-v1", CONTRACT_HASH]
         {
@@ -178,7 +102,7 @@ impl TryFrom<&str> for Input {
             ("shape", "s3-numeric-shell-v1"),
             ("transcript", "core-fresh-v1"),
         ] {
-            records.fixed(key, value)?;
+            records.fixed([key, value])?;
         }
         let limits = records.next::<3>("limits")?;
         if limits[1] != "pcs-s5-fixture-limits-v1" {
@@ -387,7 +311,7 @@ mod tests {
             ));
         }
         let mut records = Records::new("x\ty\n\n")?;
-        records.fixed("x", "y")?;
+        assert_eq!(records.next::<2>("x")?, ["x", "y"]);
         assert!(matches!(
             records.finish(),
             Err(GeneratorError::Record { .. })
@@ -400,6 +324,68 @@ mod tests {
         assert!(matches!(
             confined(Path::new("../file")),
             Err(GeneratorError::Path { .. })
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn metadata_errors_locate_missing_fixed_and_trailing_records()
+    -> Result<(), GeneratorError> {
+        let mut records = Records::new("x\ty\n")?;
+        records.fixed(["x", "y"])?;
+        assert!(matches!(
+            records.next::<2>("x"),
+            Err(GeneratorError::Record { line: 2, column: 0 })
+        ));
+        let mut records = Records::new("x\tz\n")?;
+        assert!(matches!(
+            records.fixed(["x", "y"]),
+            Err(GeneratorError::Record { line: 1, column: 1 })
+        ));
+        let mut records = Records::new("x\ty\n\n")?;
+        records.fixed(["x", "y"])?;
+        assert!(matches!(
+            records.finish(),
+            Err(GeneratorError::Record { line: 2, column: 0 })
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn inventory_rejects_changed_schema_identity_and_case_coordinates()
+    -> Result<(), GeneratorError> {
+        let text = canonical_input()?;
+        assert_eq!(Input::try_from(text.as_str())?.cases.len(), 18);
+        for (from, to, expected_line, expected_column) in [
+            ("pcs-s5-component-v1", "pcs-s5-component-v2", 4, 1),
+            (
+                "pcs-s5-fixture-limits-v1",
+                "pcs-s5-fixture-limits-v2",
+                13,
+                1,
+            ),
+            (
+                "n0/full_field\t0\tfull_field",
+                "n1/full_field\t0\tfull_field",
+                14,
+                1,
+            ),
+            (
+                "n0/full_field\t0\tfull_field",
+                "n0/full_field\t00\tfull_field",
+                14,
+                0,
+            ),
+        ] {
+            assert!(matches!(
+                Input::try_from(text.replacen(from, to, 1).as_str()),
+                Err(GeneratorError::Record { line, column })
+                    if line == expected_line && column == expected_column
+            ));
+        }
+        assert!(matches!(
+            Input::try_from(text.replacen(&"11".repeat(20), "gg", 1).as_str()),
+            Err(GeneratorError::Hex)
         ));
         Ok(())
     }

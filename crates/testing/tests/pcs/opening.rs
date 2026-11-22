@@ -617,12 +617,10 @@ fn replay(case: &Case, limits: &TestOpeningLimits) -> TestResult<Replay> {
     })
 }
 
-#[test]
-fn both_terminal_obligations_fail_independently_after_authentication()
--> TestResult {
-    let limits = limits();
-    let case = Case::new(9, DataMode::FullField, &limits)?;
-    let replay = replay(&case, &limits)?;
+fn assert_residual_rejects_changed_claim(
+    case: &Case,
+    replay: &Replay,
+) -> TestResult {
     let proof = case.recursive()?;
     let last = proof.levels.len() - 1;
     let checkpoint = &replay.levels[last];
@@ -640,13 +638,40 @@ fn both_terminal_obligations_fail_independently_after_authentication()
         ),
         Err(OpeningError::Residual)
     ));
+    Ok(())
+}
+
+fn assert_final_row_rejects_compensated_terminal(
+    case: &Case,
+    replay: &Replay,
+) -> TestResult {
+    let proof = case.recursive()?;
+    let last = proof.levels.len() - 1;
+    let checkpoint = &replay.levels[last];
     let mut false_terminal = proof.terminal.clone();
     false_terminal[0] = false_terminal[0].add(&native(1));
     let compensating_claim = replay.functional.inner(&false_terminal)?;
     verify_residual(&replay.functional, &false_terminal, compensating_claim)?;
-    assert!(
-        matches!(final_rows(&proof.levels[last].rows, &checkpoint.queries, &checkpoint.challenges, &false_terminal), Err(OpeningError::FinalRow { query }) if query == checkpoint.queries[0])
-    );
+    assert!(matches!(
+        final_rows(
+            &proof.levels[last].rows,
+            &checkpoint.queries,
+            &checkpoint.challenges,
+            &false_terminal
+        ),
+        Err(OpeningError::FinalRow { query }) if query == checkpoint.queries[0]
+    ));
+    Ok(())
+}
+
+#[test]
+fn both_terminal_obligations_fail_independently_after_authentication()
+-> TestResult {
+    let limits = limits();
+    let case = Case::new(9, DataMode::FullField, &limits)?;
+    let replay = replay(&case, &limits)?;
+    assert_residual_rejects_changed_claim(&case, &replay)?;
+    assert_final_row_rejects_compensated_terminal(&case, &replay)?;
     Ok(())
 }
 
@@ -753,6 +778,30 @@ fn changed_queries(
     Err("no valid-sized query mutation found".into())
 }
 
+fn assert_query_association_rejects_changed_indices(
+    case: &Case,
+    replay: &Replay,
+) -> TestResult {
+    let proof = &case.recursive()?.levels[0];
+    let geometry = &case.geometry.levels()[0];
+    let queries = &replay.levels[0].queries;
+    authenticate(0, case.root, proof, geometry, queries)?;
+    let changed = changed_queries(queries, geometry)?;
+    assert_eq!(changed.len(), 160);
+    assert_ne!(&changed, queries);
+    assert!(changed.windows(2).all(|pair| pair[0] < pair[1]));
+    assert!(changed.iter().all(|&query| query < geometry.encoded_rows));
+    assert_eq!(
+        sibling_count(&changed, geometry.tree_depth)?,
+        sibling_count(queries, geometry.tree_depth)?
+    );
+    assert!(matches!(
+        authenticate(0, case.root, proof, geometry, &changed),
+        Err(OpeningError::Authentication { level: 0 })
+    ));
+    Ok(())
+}
+
 #[test]
 fn unrelated_root_and_in_range_queries_fail_authentication_locally()
 -> TestResult {
@@ -761,20 +810,15 @@ fn unrelated_root_and_in_range_queries_fail_authentication_locally()
     let other = Case::new(9, DataMode::BoundaryUnit, &limits)?;
     assert_ne!(case.root, other.root);
     let replay = replay(&case, &limits)?;
-    let proof = &case.recursive()?.levels[0];
-    let geometry = &case.geometry.levels()[0];
-    let queries = &replay.levels[0].queries;
-    authenticate(0, case.root, proof, geometry, queries)?;
+    assert_query_association_rejects_changed_indices(&case, &replay)?;
     assert!(matches!(
-        authenticate(0, other.root, proof, geometry, queries),
-        Err(OpeningError::Authentication { level: 0 })
-    ));
-    let changed = changed_queries(queries, geometry)?;
-    assert_eq!(changed.len(), 160);
-    assert!(changed.windows(2).all(|pair| pair[0] < pair[1]));
-    assert!(changed.iter().all(|&query| query < geometry.encoded_rows));
-    assert!(matches!(
-        authenticate(0, case.root, proof, geometry, &changed),
+        authenticate(
+            0,
+            other.root,
+            &case.recursive()?.levels[0],
+            &case.geometry.levels()[0],
+            &replay.levels[0].queries
+        ),
         Err(OpeningError::Authentication { level: 0 })
     ));
     Ok(())
@@ -1090,8 +1134,12 @@ fn exact_resource_limits(
             .retained_bytes()?
             .max(preflight.requested_proof_bytes()),
     )?;
-    let transcript =
-        resource::TranscriptResources::new(&case.geometry, &engine, baseline)?;
+    let transcript = resource::TranscriptResources::new(
+        request.profile,
+        &case.geometry,
+        &engine,
+        baseline,
+    )?;
     let mut exact = limits();
     exact.commitment.max_peak_bytes =
         resources.peak + transcript.buffer + transcript.overlap;

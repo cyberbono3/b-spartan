@@ -4,8 +4,14 @@ use super::{
     LevelOpening, OpeningError, OpeningLimits, OpeningRequest, OpeningResources,
 };
 use crate::resources::{bounded_size, check_limit};
-use crate::transcript::PcsTranscriptError;
-use crate::{CallerMemory, CandidateGeometry, CommitmentQuantity, PcsBranch};
+use crate::schedule::QUERIES;
+use crate::transcript::{
+    DRAW_WORK_BASE, DRAW_WORK_PER_BYTE, OBSERVATION_WORK_PER_BYTE,
+    PcsTranscriptError, QUERY_ATTEMPTS, QUERY_WORK_BOUND, TranscriptFrameSize,
+};
+use crate::{
+    CallerMemory, CandidateGeometry, CommitmentQuantity, PcsBranch, PcsProfile,
+};
 
 pub(crate) const REQUEST_WORK: usize = 256;
 
@@ -47,8 +53,12 @@ impl OpeningRequest<'_> {
     ) -> Result<OpeningPreflight<'_>, OpeningError> {
         let geometry = self.validate()?;
         let bounds = ProofBounds::new(&geometry)?;
-        let transcript =
-            TranscriptResources::new(&geometry, transcript, self.limits)?;
+        let transcript = TranscriptResources::new(
+            self.profile,
+            &geometry,
+            transcript,
+            self.limits,
+        )?;
         let preflight = OpeningPreflight {
             geometry,
             limits: self.limits,
@@ -73,10 +83,6 @@ impl OpeningPreflight<'_> {
     pub(super) const fn shape_work(&self) -> usize {
         self.bounds.shape
     }
-    pub(super) const fn field_count(&self) -> usize {
-        self.bounds.fields
-    }
-
     pub(super) fn check_storage(
         &self,
         bytes: usize,
@@ -174,6 +180,7 @@ impl ProofBounds {
 
 impl TranscriptResources {
     pub(crate) fn new(
+        profile: PcsProfile,
         geometry: &CandidateGeometry,
         transcript: &Transcript,
         limits: &OpeningLimits,
@@ -204,39 +211,23 @@ impl TranscriptResources {
             .iter()
             .map(|level| level.fold_variables as usize)
             .sum();
-        let context = 243
-            + 56 * geometry.levels().len()
-            + 16 * geometry.packed_elements().ilog2() as usize;
-        let terminal = 8 + 16 * geometry.terminal_elements();
-        let frames = [
-            (context, context + 31, 1),
-            (64, 93, levels),
-            (terminal, terminal + 32, 1),
-        ];
-        let mut observed = 0_u128;
-        let mut frame_work = 0_u128;
-        for (payload, frame, count) in frames {
-            if count == 0 {
-                continue;
-            }
-            if frame > limits.transcript.max_frame_bytes {
-                return Err(PcsTranscriptError::Core(
-                    b_spartan_core::TranscriptError::FrameLimit {
-                        length: frame,
-                        limit: limits.transcript.max_frame_bytes,
-                    },
-                )
-                .into());
-            }
-            observed += (16 * (frame.div_ceil(16) + 1) * count) as u128;
-            frame_work += ((payload + frame) * count) as u128;
-        }
+        let context = TranscriptFrameSize::context(
+            profile,
+            geometry.levels().len(),
+            geometry.packed_elements().ilog2() as usize,
+        )?;
+        let level = TranscriptFrameSize::level()?;
+        let terminal =
+            TranscriptFrameSize::terminal(geometry.terminal_elements())?;
+        let frames = [(&context, 1), (&level, levels), (&terminal, 1)];
+        let (mut observed, frame_work) =
+            frame_accounting(frames, limits.transcript.max_frame_bytes)?;
         let nonfinal = levels.saturating_sub(1);
         if recursive {
             observed += (32 * nonfinal + 16 * (3 * rounds + nonfinal)) as u128;
         }
         let minimum = if recursive {
-            1 + rounds + 2 * nonfinal + 160 * levels
+            1 + rounds + 2 * nonfinal + QUERIES * levels
         } else {
             0
         };
@@ -251,22 +242,30 @@ impl TranscriptResources {
             limits
                 .transcript
                 .max_draws
-                .min(1 + rounds + 2 * nonfinal + 4096 * levels)
+                .min(1 + rounds + 2 * nonfinal + QUERY_ATTEMPTS * levels)
         } else {
             0
         };
         let hash_input = initial as u128 + observed + 32;
-        let work = 32 * observed
+        let work = OBSERVATION_WORK_PER_BYTE as u128 * observed
             + frame_work
-            + levels as u128 * (160 + 4096 * 160 + 25600)
-            + draws as u128 * (64 * (hash_input + 1) + 512);
+            + levels as u128 * QUERY_WORK_BOUND as u128
+            + draws as u128
+                * (DRAW_WORK_PER_BYTE as u128 * (hash_input + 1)
+                    + DRAW_WORK_BASE as u128);
         let query = if recursive {
-            2 * 160 * size_of::<usize>()
+            2 * QUERIES * size_of::<usize>()
         } else {
             0
         };
-        let overlap = (2 * context.max(terminal).max(64)
-            + 2 * (context + 31).max(terminal + 32).max(93)
+        let overlap = (2 * context
+            .payload_bytes()
+            .max(terminal.payload_bytes())
+            .max(level.payload_bytes())
+            + 2 * context
+                .frame_bytes()
+                .max(terminal.frame_bytes())
+                .max(level.frame_bytes())
             + query
             + 32)
             .max(16384);
@@ -276,6 +275,23 @@ impl TranscriptResources {
             work: size(work, CommitmentQuantity::WorkUnits)?,
         })
     }
+}
+
+fn frame_accounting(
+    frames: [(&TranscriptFrameSize, usize); 3],
+    max_frame_bytes: usize,
+) -> Result<(u128, u128), PcsTranscriptError> {
+    let mut observed = 0_u128;
+    let mut work = 0_u128;
+    for (frame, count) in frames {
+        if count == 0 {
+            continue;
+        }
+        frame.check_limit(max_frame_bytes)?;
+        observed += (frame.observed_bytes()? * count) as u128;
+        work += ((frame.payload_bytes() + frame.frame_bytes()) * count) as u128;
+    }
+    Ok((observed, work))
 }
 
 impl OpeningResources {

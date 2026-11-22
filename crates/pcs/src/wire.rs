@@ -178,12 +178,7 @@ pub fn encode_into(
     let preflight = request.preflight(transcript, OpeningOperation::Encode)?;
     check_buffer(writer.buffer_len(), request.caller_memory.live_bytes)?;
     writer.charge_work(preflight.shape_work())?;
-    let (length, _) = inspect(proof, &preflight)?;
-    let work = sum(
-        sum(REQUEST_WORK, preflight.shape_work())?,
-        sum(length, product(preflight.field_count(), 128)?)?,
-    )?;
-    preflight.check_work(work)?;
+    inspect(proof, &preflight)?;
     for (_, value) in header(request) {
         writer.write_u32(value)?;
     }

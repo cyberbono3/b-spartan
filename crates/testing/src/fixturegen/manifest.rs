@@ -4,70 +4,17 @@ use super::{
     model::{CONTRACT_HASH, Case, hex},
     provenance::{Provenance, digest},
 };
-use b_spartan_pcs::{OpeningError, OpeningPart};
+use b_spartan_pcs::OpeningError;
 use std::fmt::Write;
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum Expected {
-    Accept,
-    DirectRoot,
-    DirectValue,
-    Sumcheck,
-    Authentication(usize),
-    Siblings { expected: usize, actual: usize },
-}
+pub(crate) use super::fixture_outcome::Expected;
 
 impl Expected {
-    pub(crate) fn tag(self) -> String {
-        match self {
-            Self::Accept => "accept".into(),
-            Self::DirectRoot => "DirectRoot".into(),
-            Self::DirectValue => "DirectValue".into(),
-            Self::Sumcheck => "Sumcheck:0:0".into(),
-            Self::Authentication(level) => format!("Authentication:{level}"),
-            Self::Siblings { expected, actual } => {
-                format!("Count:Siblings:{expected}:{actual}")
-            }
-        }
-    }
-
-    pub(crate) const fn checkpoint(self, case: Case) -> &'static str {
-        match self {
-            Self::Accept if case.variables() <= 8 => "pcs.direct",
-            Self::Accept => "pcs.terminal",
-            Self::DirectRoot | Self::DirectValue => "pcs.direct",
-            Self::Sumcheck => "pcs.round",
-            Self::Authentication(_) | Self::Siblings { .. } => "pcs.queries",
-        }
-    }
-
     pub(crate) fn check(
         self,
         result: Result<(), OpeningError>,
     ) -> Result<(), GeneratorError> {
-        let matches = match (self, &result) {
-            (Self::Accept, Ok(()))
-            | (Self::DirectRoot, Err(OpeningError::DirectRoot))
-            | (Self::DirectValue, Err(OpeningError::DirectValue))
-            | (
-                Self::Sumcheck,
-                Err(OpeningError::Sumcheck { level: 0, round: 0 }),
-            ) => true,
-            (
-                Self::Authentication(expected),
-                Err(OpeningError::Authentication { level }),
-            ) => expected == *level,
-            (
-                Self::Siblings { expected, actual },
-                Err(OpeningError::Count {
-                    part: OpeningPart::Siblings,
-                    expected: found_expected,
-                    actual: found_actual,
-                }),
-            ) => expected == *found_expected && actual == *found_actual,
-            _ => false,
-        };
-        if matches {
+        if self.matches(&result) {
             Ok(())
         } else {
             match result {
@@ -130,8 +77,8 @@ impl Record {
             self.id(),
             self.case.mode().name(),
             self.suffix.unwrap_or("-"),
-            self.expected.tag(),
-            self.expected.checkpoint(self.case),
+            String::from(self.expected),
+            self.expected.checkpoint(self.case.variables() <= 8),
             self.path,
             self.length,
             hex(&self.hash),
@@ -203,6 +150,7 @@ pub(crate) fn header(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use b_spartan_pcs::OpeningPart;
 
     #[test]
     fn semantic_expectations_distinguish_early_count_and_authentication()
@@ -236,33 +184,68 @@ mod tests {
             Err(GeneratorError::UnexpectedAcceptance { .. })
         ));
         assert_eq!(
-            Expected::Siblings {
+            String::from(Expected::Siblings {
                 expected: 82,
                 actual: 81
-            }
-            .tag(),
+            }),
             "Count:Siblings:82:81"
         );
+        assert_eq!(Expected::Accept.checkpoint(true), "pcs.direct");
+        assert_eq!(Expected::Accept.checkpoint(false), "pcs.terminal");
+        assert_eq!(Expected::Sumcheck.checkpoint(false), "pcs.round");
+        Ok(())
+    }
+
+    #[test]
+    fn serialized_metadata_preserves_scalar_and_recursive_negative_contracts()
+    -> Result<(), GeneratorError> {
+        let mut record = Record {
+            case: Case::new(0, super::super::model::Mode::FullField)?,
+            suffix: None,
+            expected: Expected::Accept,
+            path: "proofs/000.bin".into(),
+            length: 32,
+            hash: [0x11; 32],
+            root: [0x22; 32],
+            point: Vec::new(),
+            value: [0x33; 16],
+        };
+        let mut output = String::new();
+        record.line(&mut output)?;
         assert_eq!(
-            Expected::Accept.checkpoint(Case::new(
-                0,
-                super::super::model::Mode::FullField
-            )?),
-            "pcs.direct"
+            output,
+            concat!(
+                "case\tpcs/opening-v1/n0/full_field\t0\tfull_field\tdirect\t1\t1\t0\t0\t1\t1\t128\t256\t1\t-\t-\taccept\tpcs.direct\tproofs/000.bin\t32\t",
+                "1111111111111111111111111111111111111111111111111111111111111111\t",
+                "2222222222222222222222222222222222222222222222222222222222222222\t",
+                "-\t33333333333333333333333333333333\n",
+            )
         );
+        record.case = Case::new(9, super::super::model::Mode::FullField)?;
+        record.suffix = Some("value-plus-one");
+        record.expected = Expected::Sumcheck;
+        record.path = "proofs/009.bin".into();
+        record.length = 29_280;
+        record.point = vec![[0x44; 16]; 9];
+        output.clear();
+        record.line(&mut output)?;
         assert_eq!(
-            Expected::Accept.checkpoint(Case::new(
-                9,
-                super::super::model::Mode::FullField
-            )?),
-            "pcs.terminal"
-        );
-        assert_eq!(
-            Expected::Sumcheck.checkpoint(Case::new(
-                9,
-                super::super::model::Mode::FullField
-            )?),
-            "pcs.round"
+            output,
+            concat!(
+                "case\tpcs/opening-v1/n9/full_field/value-plus-one\t9\tfull_field\tsmall_recursive\t512\t1\t0\t0\t512\t1\t128\t256\t512\tpcs/opening-v1/n9/full_field\tvalue-plus-one\tSumcheck:0:0\tpcs.round\tproofs/009.bin\t29280\t",
+                "1111111111111111111111111111111111111111111111111111111111111111\t",
+                "2222222222222222222222222222222222222222222222222222222222222222\t",
+                "44444444444444444444444444444444",
+                "44444444444444444444444444444444",
+                "44444444444444444444444444444444",
+                "44444444444444444444444444444444",
+                "44444444444444444444444444444444",
+                "44444444444444444444444444444444",
+                "44444444444444444444444444444444",
+                "44444444444444444444444444444444",
+                "44444444444444444444444444444444",
+                "\t33333333333333333333333333333333\n",
+            )
         );
         Ok(())
     }

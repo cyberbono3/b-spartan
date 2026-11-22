@@ -51,6 +51,15 @@ standalone alternative. It accepts the reviewed strict TSV inventory at
 Existing candidates are never overwritten. Generation and installation require review of the
 source identity, finite limits, independent oracle outputs and complete asset hashes.
 
+Fixture maintenance and PCS verifier tests include the shared caps, metadata lexer and outcome
+schema from `crates/pcs/tests/support/fixture_{data,format,outcome}.rs`. The private checkpoint
+tests include only the cap data. This source sharing adds no library dependency or public API;
+wire, transcript and cryptographic oracle implementations remain independent. These Rust files
+enter the generator's tracked-source manifest when committed. The installed corpus retains its
+original generator revision and hashes until separately reviewed regeneration.
+Generator metadata errors now identify the exact record line and column for missing records
+and fixed-value mismatches; their error categories and accepted inputs are unchanged.
+
 ```sh
 cargo run -p b-spartan-tests --no-default-features --features prover --locked \
     --bin b1_fixturegen -- --help

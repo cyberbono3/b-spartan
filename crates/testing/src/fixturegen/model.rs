@@ -80,32 +80,12 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 pub(crate) fn parse_hex<const N: usize>(
     text: &str,
 ) -> Result<[u8; N], GeneratorError> {
-    if text.len() != N.checked_mul(2).ok_or(GeneratorError::Overflow)? {
-        return Err(GeneratorError::Hex);
-    }
-    let mut bytes = [0; N];
-    for (slot, pair) in bytes.iter_mut().zip(text.as_bytes().as_chunks::<2>().0)
-    {
-        let digit = |b| match b {
-            b'0'..=b'9' => Ok(b - b'0'),
-            b'a'..=b'f' => Ok(b - b'a' + 10),
-            _ => Err(GeneratorError::Hex),
-        };
-        *slot = digit(pair[0])? * 16 + digit(pair[1])?;
-    }
-    Ok(bytes)
+    Ok(super::fixture_format::hex(text)?)
 }
 
 pub(crate) fn decimal(
     text: &str,
     line: usize,
 ) -> Result<usize, GeneratorError> {
-    if text.is_empty()
-        || !text.bytes().all(|b| b.is_ascii_digit())
-        || (text.len() > 1 && text.starts_with('0'))
-    {
-        return Err(GeneratorError::Record { line, column: 0 });
-    }
-    text.parse()
-        .map_err(|source| GeneratorError::Integer { line, source })
+    Ok(super::fixture_format::decimal(text, line)?)
 }

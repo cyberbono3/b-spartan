@@ -258,7 +258,7 @@ fn positive(
         geometry: &geometry,
         root: root.into(),
         claim: &claim,
-        limits: &opening_limits,
+        limits: opening_limits,
     };
     let proof = component::open(state, &request, &mut transcript, &mut budget)?;
     drop(scratch);
@@ -369,7 +369,7 @@ fn verify(
         geometry: &geometry,
         root: record.root.into(),
         claim: &claim,
-        limits: &opening_limits,
+        limits: opening_limits,
     };
     let mut transcript = Transcript::fresh();
     let mut budget = limits.budget();

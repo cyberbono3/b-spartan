@@ -121,6 +121,24 @@ impl CodecBudget {
         self.reserve(count)
     }
 
+    #[expect(
+        clippy::missing_errors_doc,
+        reason = "Contracts are in crates/core/README.md."
+    )]
+    pub fn reserve_capacity<T>(
+        &mut self,
+        output: &mut Vec<T>,
+        count: u64,
+        maximum: u64,
+    ) -> Result<(), CodecError> {
+        let count = self.checked_count(count, maximum)?;
+        if output.capacity() < count {
+            self.charge(CodecResource::Work, count.max(1))?;
+            self.reserve_into(output, count)?;
+        }
+        Ok(())
+    }
+
     fn checked_count(
         &mut self,
         count: u64,
@@ -137,16 +155,24 @@ impl CodecBudget {
     }
 
     fn reserve<T>(&mut self, count: usize) -> Result<Vec<T>, CodecError> {
+        let mut output = Vec::new();
+        self.reserve_into(&mut output, count)?;
+        Ok(output)
+    }
+
+    fn reserve_into<T>(
+        &mut self,
+        output: &mut Vec<T>,
+        count: usize,
+    ) -> Result<(), CodecError> {
         let Some(bytes) = count.checked_mul(size_of::<T>()) else {
             return self.reject(CodecError::SizeOverflow);
         };
         self.charge(CodecResource::Allocation, bytes)?;
-        let mut output = Vec::new();
-        if let Err(source) = output.try_reserve_exact(count) {
+        if let Err(source) = output.try_reserve_exact(count - output.len()) {
             return self.reject(CodecError::Allocation { bytes, source });
         }
-        self.charge_capacity::<T>(output.capacity(), bytes)?;
-        Ok(output)
+        self.charge_capacity::<T>(output.capacity(), bytes)
     }
 
     fn charge_capacity<T>(
@@ -529,6 +555,89 @@ mod tests {
         assert_eq!(empty.len(), 0);
         assert_eq!(budget.remaining.allocation, 32 - 8 * values.capacity());
         assert_eq!(budget.remaining.work, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn capacity_reuse_preserves_values_without_recharging()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut budget = CodecBudget::new(CodecLimits {
+            bytes: 0,
+            allocation: 128,
+            work: 8,
+        });
+        let mut values = vec![7_u64, 11];
+        budget.reserve_capacity(&mut values, 8, 8)?;
+        assert_eq!(values, [7, 11]);
+        let capacity = values.capacity();
+        let pointer = values.as_ptr();
+        let remaining = budget.remaining.allocation;
+        assert_eq!(remaining, 128 - capacity * size_of::<u64>());
+        assert_eq!(budget.remaining.work, 0);
+        budget.reserve_capacity(
+            &mut values,
+            u64::try_from(capacity)?,
+            u64::MAX,
+        )?;
+        assert_eq!(values.as_ptr(), pointer);
+        assert_eq!(values.capacity(), capacity);
+        assert_eq!(values, [7, 11]);
+        assert_eq!(budget.remaining.allocation, remaining);
+        assert_eq!(budget.remaining.work, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn capacity_reuse_validates_limits_and_failed_budgets()
+    -> Result<(), CodecError> {
+        let mut values = vec![7_u64];
+        let mut budget = CodecBudget::new(CodecLimits {
+            bytes: 0,
+            allocation: 0,
+            work: 0,
+        });
+        let mut zero_sized = Vec::<()>::new();
+        budget.reserve_capacity(&mut zero_sized, 3, 3)?;
+        assert!(zero_sized.is_empty());
+        budget.reserve_capacity(&mut values, 0, 0)?;
+        assert!(matches!(
+            budget.reserve_capacity(&mut values, 1, 0),
+            Err(CodecError::CountLimit {
+                count: 1,
+                maximum: 0
+            })
+        ));
+        assert!(matches!(
+            budget.reserve_capacity(&mut values, 0, 0),
+            Err(CodecError::Failed)
+        ));
+        assert_eq!(values, [7]);
+        Ok(())
+    }
+
+    #[test]
+    fn failed_growth_latches_without_changing_existing_values()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut budget = CodecBudget::new(CodecLimits {
+            bytes: 0,
+            allocation: usize::MAX,
+            work: usize::MAX,
+        });
+        let mut values = vec![7_u8];
+        let bytes = isize::MAX as usize + 1;
+        let count = u64::try_from(bytes)?;
+        let pointer = values.as_ptr();
+        assert!(matches!(
+            budget.reserve_capacity(&mut values, count, count),
+            Err(CodecError::Allocation { bytes: actual, .. }) if actual == bytes
+        ));
+        assert_eq!(values, [7]);
+        assert_eq!(values.as_ptr(), pointer);
+        assert_eq!(budget.remaining.allocation, usize::MAX - bytes);
+        assert!(matches!(
+            budget.reserve_capacity(&mut values, 1, 1),
+            Err(CodecError::Failed)
+        ));
         Ok(())
     }
 

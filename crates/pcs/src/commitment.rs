@@ -176,20 +176,12 @@ impl CommitmentScratch {
         elements: usize,
         budget: &mut CodecBudget,
     ) -> Result<(), CommitmentError> {
-        if self.input.capacity() >= elements {
-            return Ok(());
+        let growing = self.input.capacity() < elements;
+        let count = elements as u64;
+        budget.reserve_capacity(&mut self.input, count, count)?;
+        if growing {
+            check_capacity(&self.input, elements)?;
         }
-        budget.charge(CodecResource::Work, elements)?;
-        let bytes =
-            bounded_size(elements as u128 * 16, CommitmentQuantity::PeakBytes)?;
-        budget.charge(CodecResource::Allocation, bytes)?;
-        self.input.try_reserve_exact(elements)?;
-        let excess = bounded_size(
-            (self.input.capacity() - elements) as u128 * 16,
-            CommitmentQuantity::PeakBytes,
-        )?;
-        budget.charge(CodecResource::Allocation, excess)?;
-        check_capacity(&self.input, elements)?;
         Ok(())
     }
 
@@ -280,8 +272,12 @@ impl CommitmentState<'_> {
         if self.retained.root != request.root {
             return Err(OpeningError::StateRoot);
         }
-        let transcript =
-            TranscriptResources::new(&geometry, transcript, request.limits)?;
+        let transcript = TranscriptResources::new(
+            request.profile,
+            &geometry,
+            transcript,
+            request.limits,
+        )?;
         let tree_work = tree_work(self.retained.context);
         check_limit(
             tree_work,

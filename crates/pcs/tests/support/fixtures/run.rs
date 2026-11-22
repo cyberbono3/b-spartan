@@ -186,7 +186,7 @@ fn execute(case: &Case, bytes: &[u8], offsets: Option<&[u8]>) -> TestResult {
         geometry: &geometry,
         root: case.root.into(),
         claim: &claim,
-        limits: &limits,
+        limits,
     };
     let mut transcript = Transcript::fresh();
     let mut budget = caps.budget(if case.expected == Expected::Accept {
@@ -218,7 +218,7 @@ fn execute(case: &Case, bytes: &[u8], offsets: Option<&[u8]>) -> TestResult {
         writer.finish()?;
         assert_eq!(output, bytes, "{}", case.id);
     }
-    if !case.expected.matches(component::verify(
+    if !case.expected.matches(&component::verify(
         &proof,
         &request,
         &mut transcript,

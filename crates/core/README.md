@@ -202,8 +202,9 @@ range unchanged; earlier successful writes remain. Discard partial output after 
 Collection work admits element materialization/traversal; transfer work accounts separately
 for byte processing. Do not charge either operation again in a nested consumer. Additional
 semantic work must be charged explicitly with `charge(CodecResource::Work, amount)` before
-execution. Byte counts are not CPU-cycle measurements. Zero-length operations and zero-sized
-elements still consume work. Limits do not bound caller code that omits these operations.
+execution. Byte counts are not CPU-cycle measurements. Zero-length transfers and collection
+admission still consume work, including for zero-sized elements. Limits do not bound caller code
+that omits these operations.
 
 Allocation charges are cumulative and never released, even after a buffer is dropped or a
 reservation fails. They are not live, peak or retained memory measurements, and exclude allocator
@@ -224,6 +225,16 @@ must also enforce exact expected lengths and semantic invariants when its gramma
 fallibly reserves an empty `Vec<T>`; length is zero and capacity is at least `count`. Initialize
 each element before use and do not grow beyond the admitted count. Do not call `count` separately
 for the same allocation. For additional copies, charge their separate allocation/work.
+
+`CodecBudget::reserve_capacity(&mut Vec<T>, count, maximum)` applies the same count validation
+and reservation accounting to reusable storage. Existing length and values are preserved. If
+capacity already covers `count`, no work or allocation is charged; the failure latch and count
+limit are still checked. This also applies to zero-sized capacity; separately charge any element
+initialization or traversal. Growth charges `max(count,1)` work and the entire replacement capacity,
+including any excess, without refunding earlier allocations. Owners must admit existing capacity
+and the overlap during growth separately. A failed reservation latches the shared budget, including
+when PCS commitment scratch requests it. Discard the attempt after failure; allocated capacity may
+have grown before an excess-capacity charge fails.
 
 `CodecReader::allocate::<T>(count, maximum, minimum_wire_bytes)` additionally checks that
 `count * minimum_wire_bytes` can fit in the remaining input before charging or reserving.

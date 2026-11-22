@@ -1,7 +1,6 @@
 use super::{
     DIMENSIONS, FILE_CAP, FixtureError, MODES, assets::digest, decimal, hex,
 };
-use b_spartan_pcs::{OpeningError, OpeningPart};
 
 pub(super) struct Manifest {
     pub(super) cases: Vec<Case>,
@@ -29,133 +28,9 @@ pub(super) struct Cutset {
     pub(super) coverage: [u8; 32],
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Expected {
-    Accept,
-    DirectRoot,
-    DirectValue,
-    Sumcheck,
-    Authentication(usize),
-    Siblings { expected: usize, actual: usize },
-}
+pub(super) use super::fixture_outcome::Expected;
 
-impl Expected {
-    fn new(text: &str) -> Result<Self, FixtureError> {
-        match text {
-            "accept" => Ok(Self::Accept),
-            "DirectRoot" => Ok(Self::DirectRoot),
-            "DirectValue" => Ok(Self::DirectValue),
-            "Sumcheck:0:0" => Ok(Self::Sumcheck),
-            _ => Self::coordinates(text),
-        }
-    }
-
-    fn coordinates(text: &str) -> Result<Self, FixtureError> {
-        if let Some(level) = text.strip_prefix("Authentication:") {
-            return Ok(Self::Authentication(decimal(level)?));
-        }
-        if let Some(counts) = text.strip_prefix("Count:Siblings:") {
-            let (expected, actual) = counts
-                .split_once(':')
-                .ok_or(FixtureError::Record { line: 0 })?;
-            return Ok(Self::Siblings {
-                expected: decimal(expected)?,
-                actual: decimal(actual)?,
-            });
-        }
-        Err(FixtureError::Record { line: 0 })
-    }
-
-    fn checkpoint(self, variables: usize) -> &'static str {
-        match self {
-            Self::Accept if variables <= 8 => "pcs.direct",
-            Self::Accept => "pcs.terminal",
-            Self::DirectRoot | Self::DirectValue => "pcs.direct",
-            Self::Sumcheck => "pcs.round",
-            Self::Authentication(_) | Self::Siblings { .. } => "pcs.queries",
-        }
-    }
-
-    pub(super) fn matches(self, result: Result<(), OpeningError>) -> bool {
-        match (self, result) {
-            (Self::Accept, Ok(()))
-            | (Self::DirectRoot, Err(OpeningError::DirectRoot))
-            | (Self::DirectValue, Err(OpeningError::DirectValue))
-            | (
-                Self::Sumcheck,
-                Err(OpeningError::Sumcheck { level: 0, round: 0 }),
-            ) => true,
-            (
-                Self::Authentication(expected),
-                Err(OpeningError::Authentication { level }),
-            ) => expected == level,
-            (
-                Self::Siblings { expected, actual },
-                Err(OpeningError::Count {
-                    part: OpeningPart::Siblings,
-                    expected: found_expected,
-                    actual: found_actual,
-                }),
-            ) => expected == found_expected && actual == found_actual,
-            _ => false,
-        }
-    }
-}
-
-struct Records<'a> {
-    lines: std::str::Lines<'a>,
-    number: usize,
-}
-
-impl<'a> Records<'a> {
-    fn new(text: &'a str) -> Result<Self, FixtureError> {
-        if text.len() > FILE_CAP
-            || !text.ends_with('\n')
-            || text.starts_with('\u{feff}')
-            || text.contains('\r')
-        {
-            return Err(FixtureError::Record { line: 0 });
-        }
-        Ok(Self {
-            lines: text.lines(),
-            number: 0,
-        })
-    }
-
-    fn next<const N: usize>(
-        &mut self,
-        key: &str,
-    ) -> Result<[&'a str; N], FixtureError> {
-        self.number += 1;
-        let invalid = || FixtureError::Record { line: self.number };
-        let line = self.lines.next().ok_or_else(invalid)?;
-        if line.len() > 4096 {
-            return Err(invalid());
-        }
-        let mut fields = line.split('\t');
-        let mut row = [""; N];
-        for item in &mut row {
-            *item = fields.next().ok_or_else(invalid)?;
-            if item.is_empty() {
-                return Err(invalid());
-            }
-        }
-        if row.first() != Some(&key) || fields.next().is_some() {
-            return Err(invalid());
-        }
-        Ok(row)
-    }
-
-    fn fixed<const N: usize>(
-        &mut self,
-        expected: [&str; N],
-    ) -> Result<(), FixtureError> {
-        if self.next::<N>(expected[0])? != expected {
-            return Err(FixtureError::Record { line: self.number });
-        }
-        Ok(())
-    }
-}
+type Records<'a> = super::fixture_format::Records<'a, FixtureError>;
 
 impl Manifest {
     pub(super) fn parse(text: &str) -> Result<Self, FixtureError> {
@@ -180,11 +55,7 @@ impl Manifest {
         {
             cuts.push(Cutset::parse(records.next::<7>("cuts")?, case)?);
         }
-        if records.lines.next().is_some() {
-            return Err(FixtureError::Record {
-                line: records.number + 1,
-            });
-        }
+        records.finish()?;
         Ok(Self { cases, cuts })
     }
 }
@@ -266,7 +137,7 @@ impl Case {
             .ok_or(FixtureError::Record { line: 0 })?;
         let parent = format!("pcs/opening-v1/n{n}/{}", row[3]);
         validate_shape(row, n)?;
-        let expected = Expected::new(row[16])?;
+        let expected = Expected::try_from(row[16])?;
         let suffix = row[15];
         let id = if suffix == "-" {
             parent.clone()
@@ -275,7 +146,7 @@ impl Case {
         };
         if row[1] != id
             || row[1].len() > 256
-            || row[17] != expected.checkpoint(n)
+            || row[17] != expected.checkpoint(n <= 8)
         {
             return Err(FixtureError::Context { case: id });
         }
@@ -456,6 +327,7 @@ impl Cutset {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use b_spartan_pcs::{OpeningError, OpeningPart};
 
     #[test]
     fn records_require_exact_canonical_columns_and_line_endings()
@@ -548,20 +420,34 @@ mod tests {
     fn expected_errors_preserve_exact_owner_coordinates()
     -> Result<(), FixtureError> {
         assert!(
-            Expected::new("Sumcheck:0:0")?
-                .matches(Err(OpeningError::Sumcheck { level: 0, round: 0 }))
+            Expected::try_from("Sumcheck:0:0")?
+                .matches(&Err(OpeningError::Sumcheck { level: 0, round: 0 }))
+        );
+        let authentication = Expected::try_from("Authentication:1")?;
+        assert!(
+            authentication
+                .matches(&Err(OpeningError::Authentication { level: 1 }))
         );
         assert!(
-            !Expected::new("Authentication:1")?
-                .matches(Err(OpeningError::Authentication { level: 0 }))
+            !authentication
+                .matches(&Err(OpeningError::Authentication { level: 0 }))
         );
-        assert!(Expected::new("Count:Siblings:7:8")?.matches(Err(
-            OpeningError::Count {
-                part: OpeningPart::Siblings,
-                expected: 7,
-                actual: 8
-            }
-        )));
+        let siblings = Expected::try_from("Count:Siblings:7:8")?;
+        assert!(siblings.matches(&Err(OpeningError::Count {
+            part: OpeningPart::Siblings,
+            expected: 7,
+            actual: 8,
+        })));
+        assert!(!siblings.matches(&Err(OpeningError::Count {
+            part: OpeningPart::Siblings,
+            expected: 6,
+            actual: 8,
+        })));
+        assert!(!siblings.matches(&Err(OpeningError::Count {
+            part: OpeningPart::Siblings,
+            expected: 7,
+            actual: 9,
+        })));
         for invalid in [
             "Sumcheck:0:1",
             "Authentication:01",
@@ -569,7 +455,7 @@ mod tests {
             "unknown",
         ] {
             assert!(matches!(
-                Expected::new(invalid),
+                Expected::try_from(invalid).map_err(FixtureError::from),
                 Err(FixtureError::Record { .. })
             ));
         }

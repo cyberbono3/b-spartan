@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added shared budget accounting for reusable vector capacity; PCS reservation failures now
+  persist in the caller's budget. ([#24](https://github.com/cyberbono3/b-spartan/pull/24))
 - [BREAKING] Added bounded PCS component bytes and a scoped component maintenance interface.
   Commit, open and verify now borrow one caller-owned `CodecBudget`; move former
   `OpeningLimits::cumulative` values to the attempt's budget constructor and supply caller-memory

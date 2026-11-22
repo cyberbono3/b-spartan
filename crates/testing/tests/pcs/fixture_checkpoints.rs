@@ -3,6 +3,10 @@ use sha2::{Digest, Sha256};
 
 use super::*;
 
+mod fixture_data {
+    include!("../../../pcs/tests/support/fixture_data.rs");
+}
+
 const MANIFEST: &str =
     include_str!("../../../pcs/tests/fixtures/opening-v1/manifest.tsv");
 const MANIFEST_HASH: &str =
@@ -135,7 +139,6 @@ fn field(text: &str) -> TestResult<BinaryField128> {
 fn accepted(variables: u32) -> TestResult<(Case, Replay)> {
     let limits = fixture_limits();
     let case = Fixture::selected(variables)?.load(&limits)?;
-    case.check(&limits)?;
     let replay = replay(&case, &limits)?;
     assert_eq!(replay.levels.len(), case.geometry.levels().len());
     for checkpoint in &replay.levels {
@@ -146,31 +149,35 @@ fn accepted(variables: u32) -> TestResult<(Case, Replay)> {
 }
 
 fn fixture_limits() -> TestOpeningLimits {
+    let caps = &fixture_data::FIXTURE_CAPS[5];
+    let commitment = &caps.opening.commitment;
+    let geometry = &commitment.geometry;
+    let transcript = &caps.opening.transcript;
     TestOpeningLimits {
         owner: super::super::OpeningLimits {
             commitment: crate::CommitmentLimits {
                 geometry: crate::GeometryLimits {
-                    max_packed_elements: 1 << 17,
-                    max_row_width: 256,
-                    max_encoded_rows: 2048,
-                    max_tree_depth: 11,
-                    max_allocation_bytes: 11_497_136,
-                    max_work_units: 709_305,
+                    max_packed_elements: geometry.max_packed_elements,
+                    max_row_width: geometry.max_row_width,
+                    max_encoded_rows: geometry.max_encoded_rows,
+                    max_tree_depth: geometry.max_tree_depth,
+                    max_allocation_bytes: geometry.max_allocation_bytes,
+                    max_work_units: geometry.max_work_units,
                 },
-                max_peak_bytes: 53_489_968,
-                max_retained_bytes: 37_606_032,
-                max_work_units: 10_120_902_831,
+                max_peak_bytes: commitment.max_peak_bytes,
+                max_retained_bytes: commitment.max_retained_bytes,
+                max_work_units: commitment.max_work_units,
             },
             transcript: TranscriptLimits {
-                max_frame_bytes: 4_136,
-                max_buffer_bytes: 41_456,
-                max_draws: 8_204,
+                max_frame_bytes: transcript.max_frame_bytes,
+                max_buffer_bytes: transcript.max_buffer_bytes,
+                max_draws: transcript.max_draws,
             },
         },
         cumulative: b_spartan_core::CodecLimits {
-            bytes: 909_408,
-            allocation: 92_611_484,
-            work: 14_264_743_721,
+            bytes: caps.codec.bytes,
+            allocation: caps.codec.allocation,
+            work: caps.codec.work,
         },
     }
 }
@@ -197,67 +204,17 @@ fn fixture_shape(variables: u32) -> TestResult<PackedShape> {
 
 fn query_association(variables: u32) -> TestResult {
     let (case, replay) = accepted(variables)?;
-    let proof = &case.recursive()?.levels[0];
-    let geometry = &case.geometry.levels()[0];
-    let queries = &replay.levels[0].queries;
-    authenticate(0, case.root, proof, geometry, queries)?;
-    let changed = changed_queries(queries, geometry)?;
-    assert_eq!(changed.len(), 160);
-    assert_ne!(&changed, queries);
-    assert!(changed.windows(2).all(|pair| pair[0] < pair[1]));
-    assert!(changed.iter().all(|&index| index < geometry.encoded_rows));
-    assert_eq!(
-        sibling_count(&changed, geometry.tree_depth)?,
-        sibling_count(queries, geometry.tree_depth)?
-    );
-    assert!(matches!(
-        authenticate(0, case.root, proof, geometry, &changed),
-        Err(OpeningError::Authentication { level: 0 })
-    ));
-    Ok(())
+    assert_query_association_rejects_changed_indices(&case, &replay)
 }
 
 fn final_row(variables: u32) -> TestResult {
     let (case, replay) = accepted(variables)?;
-    let proof = case.recursive()?;
-    let last = proof.levels.len() - 1;
-    let checkpoint = &replay.levels[last];
-    let mut terminal = proof.terminal.clone();
-    terminal[0] = terminal[0].add(&native(1));
-    let compensating_claim = replay.functional.inner(&terminal)?;
-    verify_residual(&replay.functional, &terminal, compensating_claim)?;
-    assert!(matches!(
-        final_rows(
-            &proof.levels[last].rows,
-            &checkpoint.queries,
-            &checkpoint.challenges,
-            &terminal
-        ),
-        Err(OpeningError::FinalRow { query }) if query == checkpoint.queries[0]
-    ));
-    Ok(())
+    assert_final_row_rejects_compensated_terminal(&case, &replay)
 }
 
 fn residual(variables: u32) -> TestResult {
     let (case, replay) = accepted(variables)?;
-    let proof = case.recursive()?;
-    let last = proof.levels.len() - 1;
-    let checkpoint = &replay.levels[last];
-    final_rows(
-        &proof.levels[last].rows,
-        &checkpoint.queries,
-        &checkpoint.challenges,
-        &proof.terminal,
-    )?;
-    assert!(matches!(
-        verify_residual(
-            &replay.functional,
-            &proof.terminal,
-            replay.claim.add(&native(1))
-        ),
-        Err(OpeningError::Residual)
-    ));
-    Ok(())
+    assert_residual_rejects_changed_claim(&case, &replay)
 }
 
 #[test]

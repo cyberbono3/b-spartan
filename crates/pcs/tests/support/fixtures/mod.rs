@@ -1,6 +1,12 @@
 mod assets;
 mod caps;
 mod cuts;
+#[path = "../fixture_data.rs"]
+mod fixture_data;
+#[path = "../fixture_format.rs"]
+mod fixture_format;
+#[path = "../fixture_outcome.rs"]
+mod fixture_outcome;
 mod manifest;
 mod run;
 
@@ -46,35 +52,28 @@ enum FixtureError {
     Overflow,
 }
 
-fn decimal(text: &str) -> Result<usize, FixtureError> {
-    if text.is_empty()
-        || !text.bytes().all(|byte| byte.is_ascii_digit())
-        || (text.len() > 1 && text.starts_with('0'))
-    {
-        return Err(FixtureError::Record { line: 0 });
+impl From<fixture_format::MetadataError> for FixtureError {
+    fn from(error: fixture_format::MetadataError) -> Self {
+        match error {
+            fixture_format::MetadataError::Size { line, .. }
+            | fixture_format::MetadataError::Record { line, .. } => {
+                Self::Record { line }
+            }
+            fixture_format::MetadataError::Integer { source, .. } => {
+                Self::Integer(source)
+            }
+            fixture_format::MetadataError::Hex => Self::Hex,
+            fixture_format::MetadataError::Overflow => Self::Overflow,
+        }
     }
-    Ok(text.parse()?)
+}
+
+fn decimal(text: &str) -> Result<usize, FixtureError> {
+    Ok(fixture_format::decimal(text, 0)?)
 }
 
 fn hex<const N: usize>(text: &str) -> Result<[u8; N], FixtureError> {
-    if text.len() != N.checked_mul(2).ok_or(FixtureError::Overflow)? {
-        return Err(FixtureError::Hex);
-    }
-    let mut output = [0; N];
-    for (slot, pair) in
-        output.iter_mut().zip(text.as_bytes().as_chunks::<2>().0)
-    {
-        *slot = nibble(pair[0])? * 16 + nibble(pair[1])?;
-    }
-    Ok(output)
-}
-
-fn nibble(byte: u8) -> Result<u8, FixtureError> {
-    match byte {
-        b'0'..=b'9' => Ok(byte - b'0'),
-        b'a'..=b'f' => Ok(byte - b'a' + 10),
-        _ => Err(FixtureError::Hex),
-    }
+    Ok(fixture_format::hex(text)?)
 }
 
 #[cfg(test)]

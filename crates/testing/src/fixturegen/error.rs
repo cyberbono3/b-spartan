@@ -101,3 +101,23 @@ pub(crate) enum OracleCheckpoint {
     Authentication,
     Terminal,
 }
+
+impl From<super::fixture_format::MetadataError> for GeneratorError {
+    fn from(error: super::fixture_format::MetadataError) -> Self {
+        match error {
+            super::fixture_format::MetadataError::Size {
+                actual,
+                maximum,
+                ..
+            } => Self::Size { actual, maximum },
+            super::fixture_format::MetadataError::Record { line, column } => {
+                Self::Record { line, column }
+            }
+            super::fixture_format::MetadataError::Integer { line, source } => {
+                Self::Integer { line, source }
+            }
+            super::fixture_format::MetadataError::Hex => Self::Hex,
+            super::fixture_format::MetadataError::Overflow => Self::Overflow,
+        }
+    }
+}
