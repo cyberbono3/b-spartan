@@ -4,33 +4,20 @@ use ligerito_binary_fields::BinaryFieldElement;
 
 use super::{BinaryElem128, BinaryField128, Ghash128, NativeValue, TowerLevel};
 
-type TestResult = Result<(), Box<dyn Error>>;
+mod basis {
+    include!("../../../core/tests/support/basis.rs");
+}
 
-const BASIS_FIXTURE: &str =
-    include_str!("../../../core/tests/fixtures/tower-ghash-v1.tsv");
+type TestResult = Result<(), Box<dyn Error>>;
 
 #[test]
 fn native_values_match_every_frozen_tower_basis_vector() -> TestResult {
-    assert!(BASIS_FIXTURE.len() <= 16 * 1024);
-    let mut lines = BASIS_FIXTURE.lines();
-    assert_eq!(
-        lines.next(),
-        Some("tower-ghash-v1\tindex,tower_le,p3_typed_be,ghash_le")
-    );
-    assert_eq!(lines.clone().count(), 128);
-    for (index, line) in lines.enumerate() {
-        assert_eq!(line.split('\t').count(), 4);
-        let mut columns = [""; 4];
-        for (column, value) in columns.iter_mut().zip(line.split('\t')) {
-            *column = value;
-        }
-        assert_eq!(columns[0].parse::<usize>()?, index);
-        let tower_bytes = u128::from_str_radix(columns[1], 16)?.to_be_bytes();
-        let native_bytes = u128::from_str_radix(columns[3], 16)?.to_be_bytes();
-        let tower = BinaryField128::from_le_bytes(tower_bytes);
-        assert_eq!(tower.to_repr(), 1_u128 << index);
+    for vector in basis::basis_vectors()? {
+        let tower = BinaryField128::from_le_bytes(vector.tower);
+        assert_eq!(tower.to_repr(), 1_u128 << vector.index);
+        assert_eq!(tower.to_repr().to_be_bytes(), vector.typed);
         let native = BinaryElem128::from(NativeValue::from(tower));
-        assert_eq!(native.poly().value().to_le_bytes(), native_bytes);
+        assert_eq!(native.poly().value().to_le_bytes(), vector.ghash);
     }
     Ok(())
 }

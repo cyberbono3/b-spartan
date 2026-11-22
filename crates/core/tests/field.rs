@@ -5,9 +5,13 @@ use p3_binary_field::{Ghash128, TowerLevel};
 use p3_challenger::fs::TranscriptField;
 use p3_field::{Field, PrimeCharacteristicRing};
 
+#[path = "support/basis.rs"]
+mod basis;
+
+use basis::basis_vectors;
+
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
-const BASIS_FIXTURE: &str = include_str!("fixtures/tower-ghash-v1.tsv");
 const GENERATOR_IMAGES: [u128; 7] = [
     0x295a_c0b1_f473_1af9_676a_ac9f_a4b2_0b08,
     0x7959_d70c_e1ee_6942_53b8_5b64_02b1_e849,
@@ -17,51 +21,6 @@ const GENERATOR_IMAGES: [u128; 7] = [
     0x496c_b27f_a3eb_e728_9596_0776_ef42_f90b,
     0x9cfc_a256_33f9_993f_4e1f_5110_70b2_3e78,
 ];
-
-struct BasisVector {
-    index: usize,
-    tower: [u8; 16],
-    typed: [u8; 16],
-    ghash: [u8; 16],
-}
-
-fn parse_basis_vector(line: &str) -> TestResult<BasisVector> {
-    assert_eq!(line.split('\t').count(), 4);
-    let mut fields = [""; 4];
-    for (slot, value) in fields.iter_mut().zip(line.split('\t')) {
-        *slot = value;
-    }
-    for value in &fields[1..] {
-        assert_eq!(value.len(), 32);
-        for byte in value.bytes() {
-            assert!(byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
-        }
-    }
-    Ok(BasisVector {
-        index: fields[0].parse()?,
-        tower: u128::from_str_radix(fields[1], 16)?.to_be_bytes(),
-        typed: u128::from_str_radix(fields[2], 16)?.to_be_bytes(),
-        ghash: u128::from_str_radix(fields[3], 16)?.to_be_bytes(),
-    })
-}
-
-fn basis_vectors() -> TestResult<Vec<BasisVector>> {
-    assert!(BASIS_FIXTURE.len() <= 16 * 1024);
-    let mut lines = BASIS_FIXTURE.lines();
-    assert_eq!(
-        lines.next(),
-        Some("tower-ghash-v1\tindex,tower_le,p3_typed_be,ghash_le")
-    );
-    assert_eq!(lines.clone().count(), 128);
-    let mut vectors = Vec::new();
-    vectors.try_reserve_exact(128)?;
-    for (index, line) in lines.enumerate() {
-        let vector = parse_basis_vector(line)?;
-        assert_eq!(vector.index, index);
-        vectors.push(vector);
-    }
-    Ok(vectors)
-}
 
 fn polynomial_product(a: u128, b: u128) -> u128 {
     let mut product = [0_u128; 2];
