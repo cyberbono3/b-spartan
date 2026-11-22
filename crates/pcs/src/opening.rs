@@ -434,7 +434,7 @@ fn verify_rounds(
     challenges.try_reserve_exact(rounds.len())?;
     for (round, &coefficients) in rounds.iter().enumerate() {
         let challenge = advance_round(
-            RoundPosition { level, round },
+            &RoundPosition { level, round },
             coefficients,
             claim,
             functional,
@@ -445,14 +445,13 @@ fn verify_rounds(
     Ok(challenges)
 }
 
-#[derive(Clone, Copy)]
 struct RoundPosition {
     level: usize,
     round: usize,
 }
 
 fn advance_round(
-    position: RoundPosition,
+    position: &RoundPosition,
     coefficients: (BinaryElem128, BinaryElem128, BinaryElem128),
     claim: &mut BinaryElem128,
     functional: &mut FactoredFunctional,

@@ -1318,3 +1318,99 @@ fn verifier_exact_cumulative_caps_pass_and_one_below_fails_by_resource()
     }
     Ok(())
 }
+
+#[test]
+fn ordering_swapped_round_claims_preserve_initial_sum() -> TestResult {
+    let limits = limits();
+    let mut case = Case::new(10, DataMode::FullField, &limits)?;
+    let original = case.recursive()?.levels[0].rounds[0];
+    assert_ne!(original.0, original.1);
+    let initial_sum = original.0.add(&original.1);
+    case.recursive_mut()?.levels[0].rounds[0] =
+        (original.1, original.0, original.2);
+    case.proof.validate_shape(&case.geometry)?;
+    let swapped = case.recursive()?.levels[0].rounds[0];
+    assert_eq!(swapped.0.add(&swapped.1), initial_sum);
+    assert!(matches!(
+        opening_error(&case, &limits)?,
+        OpeningError::Sumcheck { level: 0, round: 1 }
+    ));
+    Ok(())
+}
+
+#[test]
+fn ordering_swapped_round_stages_reject() -> TestResult {
+    let limits = limits();
+    let mut case = Case::new(10, DataMode::FullField, &limits)?;
+    let rounds = &mut case.recursive_mut()?.levels[0].rounds;
+    assert_ne!(rounds[0], rounds[1]);
+    rounds.swap(0, 1);
+    case.proof.validate_shape(&case.geometry)?;
+    assert!(matches!(
+        opening_error(&case, &limits)?,
+        OpeningError::Sumcheck { level: 0, round: 0 }
+    ));
+    Ok(())
+}
+
+enum InitialOrder {
+    LevelBeforeContext,
+    CoefficientBeforeContext,
+}
+
+fn assert_reordered_initialization_rejected(order: &InitialOrder) -> TestResult {
+    let limits = limits();
+    let case = Case::new(9, DataMode::FullField, &limits)?;
+    let claim = case.claim()?;
+    let request = case.request(&claim, &limits);
+    request.validate()?;
+    case.proof.validate_shape(&case.geometry)?;
+    let rounds = &case.recursive()?.levels[0].rounds;
+    let accepted_sum = rounds[0].0.add(&rounds[0].1);
+    assert_ne!(accepted_sum, native(0));
+    assert_ne!(request.value(), native(0));
+    let mut core = Transcript::fresh();
+    let mut budget = limits.budget();
+    let mut transcript =
+        PcsTranscript::new(&mut core, &mut budget, &limits.transcript)?;
+    let alpha = match order {
+        InitialOrder::LevelBeforeContext => {
+            transcript.level(0, &case.geometry.levels()[0])?;
+            transcript.context(&request)?;
+            transcript.challenge()?
+        }
+        InitialOrder::CoefficientBeforeContext => {
+            let alpha = transcript.challenge()?;
+            transcript.context(&request)?;
+            transcript.level(0, &case.geometry.levels()[0])?;
+            alpha
+        }
+    };
+    let mut functional =
+        FactoredFunctional::equality(&request.point()?, alpha)?;
+    let mut running = alpha.mul(&request.value());
+    assert_ne!(running, accepted_sum);
+    assert!(matches!(
+        verify_rounds(
+            0,
+            rounds,
+            &mut running,
+            &mut functional,
+            &mut transcript
+        ),
+        Err(OpeningError::Sumcheck { level: 0, round: 0 })
+    ));
+    Ok(())
+}
+
+#[test]
+fn ordering_level_before_context_rejects() -> TestResult {
+    assert_reordered_initialization_rejected(&InitialOrder::LevelBeforeContext)
+}
+
+#[test]
+fn ordering_coefficient_before_context_rejects() -> TestResult {
+    assert_reordered_initialization_rejected(
+        &InitialOrder::CoefficientBeforeContext,
+    )
+}
