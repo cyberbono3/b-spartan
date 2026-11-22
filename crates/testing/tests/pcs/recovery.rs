@@ -187,7 +187,7 @@ fn every_used_open_callback_family_aborts_at_first_and_last_calls() -> TestResul
         );
         attempts += 1;
     }
-    assert_eq!(attempts, 14);
+    assert_eq!(attempts, 11);
     Ok(())
 }
 
