@@ -37,6 +37,11 @@ query schedule and include 511 native unit encodings, four independent direct-ro
 checks and cover typed callback failures, current limits and fresh/reused recovery. These
 component results do not approve application profiles or establish composed security.
 
+Nine private checks load the installed full-field opening fixtures at dimensions 9, 16 and 17.
+Each accepts the canonical decoded proof before separately testing query association, the final
+row relation and the residual identity. They reuse the canonical owner implementation and its
+replay helpers; their scope remains distinct from the public verifier fixture suite.
+
 The prover-gated `b1_fixturegen` binary maintains PCS opening fixtures through the actual PCS
 component API. Its only generation options are `--input PATH --output PATH`; `--help` is a
 standalone alternative. It accepts the reviewed strict TSV inventory at

@@ -24,6 +24,10 @@ mod opening {
         pub(crate) mod continuation {
             include!("pcs/continuation.rs");
         }
+
+        mod fixture_checkpoints {
+            include!("pcs/fixture_checkpoints.rs");
+        }
     }
 }
 
