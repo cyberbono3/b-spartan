@@ -431,3 +431,46 @@ fn selected_binary_sampler_accepts_a_zero_byte_stream() -> TestResult {
     assert_eq!(CanSample::<Field>::sample(&mut sampler), Field::ZERO);
     Ok(())
 }
+
+#[test]
+fn allocation_queries_preserve_independent_challenge_vectors() -> TestResult {
+    let mut transcript = Transcript::fresh();
+    for (additional, bound) in [(0, 224), (16, 272), (32, 320), (4096, 12_512)]
+    {
+        assert_eq!(transcript.allocation_bound(additional)?, bound);
+    }
+    assert!(matches!(
+        transcript.allocation_bound(usize::MAX),
+        Err(TranscriptError::AccountingOverflow)
+    ));
+    assert_eq!(
+        CanSample::<Field>::sample_array::<3>(&mut transcript),
+        expected_challenges(&initial_observations())
+    );
+    assert_eq!(transcript.allocation_bound(0)?, 224);
+    assert_eq!(transcript.allocation_bound(16)?, 224);
+    assert_eq!(transcript.allocation_bound(32)?, 224);
+    assert_eq!(transcript.allocation_bound(48)?, 272);
+    Ok(())
+}
+
+#[test]
+fn allocation_bound_keeps_inherited_capacity_after_a_flush() -> TestResult {
+    let mut transcript = Transcript::fresh();
+    let digest = [0x35; 32];
+    let mut observations = initial_observations();
+    for _ in 0..256 {
+        transcript.observe(Hash::<Field, u8, 32>::from(digest));
+        observations.extend(digest);
+    }
+    let before = transcript.allocation_bound(0)?;
+    assert_eq!(before, 24_800);
+    assert_eq!(transcript.allocation_bound(32)?, 24_896);
+    assert_eq!(
+        CanSample::<Field>::sample_array::<3>(&mut transcript),
+        expected_challenges(&observations)
+    );
+    assert_eq!(transcript.allocation_bound(0)?, before);
+    assert_eq!(transcript.allocation_bound(32)?, before);
+    Ok(())
+}

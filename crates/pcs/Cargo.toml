@@ -9,7 +9,7 @@ autotests = false
 
 [features]
 default = []
-prover = ["ligerito/prover", "dep:p3-binary-field"]
+prover = ["ligerito/prover"]
 
 [dependencies]
 b-spartan-core.workspace = true
@@ -18,7 +18,9 @@ ligerito.workspace = true
 ligerito-binary-fields.workspace = true
 ligerito-reed-solomon.workspace = true
 ligerito-merkle.workspace = true
-p3-binary-field = { workspace = true, optional = true }
+p3-binary-field.workspace = true
+p3-challenger.workspace = true
+p3-symmetric.workspace = true
 
 [[test]]
 name = "params"

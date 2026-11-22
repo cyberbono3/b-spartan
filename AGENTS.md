@@ -18,8 +18,8 @@ PCS supplies checked candidate O2 geometry, event counts, fail-closed profile ad
 a prover-gated native commitment/retained-state component;
 Testing runs PCS component controls; protocol remains a scaffold. CLI, protocol operations and
 benchmarks below remain planned.
-Local proving features enable that commitment component. Arbitrary-point openings and native
-proof verification remain unimplemented; normal profile admission stays closed.
+Local proving features enable commitment and consuming arbitrary-point opening components.
+Native proof verification has a local component implementation; normal profile admission stays closed.
 Dependency compilation and field tests do not establish composed protocol correctness.
 
 Preserve these distinctions when describing decisions:
