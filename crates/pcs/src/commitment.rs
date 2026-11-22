@@ -1,4 +1,3 @@
-use std::collections::TryReserveError;
 use std::mem::{align_of, size_of};
 
 use b_spartan_core::BinaryField128;
@@ -7,21 +6,20 @@ use ligerito::ligero::ligero_commit;
 use ligerito_binary_fields::BinaryElem128;
 use ligerito_merkle::Hash;
 use ligerito_reed_solomon::ReedSolomon;
-use thiserror::Error;
 
 use crate::field::NativeValue;
-use crate::{
-    AdmissionError, CandidateGeometry, GeometryLimits, ParameterError,
-    PcsProfile,
+use crate::opening::{
+    OpeningError, OpeningProof, OpeningRequest, OpeningResources,
 };
-
-/// Current limits for one PCS commitment operation and its eligible scratch.
-pub struct CommitmentLimits {
-    pub geometry: GeometryLimits,
-    pub max_peak_bytes: usize,
-    pub max_retained_bytes: usize,
-    pub max_work_units: usize,
-}
+use crate::resources::{
+    CommitmentContext, CommitmentResources, bounded_size, check_layout,
+    check_limit, retained_field_bytes,
+};
+use crate::transcript::PcsTranscript;
+use crate::{
+    CandidateGeometry, CommitmentError, CommitmentLimits, CommitmentQuantity,
+    CommitmentRoot, PcsProfile,
+};
 
 /// Caller-owned candidate geometry, table, profile and current limits.
 #[derive(Clone, Copy)]
@@ -30,138 +28,6 @@ pub struct CommitmentRequest<'a> {
     pub geometry: &'a CandidateGeometry,
     pub table: &'a [BinaryField128],
     pub limits: &'a CommitmentLimits,
-}
-
-/// The native storage or structural work budget involved in a failure.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CommitmentQuantity {
-    PeakBytes,
-    RetainedBytes,
-    WorkUnits,
-}
-
-/// Commitment policy, compatibility, resource and allocation failures.
-#[derive(Debug, Error)]
-pub enum CommitmentError {
-    #[error(transparent)]
-    Admission(#[from] AdmissionError),
-    #[error(transparent)]
-    Parameters(#[from] ParameterError),
-    #[error("table length {actual} differs from expected {expected}")]
-    TableLength { expected: usize, actual: usize },
-    #[error("scratch and commitment contexts differ")]
-    ContextMismatch,
-    #[error("the native memory layout is unsupported")]
-    UnsupportedLayout,
-    #[error("{quantity:?} does not fit the supported allocation size")]
-    SizeOverflow { quantity: CommitmentQuantity },
-    #[error("{quantity:?} {actual} exceeds current limit {limit}")]
-    LimitExceeded {
-        quantity: CommitmentQuantity,
-        actual: usize,
-        limit: usize,
-    },
-    #[error("native input reservation failed")]
-    Allocation(#[from] TryReserveError),
-    #[error("native commitment construction returned no root")]
-    MissingRoot,
-}
-
-/// The original native 32-byte commitment, without profile approval.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CommitmentRoot([u8; 32]);
-
-impl From<CommitmentRoot> for [u8; 32] {
-    fn from(root: CommitmentRoot) -> Self {
-        root.0
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct CommitmentContext {
-    profile: PcsProfile,
-    elements: usize,
-    rows: usize,
-    columns: usize,
-    encoded_rows: usize,
-}
-
-impl CommitmentContext {
-    fn new(profile: PcsProfile, geometry: &CandidateGeometry) -> Self {
-        let level = &geometry.levels()[0];
-        Self {
-            profile,
-            elements: geometry.packed_elements(),
-            rows: level.row_count,
-            columns: level.row_width,
-            encoded_rows: level.encoded_rows,
-        }
-    }
-}
-
-struct CommitmentResources {
-    peak_bytes: usize,
-    retained_bytes: usize,
-    work_units: usize,
-}
-
-impl CommitmentResources {
-    fn new(
-        context: CommitmentContext,
-        capacity: usize,
-    ) -> Result<Self, CommitmentError> {
-        let elements = context.elements as u128;
-        let rows = context.rows as u128;
-        let encoded_rows = context.encoded_rows as u128;
-        let columns = context.columns as u128;
-        let depth = u128::from(context.encoded_rows.ilog2());
-        let fields = size_of::<BinaryElem128>() as u128;
-        let hashes = size_of::<Hash>() as u128;
-        let retained = retained_field_bytes(context, capacity)
-            + (2 * encoded_rows + 4) * hashes
-            + (depth + 1) * size_of::<Vec<Hash>>() as u128;
-        let encoder = (3 * encoded_rows + rows + 2 * depth + 1) * fields;
-        let row_hashing =
-            encoded_rows * hashes + encoded_rows.min(256) * columns * fields;
-        let work = 128 * elements
-            + 16 * encoded_rows * (columns + 1) * (depth + 1)
-            + 4096 * (depth + 1) * (depth + 1)
-            + 16 * 4 * elements
-            + 64 * (2 * encoded_rows - 1);
-        Ok(Self {
-            peak_bytes: bounded_size(
-                retained + encoder + row_hashing,
-                CommitmentQuantity::PeakBytes,
-            )?,
-            retained_bytes: bounded_size(
-                retained,
-                CommitmentQuantity::RetainedBytes,
-            )?,
-            work_units: usize::try_from(work).map_err(|_| {
-                CommitmentError::SizeOverflow {
-                    quantity: CommitmentQuantity::WorkUnits,
-                }
-            })?,
-        })
-    }
-
-    fn check(&self, limits: &CommitmentLimits) -> Result<(), CommitmentError> {
-        check_limit(
-            self.peak_bytes,
-            limits.max_peak_bytes,
-            CommitmentQuantity::PeakBytes,
-        )?;
-        check_limit(
-            self.retained_bytes,
-            limits.max_retained_bytes,
-            CommitmentQuantity::RetainedBytes,
-        )?;
-        check_limit(
-            self.work_units,
-            limits.max_work_units,
-            CommitmentQuantity::WorkUnits,
-        )
-    }
 }
 
 /// Eligible native input capacity, separate from every live commitment state.
@@ -245,7 +111,7 @@ impl CommitmentScratch {
         let encoder = ReedSolomon::new(context.rows, context.encoded_rows);
         let witness =
             ligero_commit(&self.input, context.rows, context.columns, &encoder);
-        let root = CommitmentRoot(
+        let root = CommitmentRoot::from(
             witness
                 .tree
                 .get_root()
@@ -316,6 +182,70 @@ impl CommitmentState<'_> {
         clippy::missing_errors_doc,
         reason = "Contracts are in crates/pcs/README.md."
     )]
+    pub fn open(
+        self,
+        request: &OpeningRequest<'_>,
+        transcript: &mut b_spartan_core::Transcript,
+    ) -> Result<OpeningProof, OpeningError> {
+        request.profile.check_admission()?;
+        self.open_component(request, transcript)
+    }
+
+    fn open_component(
+        self,
+        request: &OpeningRequest<'_>,
+        transcript: &mut b_spartan_core::Transcript,
+    ) -> Result<OpeningProof, OpeningError> {
+        let mut budget = request.limits.budget();
+        let mut transcript = PcsTranscript::new(
+            transcript,
+            &mut budget,
+            &request.limits.transcript,
+        )?;
+        self.open_inner(request, &mut transcript)
+    }
+
+    fn open_inner(
+        mut self,
+        request: &OpeningRequest<'_>,
+        transcript: &mut PcsTranscript<'_>,
+    ) -> Result<OpeningProof, OpeningError> {
+        let geometry = request.validate()?;
+        if self.retained.context
+            != CommitmentContext::new(request.profile, &geometry)
+        {
+            return Err(CommitmentError::ContextMismatch.into());
+        }
+        if self.retained.root != request.root {
+            return Err(OpeningError::StateRoot);
+        }
+        check_limit(
+            2 * self.retained.witness.tree.layers.len() + 2,
+            request.limits.commitment.max_work_units,
+            CommitmentQuantity::WorkUnits,
+        )?;
+        let retained = retained_bytes(
+            self.retained.context,
+            self.retained.input.capacity(),
+            &self.retained.witness,
+        )?;
+        OpeningResources::new(&geometry, true, retained)?
+            .check(request.limits, transcript)?;
+        let mut input = self.retained.input;
+        let result = crate::opening::prove(
+            &mut input,
+            self.retained.witness,
+            request,
+            transcript,
+        );
+        self.lease.released_input = Some(input);
+        result
+    }
+
+    #[expect(
+        clippy::missing_errors_doc,
+        reason = "Contracts are in crates/pcs/README.md."
+    )]
     pub fn release(
         mut self,
         limits: &CommitmentLimits,
@@ -352,11 +282,6 @@ impl CommitmentState<'_> {
     }
 }
 
-fn retained_field_bytes(context: CommitmentContext, capacity: usize) -> u128 {
-    (capacity as u128 + 4 * context.elements as u128)
-        * size_of::<BinaryElem128>() as u128
-}
-
 fn retained_bytes(
     context: CommitmentContext,
     capacity: usize,
@@ -372,42 +297,4 @@ fn retained_bytes(
         + witness.tree.layers.capacity() as u128
             * size_of::<Vec<Hash>>() as u128;
     bounded_size(field_bytes + tree_bytes, CommitmentQuantity::RetainedBytes)
-}
-
-fn bounded_size(
-    value: u128,
-    quantity: CommitmentQuantity,
-) -> Result<usize, CommitmentError> {
-    let value = usize::try_from(value)
-        .map_err(|_| CommitmentError::SizeOverflow { quantity })?;
-    if value > isize::MAX as usize {
-        return Err(CommitmentError::SizeOverflow { quantity });
-    }
-    Ok(value)
-}
-
-fn check_limit(
-    actual: usize,
-    limit: usize,
-    quantity: CommitmentQuantity,
-) -> Result<(), CommitmentError> {
-    if actual > limit {
-        return Err(CommitmentError::LimitExceeded {
-            quantity,
-            actual,
-            limit,
-        });
-    }
-    Ok(())
-}
-
-fn check_layout(
-    little_endian: bool,
-    size: usize,
-    alignment: usize,
-) -> Result<(), CommitmentError> {
-    if !little_endian || size != 16 || alignment != align_of::<u128>() {
-        return Err(CommitmentError::UnsupportedLayout);
-    }
-    Ok(())
 }

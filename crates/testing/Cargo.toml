@@ -18,6 +18,9 @@ prover = [
     "dep:ligerito-reed-solomon",
     "dep:ligerito-merkle",
     "dep:p3-binary-field",
+    "dep:p3-challenger",
+    "dep:p3-symmetric",
+    "dep:p3-multilinear-util",
     "dep:thiserror",
 ]
 
@@ -30,6 +33,9 @@ ligerito-binary-fields = { workspace = true, optional = true }
 ligerito-reed-solomon = { workspace = true, optional = true }
 ligerito-merkle = { workspace = true, optional = true }
 p3-binary-field = { workspace = true, optional = true }
+p3-challenger = { workspace = true, optional = true }
+p3-symmetric = { workspace = true, optional = true }
+p3-multilinear-util = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 
 [[test]]

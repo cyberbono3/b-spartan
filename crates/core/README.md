@@ -108,13 +108,43 @@ Only observation and full-field sampling traits are implemented. Infallible bit/
 are deliberately absent: their general inputs cannot express this component's fallible contract.
 The eventual sumcheck adapter must validate its configuration and implement all needed operations
 without a successful stub. PCS owns conversion, geometry and bounded distinct-query sampling.
-The proposed 4096 full-field candidate draws remain unratified; sampling is deterministic protocol
+PCS uses a reviewed provisional component sampler with at most 4096 full-field candidate draws
+per query event; final B3 compatibility remains pending. Sampling is deterministic protocol
 computation, with no clock, jitter, hidden retries or independent native initialization.
 
-The frame cap and fallible reservation cover temporary frame assembly only. P3's internal
-challenger buffers and typed-driver allocations remain infallible. Callers must bound total
-observations, driver work and proof storage; the codec budget below does not wrap these paths.
-No allocation-failure recovery or composed resource guarantee follows from this API.
+The frame cap and fallible reservation cover temporary frame assembly only.
+`allocation_bound(additional_observation_bytes)` supplies a conservative upper bound on the
+engine's requested heap storage, including retained buffers and transient input reallocation.
+Call it before a protected observation or sample and combine its result with the caller's other
+live storage under current limits. The query does not allocate, observe, sample or change state.
+Its argument counts bytes fed to the underlying byte challenger: 16 per field, 32 per digest,
+or `16 + 16*ceil(frame_length/16)` for a framed message. Frame storage is separate. Zero gives
+a bound for the existing engine and sampling. This query does not itself enforce a limit.
+
+Private accounting follows every observation, including initialization, frames and borrowed
+P3 drivers. It retains the historical maximum input length after sampling reduces pending input
+to a digest. Given that high-water length H and pending length L, the bound is
+`3*max(H,L+additional_observation_bytes,32)+32`, with checked arithmetic. This deliberately
+overestimates current retained storage: a tightened limit must still cover the inherited
+capacity. `TranscriptError::AccountingOverflow` rejects an unrepresentable history, arithmetic
+overflow or a bound above `isize::MAX`. Overflow in the infallible observation accounting
+permanently invalidates subsequent bound queries; sampling cannot clear that failure. A rejected
+query leaves state unchanged, so an oversized hypothetical observation does not poison it.
+
+The bound is qualified against pinned P3 revision
+`f09676cc247dca9ab257314ed89ae9284540a03f` and Rust 1.98.1: the input `Vec<u8>` grows amortized
+to at most twice the maximum input length; when it reallocates, old and new requested capacities
+total less than three times the needed length. The output vector holds at most one 32-byte digest.
+Keccak's selected scalar path uses fixed stack state/output. The accounting exposes no engine
+state and preserves all existing observation and challenge bytes. New engine operations,
+dependency revisions or toolchains require requalification before relying on this bound.
+
+This is requested heap capacity, excluding stack, allocator metadata/physical excess and other
+driver storage. It is neither exact capacity nor cumulative allocation. Shared cumulative charges
+and possible hashing of inherited pending input need separate work/allocation preflight. P3's
+buffers and typed-driver allocations remain infallible; generic observation/sampling callers
+must apply their own limits. The codec budget below does not wrap these paths. No allocation-
+failure recovery or composed resource guarantee follows from this API.
 
 Transcript tests independently construct seed/frame bytes and hash those buffers with the
 selected Keccak primitive, anchored by the known empty-message Keccak256 digest. They cover

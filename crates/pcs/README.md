@@ -1,10 +1,11 @@
-# PCS geometry and commitment contracts
+# PCS geometry, commitment and opening contracts
 
 `CandidateGeometry::new` derives the selected O2 schedule from the caller's trusted packed table
 length, normally `PackedShape::dimensions().packed_elements`. It uses fixed-size stack storage,
 checks arithmetic and caller limits, and allocates no tables. A candidate is **not** runtime
-approval. The prover feature supplies a native commitment/state component. Arbitrary-point
-opening, verification and runtime profile approval remain pending.
+approval. The prover feature supplies native commitment/state and consuming arbitrary-point
+opening components. Direct and recursive component verification is available without proving.
+Runtime profile approval remains pending.
 
 Parse the expected identifier with `PcsProfile::try_from`, then call `check_admission` before
 geometry-dependent work or allocation in an application path. Unknown identifiers return
@@ -23,7 +24,7 @@ admission. Mathematical component callers can inspect candidate schedules indepe
 
 At each recursive level, `input_elements = row_count * row_width`, with `row_width = 2^fold`,
 and `encoded_rows = 4 * row_count`. Each level requires 160 distinct sorted query indices.
-This stage counts queries; it does not sample indices or implement authentication. The small
+The opening driver samples and authenticates these exact query counts. The small
 branch commits its 256-element intermediate table and never redispatches into direct reveal.
 The largest schedule has folds `[8,8,4]` and row domains `[2^22,2^14,2^10]`.
 
@@ -32,7 +33,7 @@ For recursive branches, `K` is the total number of folded variables. Counts are 
 coefficient, K product rounds, L query events, L-1 row batches and L-1 beta glues. Final rows
 are checked individually. The conditional field numerator is `1 + 2K + 160(L-1)`; direct
 reveal has no randomized PCS events. These counts require reconciliation against the actual
-future native calls. The value 361 at dimension 28 does not resolve the historical conservative
+native calls. The value 361 at dimension 28 does not resolve the historical conservative
 521 allowance, establish theorem premises or approve a security bound.
 
 ## Geometry resource model
@@ -54,10 +55,11 @@ encoded row count E, row width C, query count q and depth d:
 
 Direct reconstruction is bounded by P<=256 and at most 1024 encoded symbols, with q=K=0.
 Recursive opening payloads depend on bounded query rows and terminal data, not full generator
-rows. The commitment payload describes prover storage; a future verifier must not allocate it.
+rows. The commitment payload describes prover storage; recursive verification does not allocate it.
 Work units omit encoder butterflies, field-operation costs and hash compression work. Native
-scratch, allocator overhead, transcript buffers, exact multiproof encoding and retained capacity
-remain separate future preflights and shared-budget charges. Native little-endian memory layout
+scratch, transcript buffers and retained capacity have separate opening preflights and shared-budget
+charges. Allocator overhead is excluded; exact multiproof wire encoding remains future work.
+Native little-endian memory layout
 qualification belongs to the native commitment boundary below. Every profile stays closed
 until all required contracts and technical gates are met.
 
@@ -153,15 +155,16 @@ The terms cover tower conversion bit work; encoding, filling/gathering and twidd
 the bounded subspace/inversion setup; row payload bytes; and Merkle hash input bytes. Constants
 conservatively weight the fixed-width field/hash operations and loop setup of the pinned paths.
 Release checks `2*tree_layer_count+2` units before inspecting or dropping the tree: one scan and
-one release per layer plus the owned buffer transfers. These charges do not count query, opening
-or transcript work, which is unimplemented and must have separate preflights before use.
+one release per layer plus the owned buffer transfers. These commitment charges do not count
+query, opening or transcript work. Opening applies separate aggregate preflights and cumulative
+charges before those operations.
 
 Commitment intentionally converts P values, copies/transposes P message elements into native
 encoding, and gathers 4P encoded elements in bounded hashing tiles. RS setup also copies E−1
 twiddles. Moving state transfers buffer ownership; it does not clone payloads. There is no claim
 that commitment performs no copies, no allocations or no repeated hash work for later levels.
 
-## Native dependencies and remaining opening contract
+## Native dependencies
 
 The selected released dependencies are ligerito 0.8.0, binary-fields 0.7.2, reed-solomon 0.7.0
 and merkle 0.7.1, each with defaults disabled and `std` explicit. PCS `prover` additionally
@@ -169,9 +172,54 @@ enables `ligerito/prover`; the isolated verifier graph must exclude native provi
 parallel and GPU features. Native std/serde and prover/random support are expected dependencies.
 No new upstream feature, fork or native engine copy is used.
 
-S2 supplies commitment/state behavior and the future boundary contract only. S3 must consume
-the retained state for the exact expected root/point/value, implement the local arbitrary-point
-driver and real typed fallible callbacks, then execute no-recommit, mismatch, callback-fault,
-query, limit, invalidation and recovery tests. Both recursive terminal checks and direct original
-root binding remain required. Neither S2 tests nor dependency compilation establish opening,
-composed-protocol correctness or B1–B3 technical acceptance.
+## Consuming arbitrary-point openings
+
+`CommitmentState::open` consumes the retained state and accepts an `OpeningRequest` containing
+the independently expected profile, geometry, original root, packed claim and current limits.
+`OpeningProof::verify` accepts the same expected context without a witness. Both borrow the
+caller's existing core transcript; they never initialize a separate transcript. Both public
+entry points check profile admission first and currently reject the unapproved profile.
+Private component controls exercise the real checked driver with candidate geometry.
+
+The proof exposes only its direct/recursive branch and opaque branch data. There is no native
+type accessor, unchecked constructor or byte codec. Canonical opening bytes and cross-layer
+compatibility remain later work. The provisional `pcs-s3-opening-v1` transcript map binds the
+root, public MSB-order point, value and complete geometry before recursive challenges. Fields
+convert semantically through tower/GHASH/native representations. Only point coordinates reverse
+at the native LSB-fold boundary; the flat table does not reorder.
+
+Direct openings reveal P original values, rebuild the exact native root and check their MLE.
+This branch is bounded to P<=256 and uses no random PCS challenges. Recursive openings initialize
+the functional and claim with the same independent evaluation coefficient, then run the prescribed
+partial product sumchecks. Each existing functional restricts exactly once. The next root or
+complete terminal table is bound before querying the current commitment. Complete authenticated
+rows are batched with powers of one alpha, the derived value is absorbed once, and a fresh beta
+glues the new generator functional to the restricted one. The final level checks each row
+individually and independently checks the residual inner product. Verifier functionals stay
+factored; recursive verification does not allocate a full witness or generator row.
+
+The original converted input, encoding and tree move into opening. The driver commits only
+later folded tables; it never rebuilds the original commitment. Successful direct opening moves
+the input allocation into the proof, leaving no input capacity in scratch. Recursive completion
+and driver errors return only the uniquely owned input allocation, cleared before reuse.
+Preflight errors drop the consumed state. Proof-owned and live state buffers never become scratch.
+Errors end the attempt immediately; callers start a new transcript and commitment for a new proof.
+
+`OpeningLimits` separates current peak/retained/work caps, shared cumulative byte/allocation/work
+allowances and transcript frame/buffer/draw caps. Preflight checks actual retained capacities,
+current geometry and core transcript buffer history before protected work. Conservative native
+and functional bounds precede allocation; callbacks charge the cumulative budget before each
+operation. These are qualified requested-buffer and structural-work bounds, excluding allocator
+metadata and process RSS. Released dependencies still contain infallible allocations.
+
+The provisional sampler takes a full field draw per attempt, masks its canonical low 32 bits
+to the power-of-two row domain, rejects duplicates and sorts exactly 160 distinct indices.
+Each query event allows at most 4096 draws, including a successful final draw. Exhaustion and
+budget failures return typed errors without partial queries, retry or transcript reset.
+This engineering choice does not establish a composed security bound or final B3 grammar.
+
+Component controls cover the native encoder oracle, 54 three-mode opening cases through
+dimension 17, independent terminal failures, original-root binding, callback faults, current
+limits, ownership and recovery. Source-equivalent positives remain distinct from approved
+cross-crate execution. B1–B3 technical acceptance, final profile approval, codecs, ring integration
+and the larger acceptance lanes remain pending.

@@ -3,7 +3,8 @@
 Run the [pre-PR checks](../.agents/skills/RUST-RULES.md#before-a-pr) and applicable
 [isolated feature lanes](../AGENTS.md#commands-and-validation) with Rust 1.98.1.
 Core has field, layout, packed claim, transcript and codec tests. PCS has candidate geometry,
-resource-count and admission tests; protocol and testing remain empty scaffolds.
+resource-count and admission tests. Testing's explicit `prover` feature runs canonical private
+PCS commitment, opening, functional, transcript and recovery controls; protocol remains a scaffold.
 There are no maintenance binaries or `tooling` feature. No Python or Node source is required.
 
 Install the qualified tools locally:
@@ -61,4 +62,5 @@ The frozen `tower-ghash-v1.tsv` fixture contains 128 basis records (13,125 bytes
 Tests load it directly and independently check its arithmetic. Fixture regeneration is not part
 of validation; any replacement needs explicit maintenance and review of bytes and provenance.
 Keep reports under ignored `target/`; local plans and review records also remain unpublished.
-No CI enforcement, native PCS behavior or protocol correctness is established by these checks.
+No CI enforcement, runtime profile approval or composed protocol correctness is established
+by these checks. Native component evidence requires the explicitly enabled testing suite.

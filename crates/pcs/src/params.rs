@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-const QUERIES: usize = 160;
+use crate::schedule::{MAX_LEVELS, MAX_VARIABLES, QUERIES};
 
 /// The selected draft identifier, without runtime approval.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -166,7 +166,7 @@ impl LevelGeometry {
 enum Levels {
     One([LevelGeometry; 1]),
     Two([LevelGeometry; 2]),
-    Three([LevelGeometry; 3]),
+    Three([LevelGeometry; MAX_LEVELS]),
 }
 
 impl Levels {
@@ -379,7 +379,7 @@ impl CandidateGeometry {
             });
         }
         let variables = packed_elements.ilog2();
-        if variables > 28 {
+        if variables as usize > MAX_VARIABLES {
             return Err(ParameterError::UnsupportedDimension { variables });
         }
         bounded(

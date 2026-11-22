@@ -46,6 +46,8 @@ dependencies = [
  "ligerito-merkle",
  "ligerito-reed-solomon",
  "p3-binary-field",
+ "p3-challenger",
+ "p3-symmetric",
  "thiserror 2.0.18",
 ]
 
@@ -61,6 +63,9 @@ dependencies = [
  "ligerito-merkle",
  "ligerito-reed-solomon",
  "p3-binary-field",
+ "p3-challenger",
+ "p3-multilinear-util",
+ "p3-symmetric",
  "thiserror 2.0.18",
 ]
 

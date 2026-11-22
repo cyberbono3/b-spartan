@@ -13,6 +13,33 @@ use crate::BinaryField128;
 pub struct Transcript {
     engine:
         BinaryChallenger<BinaryField128, HashChallenger<u8, Keccak256Hash, 32>>,
+    buffers: BufferAccounting,
+}
+
+struct BufferAccounting {
+    pending_bytes: Option<usize>,
+    high_water_bytes: usize,
+    output_half_remaining: bool,
+}
+
+impl BufferAccounting {
+    fn record_observation(&mut self, bytes: usize) {
+        self.pending_bytes = self
+            .pending_bytes
+            .and_then(|pending| pending.checked_add(bytes));
+        if let Some(pending) = self.pending_bytes {
+            self.high_water_bytes = self.high_water_bytes.max(pending);
+        }
+        self.output_half_remaining = false;
+    }
+
+    fn record_sample(&mut self) {
+        if !self.output_half_remaining {
+            self.pending_bytes = self.pending_bytes.map(|_| 32);
+            self.high_water_bytes = self.high_water_bytes.max(32);
+        }
+        self.output_half_remaining = !self.output_half_remaining;
+    }
 }
 
 /// An application message label, distinct from its payload bytes.
@@ -24,7 +51,7 @@ impl<'a> From<&'a [u8]> for TranscriptLabel<'a> {
     }
 }
 
-/// Framing failures that occur before the transcript is changed.
+/// Framing and buffer-accounting failures owned by the transcript.
 #[derive(Debug, Error)]
 pub enum TranscriptError {
     #[error("transcript label length {length} exceeds u32")]
@@ -33,6 +60,8 @@ pub enum TranscriptError {
     PayloadLength { length: usize },
     #[error("transcript frame length overflow")]
     LengthOverflow,
+    #[error("transcript buffer accounting overflow")]
+    AccountingOverflow,
     #[error("transcript frame length {length} exceeds limit {limit}")]
     FrameLimit { length: usize, limit: usize },
     #[error("could not reserve {bytes} transcript frame bytes")]
@@ -46,13 +75,39 @@ pub enum TranscriptError {
 impl Transcript {
     #[must_use]
     pub fn fresh() -> Self {
-        let mut engine =
-            BinaryChallenger::from_hasher(Vec::new(), Keccak256Hash);
+        let mut transcript = Self {
+            engine: BinaryChallenger::from_hasher(Vec::new(), Keccak256Hash),
+            buffers: BufferAccounting {
+                pending_bytes: Some(0),
+                high_water_bytes: 0,
+                output_half_remaining: false,
+            },
+        };
         BinaryField128::observe_seed(
-            &mut engine,
+            &mut transcript,
             b"binary-spartan/fiat-shamir/core-1-s3-v1",
         );
-        Self { engine }
+        transcript
+    }
+
+    #[expect(
+        clippy::missing_errors_doc,
+        reason = "Error contracts are in crates/core/README.md per the comment policy."
+    )]
+    pub fn allocation_bound(
+        &self,
+        additional_observation_bytes: usize,
+    ) -> Result<usize, TranscriptError> {
+        self.buffers
+            .pending_bytes
+            .and_then(|pending| {
+                pending.checked_add(additional_observation_bytes)
+            })
+            .map(|pending| pending.max(self.buffers.high_water_bytes).max(32))
+            .and_then(|high_water| high_water.checked_mul(3))
+            .and_then(|input_peak| input_peak.checked_add(32))
+            .filter(|bound| isize::try_from(*bound).is_ok())
+            .ok_or(TranscriptError::AccountingOverflow)
     }
 
     #[expect(
@@ -78,7 +133,7 @@ impl Transcript {
         frame.extend_from_slice(label.0);
         frame.extend_from_slice(&payload_length.to_le_bytes());
         frame.extend_from_slice(payload);
-        BinaryField128::observe_seed(&mut self.engine, &frame);
+        BinaryField128::observe_seed(self, &frame);
         Ok(())
     }
 }
@@ -111,18 +166,21 @@ fn frame_lengths(
 
 impl CanObserve<BinaryField128> for Transcript {
     fn observe(&mut self, value: BinaryField128) {
+        self.buffers.record_observation(16);
         self.engine.observe(value);
     }
 }
 
 impl CanObserve<Hash<BinaryField128, u8, 32>> for Transcript {
     fn observe(&mut self, digest: Hash<BinaryField128, u8, 32>) {
+        self.buffers.record_observation(32);
         self.engine.observe(digest);
     }
 }
 
 impl CanSample<BinaryField128> for Transcript {
     fn sample(&mut self) -> BinaryField128 {
+        self.buffers.record_sample();
         self.engine.sample()
     }
 }

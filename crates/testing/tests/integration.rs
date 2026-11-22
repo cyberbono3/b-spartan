@@ -1,9 +1,50 @@
 use b_spartan_pcs::{
     AdmissionError, CandidateGeometry, GeometryLimits, GeometryQuantity,
-    ParameterError, PcsProfile,
+    LevelGeometry, ParameterError, PcsBranch, PcsProfile,
 };
 
 pub use commitment::{CommitmentScratch, CommitmentState};
+use opening::OpeningLimits;
+pub use opening::OpeningProof;
+use resources::{CommitmentError, CommitmentLimits, CommitmentQuantity};
+use root::CommitmentRoot;
+pub use transcript::TranscriptLimits;
+
+mod opening {
+    include!("../../pcs/src/opening.rs");
+
+    pub(crate) mod tests {
+        include!("pcs/opening.rs");
+    }
+}
+
+mod transcript {
+    include!("../../pcs/src/transcript.rs");
+
+    mod tests {
+        include!("pcs/transcript.rs");
+    }
+}
+
+mod resources {
+    include!("../../pcs/src/resources.rs");
+}
+
+mod schedule {
+    include!("../../pcs/src/schedule.rs");
+}
+
+mod root {
+    include!("../../pcs/src/root.rs");
+}
+
+mod functional {
+    include!("../../pcs/src/functional.rs");
+
+    mod tests {
+        include!("pcs/functional.rs");
+    }
+}
 
 mod field {
     include!("../../pcs/src/field.rs");
@@ -16,7 +57,11 @@ mod field {
 mod commitment {
     include!("../../pcs/src/commitment.rs");
 
-    mod tests {
+    pub(crate) mod tests {
         include!("pcs/commitment.rs");
+
+        mod recovery {
+            include!("pcs/recovery.rs");
+        }
     }
 }

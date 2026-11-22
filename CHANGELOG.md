@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added consuming native arbitrary-point PCS openings, factored verification, direct root/MLE
+  checks and bounded shared-transcript callbacks with component and recovery controls.
+  Runtime profiles remain closed; codecs, ring integration and B1–B3 acceptance remain pending.
 - Added checked native PCS commitment and retained-state ownership with exclusive scratch reuse,
   explicit native dependency features and independent field/root controls. Runtime profiles
   remained closed; arbitrary-point opening and verification remained pending.

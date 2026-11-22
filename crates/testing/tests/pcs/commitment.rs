@@ -4,10 +4,30 @@ use ligerito_binary_fields::BinaryFieldElement;
 use p3_binary_field::{Ghash128, TowerLevel};
 
 use super::*;
+use crate::{AdmissionError, GeometryLimits, ParameterError};
 
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
-fn limits() -> CommitmentLimits {
+pub(crate) fn commit_for_opening<'a>(
+    scratch: &'a mut CommitmentScratch,
+    request: CommitmentRequest<'_>,
+) -> Result<CommitmentState<'a>, CommitmentError> {
+    scratch.commit_component(request)
+}
+
+pub(crate) fn open_for_test(
+    state: CommitmentState<'_>,
+    request: &OpeningRequest<'_>,
+    transcript: &mut PcsTranscript<'_>,
+) -> Result<OpeningProof, OpeningError> {
+    state.open_inner(request, transcript)
+}
+
+pub(crate) fn input_capacity(scratch: &CommitmentScratch) -> usize {
+    scratch.input.capacity()
+}
+
+pub(crate) fn limits() -> CommitmentLimits {
     CommitmentLimits {
         geometry: GeometryLimits {
             max_packed_elements: 1 << 28,
@@ -55,7 +75,7 @@ impl From<&CommitmentState<'_>> for StateIdentity {
     }
 }
 
-fn expected_root(hex: &str) -> TestResult<[u8; 32]> {
+pub(crate) fn expected_root(hex: &str) -> TestResult<[u8; 32]> {
     assert_eq!(hex.len(), 64);
     let mut bytes = [0; 32];
     bytes[..16]
@@ -65,9 +85,8 @@ fn expected_root(hex: &str) -> TestResult<[u8; 32]> {
     Ok(bytes)
 }
 
-#[test]
-fn commitments_match_independent_native_root_vectors() -> TestResult {
-    let cases: [(&[u128], &str); 4] = [
+pub(crate) fn direct_root_vectors() -> [(&'static [u128], &'static str); 4] {
+    [
         (
             &[0],
             "e10da0176e8567b71f25615b3120e060ad8fb08d61837b4fe3f27f5dd20f2e2f",
@@ -84,7 +103,12 @@ fn commitments_match_independent_native_root_vectors() -> TestResult {
             &[0x8001_0203_0405_0607_0809_0a0b_0c0d_0e0f],
             "e0b6e112a854e062e8c66371d29a58a09d5073893379078eaca96d6c07eac8da",
         ),
-    ];
+    ]
+}
+
+#[test]
+fn commitments_match_independent_native_root_vectors() -> TestResult {
+    let cases = direct_root_vectors();
     let limits = limits();
     for (raw, hex) in cases {
         let table: Vec<_> = raw
@@ -95,7 +119,10 @@ fn commitments_match_independent_native_root_vectors() -> TestResult {
         let mut scratch = CommitmentScratch::default();
         let state =
             scratch.commit_component(request(&table, &geometry, &limits))?;
-        assert_eq!(<[u8; 32]>::from(state.root()), expected_root(hex)?);
+        let expected_bytes = expected_root(hex)?;
+        let expected = CommitmentRoot::from(expected_bytes);
+        assert_eq!(state.root(), expected);
+        assert_eq!(<[u8; 32]>::from(state.root()), expected_bytes);
         assert_eq!(state.retained.input.len(), table.len());
         assert_eq!(state.retained.witness.num_cols(), 1);
         assert_eq!(state.retained.witness.num_rows(), 4 * table.len());
