@@ -83,6 +83,23 @@ failures; allocation errors retain their source. These failures leave the transc
 An empty message is an observation; omitting it is different. Empty labels are supported by the
 framing primitive; the eventual protocol event registry must prescribe actual labels.
 
+`TranscriptFrameSize::new(label_length, payload_length)` performs the same checked
+wire-width and total-length arithmetic without allocating or observing anything.
+`frame_bytes()` includes the 12-byte framing header; `observed_bytes()` adds the
+seed-length block and rounds the frame up to 16-byte chunks. It returns
+`TranscriptError::LengthOverflow` if that padded observation size cannot fit `usize`.
+Callers retain responsibility for current frame/capacity limits and stage-specific
+payload lengths; this helper neither approves a grammar nor debits a budget.
+
+`TranscriptWork::observe(bytes)` returns the shared conservative `32 * bytes` work
+bound. `TranscriptWork::draw(hash_input_bound)` returns
+`64 * (hash_input_bound + 1) + 512`. Both use checked `u128` arithmetic and return
+`TranscriptError::WorkOverflow` on overflow, allowing callers to retain their wide
+aggregate calculations before checking platform and policy limits. These are pure
+accounting primitives: borrowers still determine observed bytes, draw counts, the
+input bound, and when to debit work. They do not measure CPU cycles or perform
+observations, draws, frame copies, allocation, or charging.
+
 `append_message_budgeted(label, payload, &TranscriptFrameLimits, &mut CodecBudget)`
 uses the same framing and observation path. The caller supplies separate limits for
 serialized frame length and actual reserved frame capacity. It checks the requested
@@ -122,10 +139,26 @@ Pattern misuse can panic upstream, so consumers must derive and validate pattern
 S3 tests use bounded literal patterns and check malformed wire errors; they do not implement
 the Spartan, sumcheck, ring or native PCS adapters.
 
-Only observation and full-field sampling traits are implemented. Infallible bit/grinding traits
-are deliberately absent: their general inputs cannot express this component's fallible contract.
-The eventual sumcheck adapter must validate its configuration and implement all needed operations
-without a successful stub. PCS owns conversion, geometry and bounded distinct-query sampling.
+`borrow_challenger()` lends the same engine through an opaque, non-Clone
+`FieldChallenger<BinaryField128> + GrindingChallenger<Witness=BinaryField128>` adapter.
+It allocates nothing and exposes no reset, engine getter or parts constructor. Field
+observation/sampling still use the original `Transcript` methods. The adapter's
+`sample_bits(bits)` delegates the pinned native sampler: it consumes eight bytes even
+for `bits=0`, and requires `bits<usize::BITS`. Drop the exclusive borrow before the next
+consumer uses `Transcript`. The wider traits are not implemented on `Transcript` itself.
+
+The adapter genuinely delegates native `grind`; zero difficulty changes neither the
+engine nor accounting. Its concrete `supports_pow_bits` reports `bits<=56` and
+`bits<usize::BITS`. The upstream blanket implementation on `&mut C` does not forward
+that static capability query. Positive native grinding can clone/search/assert and is
+outside the bounded ring execution contract. Its successful original-engine effects
+are accounted once: one 16-byte witness observation and one eight-byte sample. The
+default `check_witness` uses accounted observation/bit sampling and its zero-bit early
+return. Unsupported native requests can assert; the caller must validate its selected
+schedule before entry. Every admitted ring path uses zero difficulty and rejects
+grinding witnesses. This adapter does not approve positive grinding or a runtime profile.
+
+PCS owns conversion, geometry and bounded distinct-query sampling.
 PCS uses a reviewed provisional component sampler with at most 4096 full-field candidate draws
 per query event; final B3 compatibility remains pending. Sampling is deterministic protocol
 computation, with no clock, jitter, hidden retries or independent native initialization.
@@ -140,8 +173,11 @@ or `16 + 16*ceil(frame_length/16)` for a framed message. Frame storage is separa
 a bound for the existing engine and sampling. This query does not itself enforce a limit.
 
 Private accounting follows every observation, including initialization, frames and borrowed
-P3 drivers. It retains the historical maximum input length after sampling reduces pending input
-to a digest. Given that high-water length H and pending length L, the bound is
+P3 drivers. Any nonempty extraction leaves the native input equal to its 32-byte chaining
+digest, whether it refills output, consumes remaining output or crosses a digest boundary.
+Both field and bit samples therefore set pending input length to 32 without tracking unused
+output; the overflow latch remains permanent. Accounting retains the historical maximum
+input length. Given that high-water length H and pending length L, the bound is
 `3*max(H,L+additional_observation_bytes,32)+32`, with checked arithmetic. This deliberately
 overestimates current retained storage: a tightened limit must still cover the inherited
 capacity. `TranscriptError::AccountingOverflow` rejects an unrepresentable history, arithmetic

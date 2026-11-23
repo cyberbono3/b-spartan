@@ -1,7 +1,8 @@
 use std::error::Error;
 
 use b_spartan_core::{
-    BinaryField128, Transcript, TranscriptError, TranscriptLabel,
+    BinaryField128, Transcript, TranscriptError, TranscriptFrameSize,
+    TranscriptLabel, TranscriptWork,
 };
 use p3_binary_field::{BinaryChallenger, TowerLevel};
 use p3_challenger::fs::{
@@ -126,6 +127,59 @@ fn payload_and_label_boundaries_match_hand_derived_observations() -> TestResult
             CanSample::<Field>::sample_array::<3>(&mut transcript),
             expected_challenges(&observations)
         );
+    }
+    Ok(())
+}
+
+#[test]
+fn frame_size_checks_padding_and_overflow() -> TestResult {
+    for (payload, frame_bytes, observed_bytes) in
+        [(0, 12, 32), (4, 16, 32), (5, 17, 48)]
+    {
+        let frame = TranscriptFrameSize::new(0, payload)?;
+        assert_eq!(frame.frame_bytes(), frame_bytes);
+        assert_eq!(frame.observed_bytes()?, observed_bytes);
+    }
+    assert!(matches!(
+        TranscriptFrameSize::new(0, usize::MAX),
+        Err(TranscriptError::LengthOverflow)
+    ));
+    if let Ok(too_long) = usize::try_from(u64::from(u32::MAX) + 1) {
+        assert!(matches!(
+            TranscriptFrameSize::new(too_long, 0),
+            Err(TranscriptError::LabelLength { length }) if length == too_long
+        ));
+    }
+    let frame = TranscriptFrameSize::new(0, usize::MAX - 12)?;
+    assert_eq!(frame.frame_bytes(), usize::MAX);
+    assert!(matches!(
+        frame.observed_bytes(),
+        Err(TranscriptError::LengthOverflow)
+    ));
+    Ok(())
+}
+
+#[test]
+fn transcript_work_matches_literal_bounds_and_wide_limits() -> TestResult {
+    for (bytes, expected) in [(0, 0), (1, 32), (16, 512), (432, 13_824)] {
+        assert_eq!(TranscriptWork::observe(bytes)?, expected);
+    }
+    for (input, expected) in [(0, 576), (32, 2624), (496, 32_320)] {
+        assert_eq!(TranscriptWork::draw(input)?, expected);
+    }
+    let observation_limit = u128::MAX / 32;
+    assert_eq!(TranscriptWork::observe(observation_limit)?, u128::MAX - 31);
+    assert!(matches!(
+        TranscriptWork::observe(observation_limit + 1),
+        Err(TranscriptError::WorkOverflow)
+    ));
+    let draw_limit = (u128::MAX - 512) / 64 - 1;
+    assert_eq!(TranscriptWork::draw(draw_limit)?, u128::MAX - 63);
+    for input in [draw_limit + 1, u128::MAX - 1, u128::MAX] {
+        assert!(matches!(
+            TranscriptWork::draw(input),
+            Err(TranscriptError::WorkOverflow)
+        ));
     }
     Ok(())
 }

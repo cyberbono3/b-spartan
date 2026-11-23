@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a checked bit-ring component with consuming commitment state, exact native PCS
+  handoff, shared-transcript verification and bounded component bytes. Runtime profile
+  admission and the full Boolean R1CS protocol remain pending.
+  ([#25](https://github.com/cyberbono3/b-spartan/pull/25))
 - Added shared budget accounting for reusable vector capacity; PCS reservation failures now
   persist in the caller's budget. ([#24](https://github.com/cyberbono3/b-spartan/pull/24))
 - [BREAKING] Added bounded PCS component bytes and a scoped component maintenance interface.

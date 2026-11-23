@@ -10,7 +10,7 @@ mod fixture_data {
 const MANIFEST: &str =
     include_str!("../../../pcs/tests/fixtures/opening-v1/manifest.tsv");
 const MANIFEST_HASH: &str =
-    "1b0237d01b16edf43514fb3df9d9ea1c9d30e8c7a7c9c1c6f7bf2edb80ae1117";
+    "a04c76387c28d0fd69d495a70241ed7376c8a5a93e5da1aaec5dccc6102dc8c0";
 
 struct Fixture {
     variables: u32,

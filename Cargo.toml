@@ -18,6 +18,8 @@ p3-challenger = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc
 p3-keccak = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }
 p3-symmetric = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }
 p3-multilinear-util = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }
+p3-sumcheck = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }
+tracing = { version = "=0.1.44", default-features = false, features = ["attributes", "std"] }
 thiserror = { version = "=2.0.18", default-features = false }
 proptest = { version = "=1.11.0", default-features = false, features = ["std"] }
 ligerito = { version = "=0.8.0", default-features = false, features = ["std"] }

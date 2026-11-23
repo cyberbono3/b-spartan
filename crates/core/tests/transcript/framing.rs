@@ -1,5 +1,5 @@
 use p3_challenger::fs::TranscriptField;
-use p3_challenger::{CanObserve, CanSample};
+use p3_challenger::{CanObserve, CanSample, CanSampleBits, GrindingChallenger};
 use p3_field::PrimeCharacteristicRing;
 use p3_symmetric::Hash;
 
@@ -29,40 +29,39 @@ fn framing_lengths_reject_overflow_before_allocation() -> TestResult {
     Ok(())
 }
 
-fn buffer_state(transcript: &Transcript) -> (Option<usize>, usize, bool) {
+fn buffer_state(transcript: &Transcript) -> (Option<usize>, usize) {
     (
         transcript.buffers.pending_bytes,
         transcript.buffers.high_water_bytes,
-        transcript.buffers.output_half_remaining,
     )
 }
 
 #[test]
-fn accounting_tracks_every_observation_and_digest_half() -> TestResult {
+fn accounting_tracks_every_observation_and_chaining_digest() -> TestResult {
     let mut transcript = Transcript::fresh();
-    assert_eq!(buffer_state(&transcript), (Some(64), 64, false));
+    assert_eq!(buffer_state(&transcript), (Some(64), 64));
     transcript.observe(BinaryField128::ONE);
-    assert_eq!(buffer_state(&transcript), (Some(80), 80, false));
+    assert_eq!(buffer_state(&transcript), (Some(80), 80));
     transcript.observe(Hash::<BinaryField128, u8, 32>::from([7; 32]));
-    assert_eq!(buffer_state(&transcript), (Some(112), 112, false));
+    assert_eq!(buffer_state(&transcript), (Some(112), 112));
     transcript.append_message(
         &TranscriptLabel::from(b"".as_slice()),
         &[],
         12,
     )?;
-    assert_eq!(buffer_state(&transcript), (Some(144), 144, false));
+    assert_eq!(buffer_state(&transcript), (Some(144), 144));
     let _first = CanSample::<BinaryField128>::sample(&mut transcript);
-    assert_eq!(buffer_state(&transcript), (Some(32), 144, true));
+    assert_eq!(buffer_state(&transcript), (Some(32), 144));
     let _second = CanSample::<BinaryField128>::sample(&mut transcript);
-    assert_eq!(buffer_state(&transcript), (Some(32), 144, false));
+    assert_eq!(buffer_state(&transcript), (Some(32), 144));
     let _third = CanSample::<BinaryField128>::sample(&mut transcript);
-    assert_eq!(buffer_state(&transcript), (Some(32), 144, true));
+    assert_eq!(buffer_state(&transcript), (Some(32), 144));
     transcript.observe(BinaryField128::ZERO);
-    assert_eq!(buffer_state(&transcript), (Some(48), 144, false));
+    assert_eq!(buffer_state(&transcript), (Some(48), 144));
     assert_eq!(transcript.allocation_bound(0)?, 464);
     let _after_observation =
         CanSample::<BinaryField128>::sample(&mut transcript);
-    assert_eq!(buffer_state(&transcript), (Some(32), 144, true));
+    assert_eq!(buffer_state(&transcript), (Some(32), 144));
     Ok(())
 }
 
@@ -126,9 +125,13 @@ fn observation_overflow_stays_poisoned_after_samples() -> TestResult {
         transcript.allocation_bound(0),
         Err(TranscriptError::AccountingOverflow)
     ));
-    transcript.buffers.record_sample();
-    transcript.buffers.record_sample();
-    transcript.buffers.record_observation(16);
+    {
+        let mut challenger = transcript.borrow_challenger();
+        let _bits = challenger.sample_bits(0);
+        let _field = CanSample::<BinaryField128>::sample(&mut challenger);
+        challenger.observe(BinaryField128::ONE);
+        assert_eq!(challenger.grind(0), BinaryField128::ZERO);
+    }
     assert_eq!(transcript.buffers.pending_bytes, None);
     assert!(matches!(
         transcript.allocation_bound(0),
@@ -204,7 +207,7 @@ fn budgeted_empty_frame_preserves_length_observation() -> TestResult {
         &mut budget,
     )?;
     BinaryField128::observe_seed(&mut literal, &[0; 12]);
-    assert_eq!(buffer_state(&transcript), (Some(96), 96, false));
+    assert_eq!(buffer_state(&transcript), (Some(96), 96));
     assert_eq!(
         CanSample::<BinaryField128>::sample(&mut transcript),
         CanSample::<BinaryField128>::sample(&mut literal)

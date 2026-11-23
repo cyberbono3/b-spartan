@@ -1,12 +1,12 @@
-use b_spartan_core::Transcript;
+use b_spartan_core::{Transcript, TranscriptWork};
 
 use super::{
-    LevelOpening, OpeningError, OpeningLimits, OpeningRequest, OpeningResources,
+    LevelOpening, OpeningError, OpeningLimits, OpeningRequest,
+    OpeningResources, OpeningWireVersion,
 };
 use crate::resources::{bounded_size, check_limit};
 use crate::schedule::QUERIES;
 use crate::transcript::{
-    DRAW_WORK_BASE, DRAW_WORK_PER_BYTE, OBSERVATION_WORK_PER_BYTE,
     PcsTranscriptError, QUERY_ATTEMPTS, QUERY_WORK_BOUND, TranscriptFrameSize,
 };
 use crate::{
@@ -178,6 +178,15 @@ impl ProofBounds {
     }
 }
 
+pub(super) fn maximum_encoded_len(
+    geometry: &CandidateGeometry,
+    wire_version: OpeningWireVersion,
+) -> Result<usize, OpeningError> {
+    match wire_version {
+        OpeningWireVersion::V1 => Ok(ProofBounds::new(geometry)?.wire),
+    }
+}
+
 impl TranscriptResources {
     pub(crate) fn new(
         profile: PcsProfile,
@@ -247,12 +256,13 @@ impl TranscriptResources {
             0
         };
         let hash_input = initial as u128 + observed + 32;
-        let work = OBSERVATION_WORK_PER_BYTE as u128 * observed
+        let work = TranscriptWork::observe(observed)
+            .map_err(PcsTranscriptError::from)?
             + frame_work
             + levels as u128 * QUERY_WORK_BOUND as u128
             + draws as u128
-                * (DRAW_WORK_PER_BYTE as u128 * (hash_input + 1)
-                    + DRAW_WORK_BASE as u128);
+                * TranscriptWork::draw(hash_input)
+                    .map_err(PcsTranscriptError::from)?;
         let query = if recursive {
             2 * QUERIES * size_of::<usize>()
         } else {
