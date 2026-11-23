@@ -1,6 +1,7 @@
 use b_spartan_core::{
     CodecBudget, CodecResource, TowerBytes, Transcript, TranscriptError,
-    TranscriptFrameLimits, TranscriptLabel,
+    TranscriptFrameLimits, TranscriptFrameSize, TranscriptLabel,
+    TranscriptWork,
 };
 use b_spartan_pcs::{CallerMemory, CommitmentRoot, PcsBranch, PcsProfile};
 
@@ -102,9 +103,10 @@ pub fn bind_context(
     }
     let payload_bytes = size(322 + 56 * numbers.level_count as u128)?;
     let payload_capacity = size(2 * payload_bytes as u128)?;
-    let frame_bytes = size(payload_bytes as u128 + 34)?;
+    let frame = TranscriptFrameSize::new(CONTEXT_LABEL.len(), payload_bytes)?;
+    let frame_bytes = frame.frame_bytes();
     let capacity = frame_capacity(frame_bytes, limits)?;
-    let observed = size(16 * (1 + frame_bytes.div_ceil(16) as u128))?;
+    let observed = frame.observed_bytes()?;
     let engine = transcript.allocation_bound(observed)?;
     check_limit(
         engine,
@@ -125,14 +127,15 @@ pub fn bind_context(
         RingQuantity::RetainedBytes,
     )?;
     let copies = size(payload_bytes as u128 + frame_bytes as u128)?;
-    let work = size(32 * observed as u128 + 2 * copies as u128)?;
+    let observation_work = TranscriptWork::observe(observed as u128)?;
+    let work = size(observation_work + 2 * copies as u128)?;
     check_limit(work, limits.max_work_units, RingQuantity::WorkUnits)?;
     let count =
         u64::try_from(payload_bytes).map_err(|_| RingError::Overflow)?;
     budget.charge(CodecResource::Bytes, observed)?;
     budget.charge(
         CodecResource::Work,
-        size(32 * observed as u128 + copies as u128)?,
+        size(observation_work + copies as u128)?,
     )?;
     budget.charge(CodecResource::Allocation, size(2 * engine as u128)?)?;
     let mut payload = budget.allocate::<u8>(count, count)?;

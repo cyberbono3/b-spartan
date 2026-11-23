@@ -8,6 +8,7 @@ mod wire;
 
 use b_spartan_core::{
     BinaryField128, CodecBudget, CodecResource, PackedClaim, Transcript,
+    TranscriptWork,
 };
 use b_spartan_pcs::{
     CommitmentRoot, OpeningProof, OpeningRequest, OpeningWireVersion, component,
@@ -211,9 +212,9 @@ fn prepare_ring(
         request.limits.max_retained_bytes,
         RingQuantity::RetainedBytes,
     )?;
-    let transcript_work = 32 * observations as u128
+    let transcript_work = TranscriptWork::observe(observations as u128)?
         + (7 + request.rounds()) as u128
-            * (64 * (engine as u128 + observations as u128 + 33) + 512);
+            * TranscriptWork::draw(engine as u128 + observations as u128 + 32)?;
     let work = size(
         work as u128
             + transcript_work
@@ -1012,6 +1013,98 @@ mod tests {
             Err(CodecError::Failed)
         ));
         assert_eq!(checkpoint(&mut transcript), checkpoint(&mut untouched));
+        case.verify(&proven)?;
+        Ok(())
+    }
+
+    #[test]
+    fn ring_phase_peak_and_work_limits_reject_before_shared_budget_debits()
+    -> TestResult {
+        let case = Case::new(1, 0x51)?;
+        let proven = case.prove(0, &mut CommitmentScratch::default())?;
+        case.verify(&proven)?;
+        let context = case.context()?;
+        let mut peak = limits(2)?;
+        peak.max_peak_bytes = CALLER_BYTES + PCS_RETAINED;
+        peak.pcs.commitment.max_peak_bytes = peak.max_peak_bytes;
+        let mut work = limits(2)?;
+        work.max_work_units = 0;
+        work.pcs.commitment.max_work_units = 0;
+        for (tight, expected, limit) in [
+            (peak, RingQuantity::PeakBytes, CALLER_BYTES + PCS_RETAINED),
+            (work, RingQuantity::WorkUnits, 0),
+        ] {
+            let request = proven.request(&context, &tight)?;
+            request.validate()?;
+            let mut transcript = case.start(&context, proven.root)?;
+            let mut untouched = case.start(&context, proven.root)?;
+            let mut empty = CodecBudget::new(CodecLimits {
+                bytes: 0,
+                allocation: 0,
+                work: 0,
+            });
+            assert!(matches!(
+                verify_ring_opening(
+                    &proven.opening,
+                    &request,
+                    &mut transcript,
+                    &mut empty,
+                ),
+                Err(RingError::Limit { quantity, actual, limit: rejected })
+                    if quantity == expected && rejected == limit && actual > limit
+            ));
+            assert_eq!(checkpoint(&mut transcript), checkpoint(&mut untouched));
+            for resource in [
+                CodecResource::Bytes,
+                CodecResource::Allocation,
+                CodecResource::Work,
+            ] {
+                empty.charge(resource, 0)?;
+            }
+        }
+        case.verify(&proven)?;
+        Ok(())
+    }
+
+    #[test]
+    fn ring_phase_byte_and_allocation_exhaustion_latch_before_observation()
+    -> TestResult {
+        let case = Case::new(1, 0x51)?;
+        let proven = case.prove(0, &mut CommitmentScratch::default())?;
+        case.verify(&proven)?;
+        let context = case.context()?;
+        let request = proven.request(&context, &case.limits)?;
+        request.validate()?;
+        for (bytes, allocation, expected) in [
+            (0, 64 << 20, CodecResource::Bytes),
+            (64 << 20, 0, CodecResource::Allocation),
+        ] {
+            let mut transcript = case.start(&context, proven.root)?;
+            let mut untouched = case.start(&context, proven.root)?;
+            let mut exhausted = CodecBudget::new(CodecLimits {
+                bytes,
+                allocation,
+                work: usize::try_from(20_000_000_000_u64)?,
+            });
+            assert!(matches!(
+                verify_ring_opening(
+                    &proven.opening,
+                    &request,
+                    &mut transcript,
+                    &mut exhausted,
+                ),
+                Err(RingError::Codec(CodecError::ResourceLimit {
+                    resource,
+                    requested,
+                    remaining: 0,
+                })) if resource == expected && requested > 0
+            ));
+            assert!(matches!(
+                exhausted.charge(CodecResource::Work, 0),
+                Err(CodecError::Failed)
+            ));
+            assert_eq!(checkpoint(&mut transcript), checkpoint(&mut untouched));
+        }
         case.verify(&proven)?;
         Ok(())
     }

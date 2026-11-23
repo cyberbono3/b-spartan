@@ -1,6 +1,7 @@
 use b_spartan_core::{
     BinaryField128, CodecBudget, CodecError, CodecResource, TowerBytes,
-    Transcript, TranscriptError, TranscriptFrameLimits, TranscriptLabel,
+    Transcript, TranscriptError, TranscriptFrameLimits,
+    TranscriptFrameSize as CoreFrameSize, TranscriptLabel, TranscriptWork,
 };
 use ligerito_binary_fields::BinaryElem128;
 use p3_challenger::{CanObserve, CanSample};
@@ -13,9 +14,6 @@ use crate::schedule::QUERIES as QUERY_COUNT;
 use crate::{CommitmentRoot, LevelGeometry, PcsBranch, PcsProfile};
 
 pub(crate) const QUERY_ATTEMPTS: usize = 4096;
-pub(crate) const OBSERVATION_WORK_PER_BYTE: usize = 32;
-pub(crate) const DRAW_WORK_PER_BYTE: usize = 64;
-pub(crate) const DRAW_WORK_BASE: usize = 512;
 pub(crate) const QUERY_WORK_BOUND: usize =
     QUERY_COUNT + QUERY_ATTEMPTS * QUERY_COUNT + QUERY_COUNT * QUERY_COUNT;
 const CONTEXT_LABEL: &[u8] = b"pcs/opening/context";
@@ -25,15 +23,13 @@ const LEVEL_BYTES: usize = 7 * 8;
 
 pub(crate) struct TranscriptFrameSize {
     payload: usize,
-    frame: usize,
+    frame: CoreFrameSize,
 }
 
 impl TranscriptFrameSize {
     fn new(label: &[u8], payload: usize) -> Result<Self, PcsTranscriptError> {
-        let frame = payload
-            .checked_add(label.len())
-            .and_then(|bytes| bytes.checked_add(12))
-            .ok_or(PcsTranscriptError::SizeOverflow)?;
+        let frame = CoreFrameSize::new(label.len(), payload)
+            .map_err(|_| PcsTranscriptError::SizeOverflow)?;
         Ok(Self { payload, frame })
     }
 
@@ -65,24 +61,22 @@ impl TranscriptFrameSize {
     }
 
     pub(crate) const fn frame_bytes(&self) -> usize {
-        self.frame
+        self.frame.frame_bytes()
     }
 
     pub(crate) fn observed_bytes(&self) -> Result<usize, PcsTranscriptError> {
         self.frame
-            .div_ceil(16)
-            .checked_add(1)
-            .and_then(|chunks| chunks.checked_mul(16))
-            .ok_or(PcsTranscriptError::SizeOverflow)
+            .observed_bytes()
+            .map_err(|_| PcsTranscriptError::SizeOverflow)
     }
 
     pub(crate) fn check_limit(
         &self,
         limit: usize,
     ) -> Result<(), PcsTranscriptError> {
-        if self.frame > limit {
+        if self.frame_bytes() > limit {
             return Err(TranscriptError::FrameLimit {
-                length: self.frame,
+                length: self.frame_bytes(),
                 limit,
             }
             .into());
@@ -349,12 +343,10 @@ impl<'a> PcsTranscript<'a> {
                 limit: self.limits.max_draws,
             });
         }
-        let work = self
-            .hash_input_bound
-            .checked_add(1)
-            .and_then(|bytes| bytes.checked_mul(DRAW_WORK_PER_BYTE))
-            .and_then(|bytes| bytes.checked_add(DRAW_WORK_BASE))
-            .ok_or(PcsTranscriptError::SizeOverflow)?;
+        let work = usize::try_from(TranscriptWork::draw(
+            self.hash_input_bound as u128,
+        )?)
+        .map_err(|_| PcsTranscriptError::SizeOverflow)?;
         self.charge(CodecResource::Work, work)?;
         self.charge(CodecResource::Bytes, 16)?;
         if !self.output_accounted {
@@ -417,9 +409,8 @@ impl<'a> PcsTranscript<'a> {
             .hash_input_bound
             .checked_add(bytes)
             .ok_or(PcsTranscriptError::SizeOverflow)?;
-        let work = bytes
-            .checked_mul(OBSERVATION_WORK_PER_BYTE)
-            .ok_or(PcsTranscriptError::SizeOverflow)?;
+        let work = usize::try_from(TranscriptWork::observe(bytes as u128)?)
+            .map_err(|_| PcsTranscriptError::SizeOverflow)?;
         self.charge(CodecResource::Work, work)?;
         self.charge(CodecResource::Bytes, bytes)?;
         if projected > current {

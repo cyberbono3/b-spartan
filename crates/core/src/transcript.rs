@@ -59,7 +59,88 @@ pub struct TranscriptFrameLimits {
     pub max_frame_capacity_bytes: usize,
 }
 
-/// Framing and buffer-accounting failures owned by the transcript.
+/// Checked application-frame lengths and the pinned seed-observation size.
+pub struct TranscriptFrameSize {
+    label: u32,
+    payload: u64,
+    frame: usize,
+}
+
+impl TranscriptFrameSize {
+    #[expect(
+        clippy::missing_errors_doc,
+        reason = "Error contracts are in crates/core/README.md per the comment policy."
+    )]
+    pub fn new(
+        label_length: usize,
+        payload_length: usize,
+    ) -> Result<Self, TranscriptError> {
+        let label = u32::try_from(label_length).map_err(|_| {
+            TranscriptError::LabelLength {
+                length: label_length,
+            }
+        })?;
+        let payload = u64::try_from(payload_length).map_err(|_| {
+            TranscriptError::PayloadLength {
+                length: payload_length,
+            }
+        })?;
+        let frame = label_length
+            .checked_add(payload_length)
+            .and_then(|length| length.checked_add(12))
+            .ok_or(TranscriptError::LengthOverflow)?;
+        u64::try_from(frame).map_err(|_| TranscriptError::LengthOverflow)?;
+        Ok(Self {
+            label,
+            payload,
+            frame,
+        })
+    }
+
+    #[must_use]
+    pub const fn frame_bytes(&self) -> usize {
+        self.frame
+    }
+
+    #[expect(
+        clippy::missing_errors_doc,
+        reason = "Error contracts are in crates/core/README.md per the comment policy."
+    )]
+    pub fn observed_bytes(&self) -> Result<usize, TranscriptError> {
+        self.frame
+            .div_ceil(16)
+            .checked_add(1)
+            .and_then(|chunks| chunks.checked_mul(16))
+            .ok_or(TranscriptError::LengthOverflow)
+    }
+}
+
+/// Checked work bounds shared by borrowers of the pinned transcript engine.
+pub struct TranscriptWork;
+
+impl TranscriptWork {
+    #[expect(
+        clippy::missing_errors_doc,
+        reason = "Error contracts are in crates/core/README.md per the comment policy."
+    )]
+    pub fn observe(bytes: u128) -> Result<u128, TranscriptError> {
+        bytes.checked_mul(32).ok_or(TranscriptError::WorkOverflow)
+    }
+
+    #[expect(
+        clippy::missing_errors_doc,
+        reason = "Error contracts are in crates/core/README.md per the comment policy."
+    )]
+    pub fn draw(hash_input_bound: u128) -> Result<u128, TranscriptError> {
+        hash_input_bound
+            .checked_add(1)
+            .and_then(|bytes| bytes.checked_mul(64))
+            .and_then(|work| work.checked_add(512))
+            .ok_or(TranscriptError::WorkOverflow)
+    }
+}
+
+/// Framing and resource-accounting failures owned by the transcript.
 #[derive(Debug, Error)]
 pub enum TranscriptError {
     #[error("transcript label length {length} exceeds u32")]
@@ -70,6 +151,8 @@ pub enum TranscriptError {
     LengthOverflow,
     #[error("transcript buffer accounting overflow")]
     AccountingOverflow,
+    #[error("transcript work accounting overflow")]
+    WorkOverflow,
     #[error("transcript frame length {length} exceeds limit {limit}")]
     FrameLimit { length: usize, limit: usize },
     #[error("transcript frame capacity {capacity} exceeds limit {limit}")]
@@ -221,25 +304,12 @@ fn frame_lengths(
     payload_length: usize,
     limit: usize,
 ) -> Result<(u32, u64, usize), TranscriptError> {
-    let label = u32::try_from(label_length).map_err(|_| {
-        TranscriptError::LabelLength {
-            length: label_length,
-        }
-    })?;
-    let payload = u64::try_from(payload_length).map_err(|_| {
-        TranscriptError::PayloadLength {
-            length: payload_length,
-        }
-    })?;
-    let length = label_length
-        .checked_add(payload_length)
-        .and_then(|length| length.checked_add(12))
-        .ok_or(TranscriptError::LengthOverflow)?;
-    u64::try_from(length).map_err(|_| TranscriptError::LengthOverflow)?;
+    let frame = TranscriptFrameSize::new(label_length, payload_length)?;
+    let length = frame.frame_bytes();
     if length > limit {
         return Err(TranscriptError::FrameLimit { length, limit });
     }
-    Ok((label, payload, length))
+    Ok((frame.label, frame.payload, length))
 }
 
 impl CanObserve<BinaryField128> for Transcript {

@@ -297,6 +297,88 @@ fn caller_draw_and_shared_byte_caps_reject_before_sampling() -> TestResult {
 }
 
 #[test]
+fn shared_work_and_first_output_caps_reject_before_sampling() -> TestResult {
+    let limits = limits();
+    for (resource, work, allocation, requested, remaining) in [
+        (CodecResource::Work, 14_911, usize::MAX, 14_912, 14_911),
+        (CodecResource::Allocation, usize::MAX, 31, 32, 31),
+    ] {
+        let mut core = Transcript::fresh();
+        let mut shared = CodecBudget::new(CodecLimits {
+            bytes: usize::MAX,
+            allocation,
+            work,
+        });
+        let mut transcript =
+            PcsTranscript::new(&mut core, &mut shared, &limits)?;
+        let input_bound = transcript.hash_input_bound;
+        assert!(matches!(
+            transcript.challenge(),
+            Err(PcsTranscriptError::Budget(CodecError::ResourceLimit {
+                resource: actual_resource,
+                requested: actual_requested,
+                remaining: actual_remaining,
+            })) if actual_resource == resource
+                && actual_requested == requested
+                && actual_remaining == remaining
+        ));
+        assert_eq!(transcript.draws, 0);
+        assert!(!transcript.output_accounted);
+        assert_eq!(transcript.hash_input_bound, input_bound);
+        assert_eq!(transcript.probe.calls, [TranscriptCall::Challenge]);
+        assert!(matches!(
+            transcript.charge(CodecResource::Work, 0),
+            Err(PcsTranscriptError::Budget(CodecError::Failed))
+        ));
+        assert_eq!(
+            CanSample::<BinaryField128>::sample(&mut core),
+            CanSample::<BinaryField128>::sample(&mut Transcript::fresh())
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn shared_work_and_growth_caps_reject_before_field_observation() -> TestResult {
+    let limits = limits();
+    for (resource, work, allocation, requested, remaining) in [
+        (CodecResource::Work, 511, usize::MAX, 512, 511),
+        (CodecResource::Allocation, usize::MAX, 543, 544, 543),
+    ] {
+        let mut core = Transcript::fresh();
+        let mut shared = CodecBudget::new(CodecLimits {
+            bytes: usize::MAX,
+            allocation,
+            work,
+        });
+        let mut transcript =
+            PcsTranscript::new(&mut core, &mut shared, &limits)?;
+        let input_bound = transcript.hash_input_bound;
+        assert!(matches!(
+            transcript.field(NativeValue::from(tower(9)).into()),
+            Err(PcsTranscriptError::Budget(CodecError::ResourceLimit {
+                resource: actual_resource,
+                requested: actual_requested,
+                remaining: actual_remaining,
+            })) if actual_resource == resource
+                && actual_requested == requested
+                && actual_remaining == remaining
+        ));
+        assert_eq!(transcript.hash_input_bound, input_bound);
+        assert_eq!(transcript.probe.calls, [TranscriptCall::Field]);
+        assert!(matches!(
+            transcript.charge(CodecResource::Work, 0),
+            Err(PcsTranscriptError::Budget(CodecError::Failed))
+        ));
+        assert_eq!(
+            CanSample::<BinaryField128>::sample(&mut core),
+            CanSample::<BinaryField128>::sample(&mut Transcript::fresh())
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn inherited_capacity_and_frame_failures_leave_core_unchanged() -> TestResult {
     let mut limits = limits();
     let mut core = Transcript::fresh();

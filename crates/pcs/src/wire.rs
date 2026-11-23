@@ -58,6 +58,17 @@ struct Materializer<'cursor, 'input, 'budget, 'limits> {
     storage: usize,
 }
 
+#[expect(
+    clippy::missing_errors_doc,
+    reason = "Contracts are in crates/pcs/README.md."
+)]
+pub fn maximum_encoded_len(
+    geometry: &CandidateGeometry,
+    wire_version: OpeningWireVersion,
+) -> Result<usize, OpeningError> {
+    super::resource::maximum_encoded_len(geometry, wire_version)
+}
+
 #[cfg(test)]
 std::thread_local! {
     static DECODE_ACTIVITY: std::cell::Cell<(bool, bool)> =

@@ -83,6 +83,23 @@ failures; allocation errors retain their source. These failures leave the transc
 An empty message is an observation; omitting it is different. Empty labels are supported by the
 framing primitive; the eventual protocol event registry must prescribe actual labels.
 
+`TranscriptFrameSize::new(label_length, payload_length)` performs the same checked
+wire-width and total-length arithmetic without allocating or observing anything.
+`frame_bytes()` includes the 12-byte framing header; `observed_bytes()` adds the
+seed-length block and rounds the frame up to 16-byte chunks. It returns
+`TranscriptError::LengthOverflow` if that padded observation size cannot fit `usize`.
+Callers retain responsibility for current frame/capacity limits and stage-specific
+payload lengths; this helper neither approves a grammar nor debits a budget.
+
+`TranscriptWork::observe(bytes)` returns the shared conservative `32 * bytes` work
+bound. `TranscriptWork::draw(hash_input_bound)` returns
+`64 * (hash_input_bound + 1) + 512`. Both use checked `u128` arithmetic and return
+`TranscriptError::WorkOverflow` on overflow, allowing callers to retain their wide
+aggregate calculations before checking platform and policy limits. These are pure
+accounting primitives: borrowers still determine observed bytes, draw counts, the
+input bound, and when to debit work. They do not measure CPU cycles or perform
+observations, draws, frame copies, allocation, or charging.
+
 `append_message_budgeted(label, payload, &TranscriptFrameLimits, &mut CodecBudget)`
 uses the same framing and observation path. The caller supplies separate limits for
 serialized frame length and actual reserved frame capacity. It checks the requested

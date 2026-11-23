@@ -236,6 +236,13 @@ remain available without `prover`. These operations preserve geometry, resource,
 transcript and authentication checks. Their success does not approve an application profile.
 The ordinary commitment/opening/verification and codec methods still check admission first.
 
+`component::maximum_encoded_len` takes checked candidate geometry and an explicit
+`OpeningWireVersion`. It returns a conservative encoded-byte ceiling without allocating,
+requiring a proof or transcript, charging a budget, or granting profile admission. PCS codec
+preflight uses the same calculation. Enclosing decoders add their own checked prefix lengths
+and still validate current limits, exact proof structure and authentication. `encoded_len`
+continues to return the exact length of an existing validated proof.
+
 `OpeningRequest` adds `wire_version: OpeningWireVersion::V1` and `caller_memory: CallerMemory`.
 The request carries the independently expected root, exact packed claim, checked candidate
 geometry and current limits. The wire header echoes a fixed mapping; it cannot choose context:

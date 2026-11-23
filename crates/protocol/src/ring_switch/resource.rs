@@ -4,7 +4,9 @@ use std::sync::atomic::AtomicUsize;
 
 #[cfg(any(test, feature = "prover"))]
 use b_spartan_core::BinaryField128;
-use b_spartan_pcs::{CandidateGeometry, PcsBranch};
+use b_spartan_pcs::{
+    CandidateGeometry, OpeningError, OpeningWireVersion, component,
+};
 use p3_challenger::fs::{Interaction, InteractionPattern};
 use thiserror::Error;
 
@@ -23,6 +25,8 @@ pub enum RingResourceError {
     Geometry { expected: usize, actual: usize },
     #[error("ring transcript pattern allocation layout failed")]
     PatternLayout(#[source] LayoutError),
+    #[error(transparent)]
+    PcsWire(#[from] OpeningError),
 }
 
 pub(super) struct RingCosts {
@@ -159,33 +163,9 @@ impl RingCosts {
                 actual: geometry.packed_elements(),
             });
         }
-        let mut length = sum(&[
-            wide(self.prefix_span)?,
-            16,
-            mul(16, wide(geometry.terminal_elements())?)?,
-        ])?;
-        match geometry.branch() {
-            PcsBranch::Direct => {}
-            PcsBranch::SmallRecursive | PcsBranch::LargeRecursive => {
-                let last = geometry
-                    .levels()
-                    .len()
-                    .checked_sub(1)
-                    .ok_or(RingResourceError::Overflow)?;
-                for (index, level) in geometry.levels().iter().enumerate() {
-                    let queries = wide(level.queries)?;
-                    length = sum(&[
-                        length,
-                        mul(48, u128::from(level.fold_variables))?,
-                        if index == last { 0 } else { 32 },
-                        mul(mul(16, queries)?, wide(level.row_width)?)?,
-                        8,
-                        mul(mul(32, queries)?, u128::from(level.tree_depth))?,
-                    ])?;
-                }
-            }
-        }
-        memory(length)
+        let suffix =
+            component::maximum_encoded_len(geometry, OpeningWireVersion::V1)?;
+        memory(sum(&[wide(self.prefix_span)?, wide(suffix)?])?)
     }
 }
 
