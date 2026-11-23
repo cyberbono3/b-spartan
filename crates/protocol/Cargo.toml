@@ -13,6 +13,13 @@ prover = ["b-spartan-pcs/prover"]
 [dependencies]
 b-spartan-core.workspace = true
 b-spartan-pcs.workspace = true
+p3-binary-field.workspace = true
+p3-challenger.workspace = true
+p3-field.workspace = true
+p3-multilinear-util.workspace = true
+p3-sumcheck.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
 
 [lints]
 workspace = true

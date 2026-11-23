@@ -2,7 +2,10 @@ use std::collections::TryReserveError;
 
 use p3_binary_field::BinaryChallenger;
 use p3_challenger::fs::TranscriptField;
-use p3_challenger::{CanObserve, CanSample, HashChallenger};
+use p3_challenger::{
+    CanObserve, CanSample, CanSampleBits, FieldChallenger, GrindingChallenger,
+    HashChallenger,
+};
 use p3_keccak::Keccak256Hash;
 use p3_symmetric::Hash;
 use thiserror::Error;
@@ -19,7 +22,10 @@ pub struct Transcript {
 struct BufferAccounting {
     pending_bytes: Option<usize>,
     high_water_bytes: usize,
-    output_half_remaining: bool,
+}
+
+struct BorrowedChallenger<'a> {
+    transcript: &'a mut Transcript,
 }
 
 impl BufferAccounting {
@@ -30,15 +36,11 @@ impl BufferAccounting {
         if let Some(pending) = self.pending_bytes {
             self.high_water_bytes = self.high_water_bytes.max(pending);
         }
-        self.output_half_remaining = false;
     }
 
     fn record_sample(&mut self) {
-        if !self.output_half_remaining {
-            self.pending_bytes = self.pending_bytes.map(|_| 32);
-            self.high_water_bytes = self.high_water_bytes.max(32);
-        }
-        self.output_half_remaining = !self.output_half_remaining;
+        self.pending_bytes = self.pending_bytes.map(|_| 32);
+        self.high_water_bytes = self.high_water_bytes.max(32);
     }
 }
 
@@ -90,7 +92,6 @@ impl Transcript {
             buffers: BufferAccounting {
                 pending_bytes: Some(0),
                 high_water_bytes: 0,
-                output_half_remaining: false,
             },
         };
         BinaryField128::observe_seed(
@@ -98,6 +99,14 @@ impl Transcript {
             b"binary-spartan/fiat-shamir/core-1-s3-v1",
         );
         transcript
+    }
+
+    pub fn borrow_challenger(
+        &mut self,
+    ) -> impl FieldChallenger<BinaryField128>
+    + GrindingChallenger<Witness = BinaryField128>
+    + '_ {
+        BorrowedChallenger { transcript: self }
     }
 
     #[expect(
@@ -254,6 +263,182 @@ impl CanSample<BinaryField128> for Transcript {
     }
 }
 
+impl CanObserve<BinaryField128> for BorrowedChallenger<'_> {
+    fn observe(&mut self, value: BinaryField128) {
+        self.transcript.observe(value);
+    }
+}
+
+impl CanSample<BinaryField128> for BorrowedChallenger<'_> {
+    fn sample(&mut self) -> BinaryField128 {
+        self.transcript.sample()
+    }
+}
+
+impl CanSampleBits<usize> for BorrowedChallenger<'_> {
+    fn sample_bits(&mut self, bits: usize) -> usize {
+        let value = self.transcript.engine.sample_bits(bits);
+        self.transcript.buffers.record_sample();
+        value
+    }
+}
+
+impl FieldChallenger<BinaryField128> for BorrowedChallenger<'_> {}
+
+impl GrindingChallenger for BorrowedChallenger<'_> {
+    type Witness = BinaryField128;
+
+    fn grind(&mut self, bits: usize) -> Self::Witness {
+        let witness = self.transcript.engine.grind(bits);
+        if bits > 0 {
+            self.transcript.buffers.record_observation(16);
+            self.transcript.buffers.record_sample();
+        }
+        witness
+    }
+
+    fn supports_pow_bits(bits: usize) -> bool {
+        bits <= 56 && bits < usize::BITS as usize
+    }
+}
+
 #[cfg(test)]
 #[path = "../tests/transcript/framing.rs"]
 mod tests;
+
+#[cfg(test)]
+mod challenger_tests {
+    use p3_challenger::{
+        CanObserve, CanSample, CanSampleBits, GrindingChallenger,
+    };
+    use p3_field::PrimeCharacteristicRing;
+
+    use super::{BorrowedChallenger, Transcript};
+    use crate::BinaryField128;
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    #[test]
+    fn borrowed_sampler_preserves_mixed_native_stream() -> TestResult {
+        let mut transcript = Transcript::fresh();
+        let mut native = transcript.engine.clone();
+        assert_eq!(
+            transcript.borrow_challenger().sample_bits(17),
+            native.sample_bits(17)
+        );
+        assert_eq!(transcript.buffers.pending_bytes, Some(32));
+        assert_eq!(transcript.allocation_bound(64)?, 320);
+        for _ in 0..2 {
+            assert_eq!(
+                CanSample::<BinaryField128>::sample(
+                    &mut transcript.borrow_challenger()
+                ),
+                CanSample::<BinaryField128>::sample(&mut native)
+            );
+            assert_eq!(transcript.buffers.pending_bytes, Some(32));
+            assert_eq!(transcript.allocation_bound(64)?, 320);
+        }
+        assert_eq!(
+            CanSample::<BinaryField128>::sample(&mut transcript),
+            CanSample::<BinaryField128>::sample(&mut native)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn borrowed_observation_invalidates_remaining_output() -> TestResult {
+        let mut transcript = Transcript::fresh();
+        let mut native = transcript.engine.clone();
+        assert_eq!(
+            transcript.borrow_challenger().sample_bits(13),
+            native.sample_bits(13)
+        );
+        transcript.borrow_challenger().observe(BinaryField128::ONE);
+        native.observe(BinaryField128::ONE);
+        assert_eq!(transcript.buffers.pending_bytes, Some(48));
+        assert_eq!(transcript.allocation_bound(32)?, 272);
+        assert_eq!(
+            CanSample::<BinaryField128>::sample(
+                &mut transcript.borrow_challenger()
+            ),
+            CanSample::<BinaryField128>::sample(&mut native)
+        );
+        assert_eq!(transcript.buffers.pending_bytes, Some(32));
+        Ok(())
+    }
+
+    #[test]
+    fn zero_bit_sample_consumes_native_bytes() -> TestResult {
+        let mut transcript = Transcript::fresh();
+        let mut native = transcript.engine.clone();
+        let unconsumed =
+            CanSample::<BinaryField128>::sample(&mut transcript.engine.clone());
+        assert_eq!(transcript.borrow_challenger().sample_bits(0), 0);
+        assert_eq!(native.sample_bits(0), 0);
+        assert_eq!(transcript.buffers.pending_bytes, Some(32));
+        assert_eq!(transcript.allocation_bound(64)?, 320);
+        let next = CanSample::<BinaryField128>::sample(
+            &mut transcript.borrow_challenger(),
+        );
+        assert_eq!(next, CanSample::<BinaryField128>::sample(&mut native));
+        assert_ne!(next, unconsumed);
+        Ok(())
+    }
+
+    #[test]
+    fn zero_grinding_preserves_engine_and_accounting() -> TestResult {
+        let mut transcript = Transcript::fresh();
+        let mut native = transcript.engine.clone();
+        assert_eq!(
+            transcript.borrow_challenger().sample_bits(7),
+            native.sample_bits(7)
+        );
+        let before = (
+            transcript.buffers.pending_bytes,
+            transcript.buffers.high_water_bytes,
+            transcript.allocation_bound(64)?,
+        );
+        assert_eq!(
+            transcript.borrow_challenger().grind(0),
+            BinaryField128::ZERO
+        );
+        assert!(
+            transcript
+                .borrow_challenger()
+                .check_witness(0, BinaryField128::ONE)
+        );
+        assert_eq!(
+            (
+                transcript.buffers.pending_bytes,
+                transcript.buffers.high_water_bytes,
+                transcript.allocation_bound(64)?,
+            ),
+            before
+        );
+        assert_eq!(
+            CanSample::<BinaryField128>::sample(&mut transcript),
+            CanSample::<BinaryField128>::sample(&mut native)
+        );
+        Ok(())
+    }
+
+    #[test]
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "Repository tests return Result."
+    )]
+    fn grinding_support_matches_native_counter_and_word_bounds() -> TestResult {
+        for (bits, expected) in [
+            (0, true),
+            (1, true),
+            (31, usize::BITS > 31),
+            (32, usize::BITS > 32),
+            (56, usize::BITS > 56),
+            (57, false),
+            (usize::MAX, false),
+        ] {
+            assert_eq!(BorrowedChallenger::supports_pow_bits(bits), expected);
+        }
+        Ok(())
+    }
+}

@@ -122,10 +122,26 @@ Pattern misuse can panic upstream, so consumers must derive and validate pattern
 S3 tests use bounded literal patterns and check malformed wire errors; they do not implement
 the Spartan, sumcheck, ring or native PCS adapters.
 
-Only observation and full-field sampling traits are implemented. Infallible bit/grinding traits
-are deliberately absent: their general inputs cannot express this component's fallible contract.
-The eventual sumcheck adapter must validate its configuration and implement all needed operations
-without a successful stub. PCS owns conversion, geometry and bounded distinct-query sampling.
+`borrow_challenger()` lends the same engine through an opaque, non-Clone
+`FieldChallenger<BinaryField128> + GrindingChallenger<Witness=BinaryField128>` adapter.
+It allocates nothing and exposes no reset, engine getter or parts constructor. Field
+observation/sampling still use the original `Transcript` methods. The adapter's
+`sample_bits(bits)` delegates the pinned native sampler: it consumes eight bytes even
+for `bits=0`, and requires `bits<usize::BITS`. Drop the exclusive borrow before the next
+consumer uses `Transcript`. The wider traits are not implemented on `Transcript` itself.
+
+The adapter genuinely delegates native `grind`; zero difficulty changes neither the
+engine nor accounting. Its concrete `supports_pow_bits` reports `bits<=56` and
+`bits<usize::BITS`. The upstream blanket implementation on `&mut C` does not forward
+that static capability query. Positive native grinding can clone/search/assert and is
+outside the bounded ring execution contract. Its successful original-engine effects
+are accounted once: one 16-byte witness observation and one eight-byte sample. The
+default `check_witness` uses accounted observation/bit sampling and its zero-bit early
+return. Unsupported native requests can assert; the caller must validate its selected
+schedule before entry. Every admitted ring path uses zero difficulty and rejects
+grinding witnesses. This adapter does not approve positive grinding or a runtime profile.
+
+PCS owns conversion, geometry and bounded distinct-query sampling.
 PCS uses a reviewed provisional component sampler with at most 4096 full-field candidate draws
 per query event; final B3 compatibility remains pending. Sampling is deterministic protocol
 computation, with no clock, jitter, hidden retries or independent native initialization.
@@ -140,8 +156,11 @@ or `16 + 16*ceil(frame_length/16)` for a framed message. Frame storage is separa
 a bound for the existing engine and sampling. This query does not itself enforce a limit.
 
 Private accounting follows every observation, including initialization, frames and borrowed
-P3 drivers. It retains the historical maximum input length after sampling reduces pending input
-to a digest. Given that high-water length H and pending length L, the bound is
+P3 drivers. Any nonempty extraction leaves the native input equal to its 32-byte chaining
+digest, whether it refills output, consumes remaining output or crosses a digest boundary.
+Both field and bit samples therefore set pending input length to 32 without tracking unused
+output; the overflow latch remains permanent. Accounting retains the historical maximum
+input length. Given that high-water length H and pending length L, the bound is
 `3*max(H,L+additional_observation_bytes,32)+32`, with checked arithmetic. This deliberately
 overestimates current retained storage: a tightened limit must still cover the inherited
 capacity. `TranscriptError::AccountingOverflow` rejects an unrepresentable history, arithmetic
