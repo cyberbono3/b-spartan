@@ -15,16 +15,7 @@ use super::{
 };
 
 /// Associated tower packing and uniquely owned native commitment borrowing external scratch.
-///
-/// ```compile_fail
-/// use b_spartan::ring_switch::{RingCommitment, RingRequest, prove_ring_opening};
-/// use b_spartan_core::{CodecBudget, Transcript};
-/// fn consume_twice(state: RingCommitment<'_>, request: &RingRequest<'_>,
-///     transcript: &mut Transcript, budget: &mut CodecBudget) {
-///     let first = prove_ring_opening(state, request, transcript, budget);
-///     let second = prove_ring_opening(state, request, transcript, budget);
-/// }
-/// ```
+#[doc = include_str!("../../testing/ring_switch/ownership.md")]
 pub struct RingCommitment<'scratch> {
     packing: BitPacking<BinaryField128>,
     native: CommitmentState<'scratch>,
