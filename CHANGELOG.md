@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added caller-owned policy preflight, trusted-context comparisons and conditional event
+  accounting with explicit resource limits. Application admission remained closed pending
+  matching security, PCS and transcript acceptance.
+
 - Added the canonical Boolean circuit frontend, borrowed ordered statements and witnesses,
   bounded candidate circuit bytes and identity, and direct GF(2)/multilinear evaluation.
   PCS admission remained closed; full proof composition remains pending.

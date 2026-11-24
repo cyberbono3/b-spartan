@@ -1,5 +1,66 @@
 # Protocol components
 
+## Caller policy
+
+`params` supplies PR2's caller-owned policy preflight and conditional accounting. Construct
+`VerifierPolicy` with explicit `PolicySettings` and `PolicyLimits`; there are no defaults.
+The research protocol identifier is recognized, and the PCS profile must be present. A
+`SecurityRequirement` states a requested model and nonzero minimum, not a certified bound.
+Even a request above 128 bits can be represented; it never gains approval from field size.
+
+`preflight` borrows the expected `Statement`, derives candidate PCS geometry from its checked
+shape, rechecks current frontend and geometry limits, and returns an `ExpectedContext`.
+This context exposes diagnostic resources and separate residual, outer, rho, inner, ring and
+PCS field numerators. Tensor proximity and query events remain separate. Candidate fixing,
+theorem applicability, adaptive composition, hash budgets and Fiat–Shamir losses are still
+unresolved; neither these counters nor successful preflight establish a security bound.
+
+`VerifierPolicy::validate_context` compares typed untrusted echoes with the caller's circuit
+digest, original and padded dimensions, layout/basis identifiers, ordered public inputs,
+batch identity, protocol, profile and exact security request. Model mismatches and weaker
+minima have distinct errors. It borrows the inputs and needs no witness or witness table.
+It performs fresh preflight with current memory on every call and returns a diagnostic context.
+These echoes define no whole-proof wire format and freeze no B3 transcript grammar.
+
+`VerifierPolicy::admit` performs preflight and echo validation, then requires PCS admission.
+The recognized draft PCS profile currently rejects every application call. A separate final
+application rejection remains even if PCS admission later changes: positive application
+mapping requires matching B1–B3 technical acceptance and a separately reviewed implementation.
+
+### Policy resource accounting
+
+Policy preflight allocates no buffers and charges no future native commitment or opening work.
+Its `context_bytes` is the existing statement-binding length plus the 32-byte circuit digest;
+it is not the length of a future complete context envelope. Live accounting includes circuit
+capacity, statement public/batch slices, policy/context/statement handles and storage reported
+through `PolicyMemory`.
+Retained accounting includes those same borrowed slices, circuit capacity, handles and reported
+caller retained storage, conservatively keeping the inputs for the diagnostic context's lifetime.
+Echo validation conservatively adds echo slices and handles even when they alias the statement.
+
+Report unrelated storage, live proofs/scratch, other contexts and backing capacity beyond
+the counted slices in `PolicyMemory::caller`. The transcript's actual retained buffer capacity
+is included in caller live storage and also reported as `transcript_bytes`; it is not charged
+twice. Report excess retained public/batch backing capacity in caller retained storage. Retained
+storage and transcript bytes cannot exceed caller live storage. A borrowed diagnostic context
+does not reserve resources: use a fresh preflight with current memory for each application call.
+For tighter limits, construct a new policy and revalidate the existing statement.
+
+Native peak, retained, work and transcript-buffer ceilings cannot exceed their corresponding
+policy ceilings. All work uses the caller's cumulative, nonrefundable `CodecBudget`; a failed
+budget remains failed. Policy preflight charges 1024 modeled scalar units for its fixed bounded
+call graph: two layout derivations, fixed three-matrix capacity/count scans, at most three O2
+levels and fixed-size resource/event sums. Echo comparisons charge 64 units plus the trusted
+public and batch-identity lengths. These are conservative work models, not CPU or time bounds.
+Context validation and admission cap the combined preflight and comparison work, charging each
+phase once to the shared budget. Diagnostic context accessors do not perform policy operations.
+Neither successful diagnostics nor per-operation checks establish whole-proof peak resources.
+
+`PolicyError` preserves frontend, geometry, codec and admission causes, with structured
+context, security, overflow and resource errors. Owner controls and independent public-consumer
+tests cover diagnostic success separately from application rejection. The public controls run
+in testing's explicitly enabled `prover` integration target; the policy itself needs no prover.
+
 ## Boolean frontend
 
 `r1cs` supplies the PR1 circuit and ordered-input frontend. It checks the GF(2) relation
