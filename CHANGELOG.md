@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added checked ordinary Spartan outer/inner sumchecks with shared-transcript stage ordering,
+  typed claim validation and current resource limits. Verification returns the unresolved
+  witness claim for later ring/PCS composition; application admission remains closed.
+
 - Added caller-owned policy preflight, trusted-context comparisons and conditional event
   accounting with explicit resource limits. Application admission remained closed pending
   matching security, PCS and transcript acceptance.

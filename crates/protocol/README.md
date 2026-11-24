@@ -190,6 +190,81 @@ cargo test -p b-spartan --no-default-features --features prover --locked
 cargo test -p b-spartan-tests --no-default-features --features prover --locked --test integration frontend
 ```
 
+## Spartan sumcheck component
+
+`sumcheck` supplies PR3's ordinary outer and inner Spartan reductions over the checked
+Boolean frontend. Under `prover`, `prove_reduction` borrows a `WitnessBatch` and returns an
+opaque `SpartanProof`. `verify_reduction` takes that proof and the caller's expected
+`SpartanRequest`, needs no witness, and returns the remaining claim `W(r_t,u)=w` as a
+`WitnessClaim`. Its point is MSB-first, batch coordinates followed by half-table coordinates;
+it excludes the row coordinates and public/private selector. The claim still needs the ring
+reduction and opening against the original commitment. Application admission remains closed.
+
+Before either call, the caller must bind the expected public context and original witness
+commitment root into the supplied transcript, before tau is sampled. This is an explicit
+component precondition; these functions do not bind or validate a root or provide the full
+context envelope. Component controls use a reproducible prefix. PR4 owns full composition.
+Continue through every stage with the same borrowed transcript and cumulative `CodecBudget`.
+An error can leave either advanced: discard that attempt's transcript and rebuild its prefix
+for an independent retry. Budget charges are not refunded, and a failed budget remains failed.
+
+The outer summand is `eq(tau,(t,x))*(a*b+c)`, with expected sum zero and exactly
+`D=d_t+d_x` degree-three rounds in batch-then-row order. The terminal triple is fixed and
+checked before rho. The inner summand is `K(y)*Z(r_t,y)`, where
+`K=A(r_x,y)+rho*B(r_x,y)+rho^2*C(r_x,y)`, with expected sum
+`a_star+rho*b_star+rho^2*c_star` and exactly `d_y` degree-two rounds. Verification evaluates
+K directly from the expected shared matrices and X from the ordered public inputs. Both
+terminal identities are required, including zero outer rounds and zero equality, selector or
+K factors; no division by these factors is used. A/B/C remain shared across the batch.
+
+### Component transcript call map
+
+The component appends these six core application frames in order. Empty payloads have length
+zero; fields in nonempty payloads use 16 little-endian tower bytes each.
+
+| Frame label | Payload | Following operation |
+| --- | --- | --- |
+| `outer/tau` | Empty | Sample D full-field tau coordinates. |
+| `outer` | Empty | Run the outer generic-degree driver. |
+| `outer/abc` | `a_star`, `b_star`, `c_star` | Check `eq(tau,r)*(a_star*b_star+c_star)` against the outer terminal claim. |
+| `inner/rho` | Empty | Sample rho after the triple check. |
+| `inner` | Empty | Run the inner generic-degree driver from the batched expected sum. |
+| `witness/eval` | w | Check `K(r_y)*((1-h)*X(r_t,u)+h*w)` and return the unresolved witness claim. |
+
+Core frames retain their `observe_seed` length and padded-chunk encoding. Each pinned P3
+generic-degree driver borrows that same engine and supplies its own shape seed, claimed-sum
+observation, round messages and challenges; callers must not duplicate those observations.
+Typed shapes require the expected round counts, three outer or two inner fields per round,
+and no grinding witnesses. P3 reconstructs `g(1)=running_sum-g(0)` and interpolates using
+distinct tower-field nodes: outer messages carry nodes 0, 2 and 3, inner messages nodes 0
+and 2. This compressed round consistency still requires the final identity checks.
+This call map is a scoped component contract, not a full-proof codec or final B3 freeze.
+
+### Current limits and shared budget
+
+Every call rechecks the statement against current `FrontendLimits` and enforces explicit
+`SpartanLimits` for peak bytes, retained bytes, transcript storage, frame size/capacity and
+modeled work. Bounds cover products, folded tables, points, round storage, driver setup and
+transcript growth before dependent allocations or P3 calls. Verification counts actual input
+proof capacities and does not allocate the full witness table. Conservative bounds can reject
+a tighter request even when its measured execution would fit; they are not CPU-time or OOM
+recovery guarantees.
+
+`SpartanRequest::caller_memory` reports other live/retained storage and excess backing capacity
+beyond borrowed slices. The component already counts circuit capacities, public/batch slices,
+the input proof for verification or packed witness for proving, and its borrowed transcript;
+do not report those again. Include separately held proofs, scratch, transcripts and private
+inputs retained by a verifier. Caller retained storage cannot exceed caller live storage.
+The component precharges conservative allocation/work allowances to the shared `CodecBudget`;
+application frames also use its budgeted framing path. Current per-operation limits do not
+replace cumulative byte/allocation/work allowances or bound the entire application.
+
+`SpartanError` preserves frontend, codec, transcript and P3 causes and distinguishes typed
+counts, initial/terminal claims, capacities, allocation, overflow and caller-memory errors.
+Owner controls cover private proof mutations and isolated terminal checks; testing's existing
+prover-gated integration target exercises the public API with independent GF(2), dense and MLE
+oracles. These are component controls and establish no runtime profile or security bound.
+
 ## Ring component
 
 `ring_switch` implements the reviewed S6 component over the pinned P3 bit reduction and the
