@@ -54,14 +54,7 @@ impl Circuit {
         &self,
         limits: &FrontendLimits,
     ) -> Result<usize, FrontendError> {
-        self.check_limits(limits)?;
-        let length = circuit_length(self.dimensions().rows, self.nonzeros())?;
-        bound(
-            length,
-            limits.max_circuit_bytes,
-            FrontendQuantity::CircuitBytes,
-        )?;
-        Ok(length)
+        self.check_limits(limits)
     }
 
     #[tracing::instrument(skip_all)]

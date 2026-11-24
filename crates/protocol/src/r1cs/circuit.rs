@@ -179,15 +179,13 @@ impl Circuit {
     pub(super) fn check_limits(
         &self,
         limits: &FrontendLimits,
-    ) -> Result<(), FrontendError> {
+    ) -> Result<usize, FrontendError> {
         PackedShape::new(self.dimensions().original(1), &limits.layout)?;
+        let nonzeros = self.nonzeros();
+        bound(nonzeros, limits.max_nonzeros, FrontendQuantity::Nonzeros)?;
+        let length = circuit_length(self.dimensions().rows, nonzeros)?;
         bound(
-            self.nonzeros(),
-            limits.max_nonzeros,
-            FrontendQuantity::Nonzeros,
-        )?;
-        bound(
-            circuit_length(self.dimensions().rows, self.nonzeros())?,
+            length,
             limits.max_circuit_bytes,
             FrontendQuantity::CircuitBytes,
         )?;
@@ -195,7 +193,8 @@ impl Circuit {
             self.storage_bytes()?,
             limits.max_live_bytes,
             FrontendQuantity::LiveBytes,
-        )
+        )?;
+        Ok(length)
     }
 }
 
