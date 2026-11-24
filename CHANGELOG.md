@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added the canonical Boolean circuit frontend, borrowed ordered statements and witnesses,
+  bounded candidate circuit bytes and identity, and direct GF(2)/multilinear evaluation.
+  PCS admission remained closed; full proof composition remains pending.
+
 - Added a checked bit-ring component with consuming commitment state, exact native PCS
   handoff, shared-transcript verification and bounded component bytes. Runtime profile
   admission and the full Boolean R1CS protocol remain pending.

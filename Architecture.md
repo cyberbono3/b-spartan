@@ -22,10 +22,11 @@ codecs and final cross-layer conformance remain pending.
 PCS adds allocation-free candidate O2 geometry, event counts and fail-closed profile admission,
 documented in [PCS contracts](crates/pcs/README.md). Its prover-gated commitment/state component
 reuses published native encoding and trees with checked ownership/resource boundaries.
-Arbitrary-point opening and verification remain pending, and no runtime profile is approved.
-Testing runs the PCS commitment/field component controls; protocol remains an empty scaffold.
-The CLI and remaining APIs and execution paths below are
-target designs. B1–B3 technical acceptance remains pending.
+Local arbitrary-point opening, verification and ring components exist; no runtime profile is
+approved. Protocol also supplies the PR1 canonical Boolean frontend, borrowed inputs, direct
+evaluations and candidate circuit bytes/identity. Testing runs PCS component controls and
+independent frontend Boolean/dense/MLE checks. The composed proof, CLI and remaining APIs below
+are target designs. B1–B3 technical acceptance remains pending.
 
 **Experimental and non-zero-knowledge.** Queries and terminal data expose
 witness-dependent information; private witness inputs are not guaranteed confidential.

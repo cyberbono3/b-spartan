@@ -2,6 +2,13 @@
 
 The `integration` target runs PCS commitment/state, field-conversion, native-functional,
 arbitrary-point opening, transcript and consuming-state recovery controls.
+It also runs independent frontend tests from `tests/frontend.rs` against the actual protocol
+dependency. Those use Boolean truth tables, dense GF(2) rows and explicit equality-product MLEs;
+they do not include frontend implementation source. Canonical circuit revision-1 bytes are
+hand-derived, with original dimensions and matrix entries encoded in the literal cases.
+Their Keccak expected digest was independently computed with RustCrypto `sha3 0.10.9` over
+the domain and canonical bytes documented by protocol; no oracle dependency or fixture
+regeneration runs in the test target. These controls supply frontend evidence only.
 Enable this crate's own `prover` feature:
 
 ```sh
@@ -30,7 +37,7 @@ cargo tree -p b-spartan-tests --no-default-features -e features --locked
 ```
 
 The default lane currently runs zero tests; it is feature-isolation evidence only. PCS geometry
-and admission tests remain in PCS. Protocol integration, E2E, negative-proof and verifier-fixture
+and admission tests remain in PCS. Whole-proof integration, E2E, negative-proof and verifier-fixture
 suites remain pending, as does B1–B3 technical acceptance. Opening controls use the full selected
 query schedule and include 511 native unit encodings, four independent direct-root vectors and
 54 three-mode positive cases at dimensions 0 through 17. They isolate both recursive terminal

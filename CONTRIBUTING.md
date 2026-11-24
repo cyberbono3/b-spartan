@@ -6,8 +6,9 @@ For larger changes, open an issue describing the problem and proposed approach b
 The project contains a four-member component workspace at an early stage of development.
 Core field, layout, packed claim, provisional transcript and bounded codec contracts are implemented;
 PCS has checked candidate geometry, fail-closed admission, native commitment/opening components
-and bounded component bytes. Testing runs component controls and explicit fixture maintenance;
-protocol operations and runtime profile approval remain pending. Keep changes
+and bounded component bytes. Protocol supplies ring and canonical Boolean frontend components;
+testing runs component controls, independent frontend oracles and explicit fixture maintenance.
+Composed protocol operations and runtime profile approval remain pending. Keep changes
 focused, explain their purpose, and include enough context for review.
 
 ## Getting started
