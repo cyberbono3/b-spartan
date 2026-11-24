@@ -74,6 +74,11 @@ Initialization observes the fixed bytes `binary-spartan/fiat-shamir/core-1-s3-v1
 protocol and are not implemented here. Neither domain replaces the protocol, layout, basis,
 profile, statement or original-root context that protocol must subsequently bind.
 
+Core re-exports the selected `Keccak256Hash` primitive and `CryptographicHasher` trait for
+protocol's domain-separated circuit digest. This stateless primitive is independent of the
+mutable proof transcript; protocol owns its candidate circuit encoding and hash invocation.
+The re-exports add no circuit validation, new hash algorithm or application-profile approval.
+
 `append_message(&TranscriptLabel::from(label_bytes), payload, max_frame_bytes)` assembles
 `u32_le(label_length) || label || u64_le(payload_length) || payload`, then calls the pinned tower
 `observe_seed`. The cap includes both length fields (12 bytes), label and payload. It checks

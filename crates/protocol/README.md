@@ -1,4 +1,135 @@
-# Ring component
+# Protocol components
+
+## Boolean frontend
+
+`r1cs` supplies the PR1 circuit and ordered-input frontend. It checks the GF(2) relation
+`(A*z)[i] & (B*z)[i] ^ (C*z)[i] == 0` for each real instance and row. It is a direct
+relation checker and evaluation component, not a complete proof system. Normal PCS profile
+admission remains closed; this frontend does not establish B1–B3 technical acceptance.
+
+`Circuit::new` consumes a borrowed `CircuitInput` containing dimensions and A/B/C raw rows.
+Original columns are `[1, public, private]`. Coefficients must be zero or one, including on
+entries that cancel. Every column must be in range, including zero-coefficient entries.
+Construction cancels repeated columns by parity, removes zero coefficients and sorts rows.
+The circuit owns one immutable set of contiguous row offsets and indices with implicit
+coefficient one. Borrowed statements never clone or expand that matrix set by batch size.
+An empty row is valid; a zero-row circuit is not.
+
+`Statement::new` borrows the expected circuit, ordered unpacked public bits and a
+`BatchIdentity`. The caller explicitly supplies batch size, which must be nonzero even when
+there are no public inputs. Public input length is exactly `b*l`, and every byte is zero or
+one. Statement construction needs no witness and allocates no witness table. The statement
+owns its checked `PackedShape`; shape validity supplies no PCS approval.
+
+`WitnessBatch::new` borrows its statement and `b*ceil(v/8)` private bytes. Each instance has
+its own packed row with the lowest bit first. Unused high bits in its last byte must be zero.
+When `v=0`, a nonempty batch has zero witness bytes. Witness checks against a different
+statement handle reject, including an equal-looking separately constructed statement.
+
+`check_relation` checks every row individually and returns `Unsatisfied { instance, row }`
+at the first failure. Structural validation and relation satisfaction are separate. Failed
+rows are never aggregated by XOR, since two failures could cancel.
+
+`matrix_mle` evaluates one shared matrix at separate MSB-order row and wire coordinates.
+Its wire point selects the public/private half first. `public_mle` and `private_mle` take
+`d_t+d_h` coordinates in batch-then-half order. Points accept every tower-field value,
+including zero and one. Evaluators use the pinned equality utility without allocating dense
+generator rows, matrix tables or a full private table. The original private wire `1+l+k`
+maps to padded column `H+k`; the constant and public columns retain their original indices.
+
+Under `prover`, `WitnessBatch::pack_private_table` returns `B*H/8=16*P` LSB-first bytes for
+the existing ring component. It initializes unused private slots and padded instances to
+zero. Real public rows have constant one, while padded public rows have constant zero.
+This honest initialization does not prove that unconstrained private padding is zero.
+The witness view itself remains available without proving; a paired doctest checks that
+the materialization method is unavailable without `prover` and available with it.
+
+### Candidate circuit bytes and identity
+
+PR1 introduces candidate circuit grammar revision 1, layout ID 1 and tower-basis ID 1.
+These identify this local component contract, not an approved application profile or a
+globally frozen B3 format. Circuit integers are fixed-width little-endian:
+
+| Order | Bytes |
+| --- | --- |
+| Version | `u32(1)` |
+| Original dimensions | `u64(m)`, `u64(l)`, `u64(v)` |
+| Matrix A, then B, then C | Exactly `m` rows per matrix; each row is `u64(length)` followed by that many `u64(original_column_index)` values |
+| Layout and basis | `u32(1)`, `u32(1)` |
+
+Nonzero coefficients are implicit one. There is no separate coefficient channel or redundant
+matrix row count. Encoded size is `36+24*m+8*nnz`. `encoded_len` validates current caps;
+`encode_into` requires an output slice of exactly that length. `decode` validates canonical
+ordering without normalization and rejects duplicate/unsorted/out-of-range columns, wrong
+IDs, wrong counts, truncation and trailing data. Coefficient-bearing alternatives have no
+canonical representation. Raw-input normalization is not a canonical decoding path.
+
+`CircuitDigest` is 32 raw bytes of Keccak256 over the fixed ASCII domain
+`binary-spartan/circuit/core-1-s3-v1` followed immediately by the exact canonical circuit
+encoding above. The digest input is streamed using core's re-exports of the selected
+`Keccak256Hash` and `CryptographicHasher`; protocol owns the schema and digest invocation.
+No digest preimage buffer or Fiat–Shamir transcript is created. This raw hash input differs
+from application transcript frames and the additional `observe_seed` encoding described by core.
+
+Circuit identity excludes batch size, public inputs, batch identity and witnesses. A
+statement's separate `encode_binding_into` candidate representation is `u32(1)`, `u64(b)`,
+`u64(identity_length)`, identity bytes, `u64(public_length)`, public bit bytes in instance
+order. `binding_len` checks its size and current limits. This representation does not repeat
+the circuit digest. Later protocol stages must bind both the expected circuit identity and
+this ordered public context with their complete profile and stage grammar.
+
+### Limits and errors
+
+Every operation takes explicit current `FrontendLimits`; operations that perform work also
+borrow the caller's cumulative `CodecBudget`. There are no default limits. Core's checked
+layout caps apply in addition to frontend caps for raw entries, normalized nonzeros, circuit
+bytes, batch identity, live memory and work. Limits are checked before dependent loops,
+sorting, reservation and hashing. Work bounds are conservative and may reject a request
+whose measured execution would fit a tighter budget.
+
+Raw entries are counted before parity cancellation. Thus many cancelling entries cannot
+evade input/work limits. Normalization reserves bounded storage for raw entries and may retain
+that capacity after cancellation; `storage_bytes` and subsequent live-memory checks count
+actual retained capacities. Live bounds include circuit-owned capacities and borrowed inputs,
+coordinates and output storage participating in that operation. Unrelated caller allocations
+and backing capacity beyond a borrowed slice remain the caller's responsibility; these are
+not whole-application peak-memory measurements. Core's per-table geometry caps do not replace
+these aggregate frontend checks.
+
+Callers allocate encoding buffers through the same budget before invoking `encode_into` or
+`encode_binding_into`. Those methods charge byte transfers and work; they do not charge again
+for caller-owned allocations. Their live checks include the supplied output slice. Reuse does
+not refund earlier allocation/work charges or authorize ignoring a larger backing allocation.
+
+Normalization charges `64*n*(floor(log2(max(n,1)))+5)` modeled units for each raw row of length
+`n`, plus row discovery, allocation and digest charges. The factor covers the pinned Rust 1.98.1
+integer-sort partition/fallback and small-sort bounds with slack; it is not a CPU-cycle or
+wall-clock guarantee. Source-bound derivation and exact budget-boundary controls accompany
+the implementation evidence. A toolchain/sort-policy change requires requalifying this model.
+
+Canonical decoding performs one bounded validation scan before circuit allocation, followed
+by one bounded fill scan. Both scans, allocation work and digest hashing are charged. Returned
+allocation capacities are checked before the next reservation or population. Budget debits
+are nonrefundable; a failed core budget stays failed. A frontend semantic error can leave
+earlier charges consumed and requires a fresh budget for an independent retry.
+
+`FrontendError` preserves `LayoutError` and `CodecError` causes. Structured variants distinguish
+count, limit, overflow, non-bit input, bad index, canonical ordering, unsupported identifier,
+nonzero tail bits, witness association and unsatisfied-row failures. There are no unchecked
+public constructors, mutable canonical fields, native types or panic-catching rejection paths.
+
+Owner frontend tests run in both protocol feature lanes. Independent Boolean/dense/MLE controls
+use the actual protocol dependency in testing's existing explicitly prover-gated integration
+target. They include hand-derived circuit bytes and a separately computed Keccak digest;
+these are frontend controls, not native proof fixtures or composed-protocol acceptance.
+
+```sh
+cargo test -p b-spartan --no-default-features --locked
+cargo test -p b-spartan --no-default-features --features prover --locked
+cargo test -p b-spartan-tests --no-default-features --features prover --locked --test integration frontend
+```
+
+## Ring component
 
 `ring_switch` implements the reviewed S6 component over the pinned P3 bit reduction and the
 existing PCS component API. This is experimental, non-zero-knowledge component functionality.

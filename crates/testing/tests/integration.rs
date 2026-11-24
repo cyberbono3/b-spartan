@@ -12,6 +12,8 @@ use resources::{
 use root::CommitmentRoot;
 pub use transcript::TranscriptLimits;
 
+mod frontend;
+
 #[path = "../../pcs/src/component.rs"]
 pub mod component;
 

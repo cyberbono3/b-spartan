@@ -16,8 +16,9 @@ Core supplies public tower-field bytes, checked layouts, packed claims, a provis
 transcript, bounded codec/shared-budget primitives and component tests;
 PCS supplies checked candidate O2 geometry, event counts, fail-closed profile admission and
 a prover-gated native commitment/retained-state component;
-Testing runs PCS component controls; protocol remains a scaffold. CLI, protocol operations and
-benchmarks below remain planned.
+Testing runs PCS component controls and independent frontend oracles. Protocol supplies ring
+and canonical Boolean frontend components; composed protocol operations, CLI and benchmarks
+below remain planned. PR1 circuit bytes/identity are a candidate component contract, not a B3 freeze.
 Local proving features enable commitment and consuming arbitrary-point opening components.
 Native proof verification has a local component implementation; normal profile admission stays closed.
 Dependency compilation and field tests do not establish composed protocol correctness.
@@ -401,7 +402,8 @@ marker does not disable defaults. Testing must explicitly enable its own `prover
 
 ## Required future test coverage
 
-Core field/layout/claim tests exist; no protocol suite currently exists. Build meaningful coverage
+Core field/layout/claim and protocol ring/frontend component tests exist; a full composed protocol
+suite remains pending. Build meaningful coverage
 with independent Boolean, dense and MLE oracles using matching field/encoding conventions;
 do not mirror production summands or trust the generator as its own oracle. Keep runtime,
 parser and compile-only evidence distinct.

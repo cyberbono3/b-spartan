@@ -4,6 +4,9 @@ mod field;
 mod layout;
 mod transcript;
 
+pub use p3_keccak::Keccak256Hash;
+pub use p3_symmetric::CryptographicHasher;
+
 pub use claim::{ClaimError, PackedClaim};
 pub use codec::{
     CodecBudget, CodecError, CodecLimits, CodecReader, CodecResource,
