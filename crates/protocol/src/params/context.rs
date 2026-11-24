@@ -64,20 +64,14 @@ impl<'a> ExpectedContext<'a> {
         self.validate_identifiers(echo)?;
         self.validate_security(echo.security)?;
         self.validate_shape(echo)?;
-        for (matches, field) in [
-            (
-                echo.public_bits == self.statement.public_bits(),
-                ContextField::PublicInputs,
-            ),
-            (
-                echo.batch_identity
-                    == self.statement.batch_identity().as_bytes(),
-                ContextField::BatchIdentity,
-            ),
-        ] {
-            same(matches, field)?;
-        }
-        Ok(())
+        same(
+            echo.public_bits == self.statement.public_bits(),
+            ContextField::PublicInputs,
+        )?;
+        same(
+            echo.batch_identity == self.statement.batch_identity().as_bytes(),
+            ContextField::BatchIdentity,
+        )
     }
 
     fn echo_resources(
