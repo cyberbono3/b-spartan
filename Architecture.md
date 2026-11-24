@@ -24,8 +24,9 @@ documented in [PCS contracts](crates/pcs/README.md). Its prover-gated commitment
 reuses published native encoding and trees with checked ownership/resource boundaries.
 Local arbitrary-point opening, verification and ring components exist; no runtime profile is
 approved. Protocol also supplies the PR1 canonical Boolean frontend, borrowed inputs, direct
-evaluations and candidate circuit bytes/identity. Testing runs PCS component controls and
-independent frontend Boolean/dense/MLE checks. The composed proof, CLI and remaining APIs below
+evaluations and candidate circuit bytes/identity, plus PR2 caller-policy preflight and conditional
+event diagnostics. Testing runs PCS component controls, independent frontend Boolean/dense/MLE
+checks and caller-policy controls. The composed proof, CLI and remaining APIs below
 are target designs. B1–B3 technical acceptance remains pending.
 
 **Experimental and non-zero-knowledge.** Queries and terminal data expose

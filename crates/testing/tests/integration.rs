@@ -13,6 +13,7 @@ use root::CommitmentRoot;
 pub use transcript::TranscriptLimits;
 
 mod frontend;
+mod pr2_policy;
 
 #[path = "../../pcs/src/component.rs"]
 pub mod component;

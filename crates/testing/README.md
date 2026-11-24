@@ -9,6 +9,23 @@ hand-derived, with original dimensions and matrix entries encoded in the literal
 Their Keccak expected digest was independently computed with RustCrypto `sha3 0.10.9` over
 the domain and canonical bytes documented by protocol; no oracle dependency or fixture
 regeneration runs in the test target. These controls supply frontend evidence only.
+PR2 policy controls in `tests/pr2_policy.rs` also call the actual protocol dependency. They
+separate successful context diagnostics from rejected application admission, mutate trusted
+context fields, exercise resource/budget boundaries and compare all 29 candidate geometries
+with literal conditional counts reconstructed independently. These controls establish neither
+positive application admission nor a composed security bound.
+
+The policy literal inventory uses O2 geometry and draft profile
+`ligerito-native-gf128-extension-v2`, with layout/basis IDs 1 and the selected GF(2^128) field.
+It was reconstructed without randomness or production/calculator imports from the constraints
+at `9070c9aed9a9f5173ac09e4a3ab11be0915e84e6`. Each case has one empty matrix row, no public
+or private bits, `b=B=2^n_p`, `H=128`, `M=1`, `d_t=n_p`, `d_x=0` and `d_y=8`.
+The literal triples are `(field_total, pcs, tensor_proximity)`: `field_total=6*n_p+25+pcs`.
+For recursive geometry, `pcs=1+2*sum(folds)+160*(levels-1)` and proximity is the sum of
+`encoded_rows*fold_variables`; direct PCS contributions are zero. The separate event literals
+count initial coefficients, product rounds, query events, queried rows, row batches and beta
+glues in that order. These are arithmetic controls, with no witness, root or proof fixture.
+
 Enable this crate's own `prover` feature:
 
 ```sh
