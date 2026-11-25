@@ -353,17 +353,16 @@ complexity, comment, testing and performance rules for all Rust targets. Impleme
 workstreams also use the [evidence checklist](.codex/impl/rust-rules.md).
 
 Workspace members inherit the prescribed lint policy. Run applicable checks and record
-measurements locally. GitHub Actions runs the checks documented in `scripts/README.md`;
-per-function measurements and protocol acceptance remain separate obligations. Keep general
-rules in the linked source and protocol obligations here.
+measurements locally; CI is not configured. Keep general rules in the linked source and
+protocol obligations here.
 
 ## Commands and validation
 
 Run the mandatory [pre-PR checks](.agents/skills/RUST-RULES.md#before-a-pr), including their
 toolchain, feature-coverage and reporting requirements.
 
-A root lockfile, inherited manifest lints, dependency policy and GitHub Actions workflow are
-checked in. CI scope, S1 checks and measurement commands are documented in `scripts/README.md`.
+A root lockfile, inherited manifest lints and dependency policy are checked in. CI is not
+configured. S1 checks and measurement commands are documented in `scripts/README.md`.
 Record their actual scope and outcomes locally, without publishing ignored evidence.
 
 The following are future checks, applicable only after the named workspace, features, targets and
