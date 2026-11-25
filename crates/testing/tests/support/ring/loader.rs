@@ -218,7 +218,7 @@ fn asset(root: &Path, record: &Record) -> Result<Vec<u8>, FixtureError> {
     Ok(bytes)
 }
 
-fn read(root: &Path, relative: &str) -> Result<Vec<u8>, FixtureError> {
+fn confined_path(root: &Path, relative: &str) -> Result<PathBuf, FixtureError> {
     for ancestor in root.ancestors() {
         let metadata = fs::symlink_metadata(ancestor).map_err(|source| {
             FixtureError::Io {
@@ -261,6 +261,11 @@ fn read(root: &Path, relative: &str) -> Result<Vec<u8>, FixtureError> {
             super::error::FixtureCheckpoint::Metadata,
         ));
     }
+    Ok(path)
+}
+
+fn read(root: &Path, relative: &str) -> Result<Vec<u8>, FixtureError> {
+    let path = confined_path(root, relative)?;
     let file = fs::File::open(&path).map_err(|source| FixtureError::Io {
         path: path.clone(),
         source,
@@ -367,6 +372,12 @@ mod tests {
         assert!(matches!(
             check_hash(&root, "sample.bin", &record::hex(&[0; 32])),
             Err(FixtureError::Integrity(FixtureCheckpoint::Metadata))
+        ));
+        let missing_root = root.join("missing-root");
+        assert!(matches!(
+            read(&missing_root, "sample.bin"),
+            Err(FixtureError::Io { path, source })
+                if path == missing_root && source.kind() == std::io::ErrorKind::NotFound
         ));
         assert!(
             matches!(read(&root, "missing.bin"), Err(FixtureError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound)

@@ -939,4 +939,68 @@ mod tests {
         ));
         Ok(())
     }
+
+    #[test]
+    fn rejected_next_commitment_and_terminal_frames_preserve_reference_history()
+    -> Result<(), GeneratorError> {
+        use b_spartan_tests::ReferenceError;
+
+        let case = Case::new(0, Mode::FullField)?;
+        let map = FieldMap::new()?;
+        let mut arithmetic = Arithmetic::new(1);
+        let mut root_reference = ReferenceChallenger::new(64)?;
+        let mut root_control = ReferenceChallenger::new(64)?;
+        {
+            let mut replay = Replay {
+                reference: &mut root_reference,
+                model: FactoredTable::new(case),
+                map: &map,
+                arithmetic: &mut arithmetic,
+                claim: 0,
+                observed_fields: 0,
+                draws: 0,
+            };
+            assert!(matches!(
+                replay.bind_next(Some(&[1; 32]), &[]),
+                Err(GeneratorError::Reference(ReferenceError::Capacity {
+                    required: 96,
+                    limit: 64
+                }))
+            ));
+            assert_eq!(replay.observed_fields, 0);
+            assert_eq!(replay.draws, 0);
+        }
+        for _ in 0..4 {
+            assert_eq!(root_reference.sample()?, root_control.sample()?);
+        }
+        let mut terminal_reference = ReferenceChallenger::new(64)?;
+        let mut terminal_control = ReferenceChallenger::new(64)?;
+        {
+            let mut replay = Replay {
+                reference: &mut terminal_reference,
+                model: FactoredTable::new(case),
+                map: &map,
+                arithmetic: &mut arithmetic,
+                claim: 0,
+                observed_fields: 0,
+                draws: 0,
+            };
+            assert!(matches!(
+                replay.bind_next(None, &[2; 16]),
+                Err(GeneratorError::Reference(ReferenceError::Capacity {
+                    required: 144,
+                    limit: 64
+                }))
+            ));
+            assert_eq!(replay.observed_fields, 0);
+            assert_eq!(replay.draws, 0);
+        }
+        for _ in 0..4 {
+            assert_eq!(
+                terminal_reference.sample()?,
+                terminal_control.sample()?
+            );
+        }
+        Ok(())
+    }
 }

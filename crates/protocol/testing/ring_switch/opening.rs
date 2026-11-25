@@ -578,15 +578,14 @@ fn roundtrip_transcript(
 #[test]
 fn real_scalar_direct_recursive_and_prefix_paths_match_independent_mles()
 -> TestResult {
-    let mut accepted = 0;
-    for (n, prefix) in [(0, 0), (1, 0), (8, 0), (9, 0), (9, 3), (9, 9)] {
-        let case = Case::new(n, 0x51)?;
-        let proven = case.prove(prefix, &mut CommitmentScratch::default())?;
-        assert_complete_roundtrip(&case, proven, prefix)?;
-        accepted += 1;
-    }
-    assert_eq!(accepted, 6);
-    Ok(())
+    [(0, 0), (1, 0), (8, 0), (9, 0), (9, 3), (9, 9)]
+        .into_iter()
+        .try_for_each(|(n, prefix)| {
+            let case = Case::new(n, 0x51)?;
+            let proven =
+                case.prove(prefix, &mut CommitmentScratch::default())?;
+            assert_complete_roundtrip(&case, proven, prefix)
+        })
 }
 
 #[test]

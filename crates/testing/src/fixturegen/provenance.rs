@@ -349,4 +349,34 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn collectors_reject_unmatched_source_before_collecting_metadata()
+    -> Result<(), GeneratorError> {
+        let bytes = command("git", &["rev-parse", "HEAD"])?;
+        let mut commit = parse_hex::<20>(
+            std::str::from_utf8(&bytes)?.trim_end_matches('\n'),
+        )?;
+        commit[0] ^= 1;
+        let input = Input {
+            commit,
+            tree: [0; 20],
+            lock: [0; 32],
+            limits_hash: [0; 32],
+            cases: Vec::new(),
+        };
+        assert!(matches!(
+            Provenance::collect(&input),
+            Err(GeneratorError::Provenance {
+                item: ProvenanceItem::Source
+            })
+        ));
+        assert!(matches!(
+            Provenance::collect_ring(&input),
+            Err(GeneratorError::Provenance {
+                item: ProvenanceItem::Source
+            })
+        ));
+        Ok(())
+    }
 }
