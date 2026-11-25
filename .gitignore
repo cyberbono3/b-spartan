@@ -43,7 +43,6 @@ benchmarks/cache/
 .claude/skills/
 .claude/
 .mcp.json
-.agents/
 skills-lock.json
 
 # LaTeX SyncTeX artifacts, including the transient *.synctex(busy) written
