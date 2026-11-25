@@ -15,6 +15,7 @@ pub use transcript::TranscriptLimits;
 mod frontend;
 mod pr2_policy;
 mod pr3_sumcheck;
+mod pr4_ring;
 
 #[path = "../../pcs/src/component.rs"]
 pub mod component;

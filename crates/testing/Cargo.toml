@@ -18,13 +18,10 @@ prover = [
     "dep:ligerito-reed-solomon",
     "dep:ligerito-merkle",
     "dep:p3-binary-field",
-    "dep:p3-challenger",
     "dep:p3-field",
     "dep:p3-keccak",
     "dep:p3-symmetric",
     "dep:p3-multilinear-util",
-    "dep:thiserror",
-    "dep:sha2",
     "dep:blake3",
 ]
 
@@ -37,13 +34,13 @@ ligerito-binary-fields = { workspace = true, optional = true }
 ligerito-reed-solomon = { workspace = true, optional = true }
 ligerito-merkle = { workspace = true, optional = true }
 p3-binary-field = { workspace = true, optional = true }
-p3-challenger = { workspace = true, optional = true }
+p3-challenger.workspace = true
 p3-field = { workspace = true, optional = true }
 p3-keccak = { workspace = true, optional = true }
 p3-symmetric = { workspace = true, optional = true }
 p3-multilinear-util = { workspace = true, optional = true }
-thiserror = { workspace = true, optional = true }
-sha2 = { workspace = true, optional = true }
+thiserror.workspace = true
+sha2.workspace = true
 blake3 = { workspace = true, optional = true }
 
 [[bin]]
@@ -55,6 +52,14 @@ required-features = ["prover"]
 name = "integration"
 path = "tests/integration.rs"
 required-features = ["prover"]
+
+[[test]]
+name = "verifier_fixtures"
+path = "tests/verifier_fixtures.rs"
+
+[[test]]
+name = "negative"
+path = "tests/negative.rs"
 
 [lints]
 workspace = true

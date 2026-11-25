@@ -247,7 +247,7 @@ pub(crate) struct Context<'a> {
 pub(crate) fn start(
     context: &Context<'_>,
     reference: &mut ReferenceChallenger,
-) -> Result<(), GeneratorError> {
+) -> Result<usize, GeneratorError> {
     let mut bytes = Vec::new();
     bytes.try_reserve_exact(1024)?;
     for label in [
@@ -287,7 +287,20 @@ pub(crate) fn start(
     }
     bytes.extend_from_slice(&context.value);
     reference.frame(b"pcs/opening/context", &bytes)?;
-    Ok(())
+    frame_fields(b"pcs/opening/context".len(), bytes.len())
+}
+
+pub(crate) fn frame_fields(
+    label: usize,
+    payload: usize,
+) -> Result<usize, GeneratorError> {
+    label
+        .checked_add(payload)
+        .and_then(|length| length.checked_add(12))
+        .and_then(|length| length.checked_next_multiple_of(16))
+        .and_then(|length| length.checked_add(16))
+        .map(|length| length / 16)
+        .ok_or(GeneratorError::Overflow)
 }
 
 fn level_bytes(level: &b_spartan_pcs::LevelGeometry) -> [u8; 56] {
@@ -321,10 +334,10 @@ fn sample(
 fn queries(
     reference: &mut ReferenceChallenger,
     domain: usize,
-) -> Result<Vec<usize>, GeneratorError> {
+) -> Result<(Vec<usize>, usize), GeneratorError> {
     let mut indices = Vec::new();
     indices.try_reserve_exact(160)?;
-    for _ in 0..4096 {
+    for draws in 1..=4096 {
         let bytes = reference.sample()?;
         let candidate = u32::from_le_bytes(
             bytes[..4]
@@ -337,7 +350,7 @@ fn queries(
         }
         if indices.len() == 160 {
             indices.sort_unstable();
-            return Ok(indices);
+            return Ok((indices, draws));
         }
     }
     Err(GeneratorError::Oracle {
@@ -352,8 +365,24 @@ pub(crate) fn first_round_rejects(
     arithmetic: &mut Arithmetic,
 ) -> Result<bool, GeneratorError> {
     let mut reference = ReferenceChallenger::new(65_536)?;
-    start(context, &mut reference)?;
-    let alpha = sample(&mut reference, map)?;
+    first_round_rejects_with_reference(
+        context,
+        view,
+        &mut reference,
+        map,
+        arithmetic,
+    )
+}
+
+pub(crate) fn first_round_rejects_with_reference(
+    context: &Context<'_>,
+    view: &View<'_>,
+    reference: &mut ReferenceChallenger,
+    map: &FieldMap,
+    arithmetic: &mut Arithmetic,
+) -> Result<bool, GeneratorError> {
+    start(context, reference)?;
+    let alpha = sample(reference, map)?;
     let claim = arithmetic.mul(alpha, map.polynomial(context.value))?;
     let round = view
         .levels
@@ -366,14 +395,22 @@ pub(crate) fn first_round_rejects(
 }
 
 struct Replay<'a> {
-    reference: ReferenceChallenger,
+    reference: &'a mut ReferenceChallenger,
     model: FactoredTable,
     map: &'a FieldMap,
     arithmetic: &'a mut Arithmetic,
     claim: u128,
+    observed_fields: usize,
+    draws: usize,
 }
 
 impl Replay<'_> {
+    fn sample(&mut self) -> Result<u128, GeneratorError> {
+        let value = sample(self.reference, self.map)?;
+        self.draws += 1;
+        Ok(value)
+    }
+
     fn check_terminal(
         &mut self,
         terminal: &[u8],
@@ -404,8 +441,9 @@ impl Replay<'_> {
             }
             for chunk in round.as_chunks::<16>().0 {
                 self.reference.observe(chunk)?;
+                self.observed_fields += 1;
             }
-            let r = sample(&mut self.reference, self.map)?;
+            let r = self.sample()?;
             let square = self.arithmetic.mul(r, r ^ 1)?;
             self.claim = g0
                 ^ self.arithmetic.mul(r, g0 ^ g1)?
@@ -422,6 +460,7 @@ impl Replay<'_> {
     ) -> Result<(), GeneratorError> {
         if let Some(root) = root {
             self.reference.observe(root)?;
+            self.observed_fields += 2;
         } else {
             let mut payload = Vec::new();
             payload.try_reserve_exact(8 + terminal.len())?;
@@ -429,6 +468,8 @@ impl Replay<'_> {
                 .extend_from_slice(&(terminal.len() as u64 / 16).to_le_bytes());
             payload.extend_from_slice(terminal);
             self.reference.frame(b"pcs/opening/terminal", &payload)?;
+            self.observed_fields +=
+                frame_fields(b"pcs/opening/terminal".len(), payload.len())?;
         }
         Ok(())
     }
@@ -494,7 +535,7 @@ impl Replay<'_> {
                 checkpoint: OracleCheckpoint::Root,
             });
         }
-        let alpha = sample(&mut self.reference, self.map)?;
+        let alpha = self.sample()?;
         let mut power = 1;
         let mut sum = 0;
         for &value in rows {
@@ -502,9 +543,9 @@ impl Replay<'_> {
             power = self.arithmetic.mul(power, alpha)?;
         }
         self.reference.observe(&self.map.tower(sum)?)?;
-        self.claim ^= self
-            .arithmetic
-            .mul(sample(&mut self.reference, self.map)?, sum)?;
+        self.observed_fields += 1;
+        let beta = self.sample()?;
+        self.claim ^= self.arithmetic.mul(beta, sum)?;
         Ok(())
     }
 }
@@ -517,22 +558,63 @@ pub(crate) fn replay(
     arithmetic: &mut Arithmetic,
     terminal_check: bool,
 ) -> Result<Vec<usize>, GeneratorError> {
+    let mut reference = ReferenceChallenger::new(65_536)?;
+    let request = ReplayRequest {
+        case,
+        context,
+        view,
+        terminal_check,
+    };
+    Ok(
+        replay_with_reference(&request, &mut reference, map, arithmetic)?
+            .queries,
+    )
+}
+
+pub(crate) struct ReplayRequest<'a> {
+    pub(crate) case: Case,
+    pub(crate) context: &'a Context<'a>,
+    pub(crate) view: &'a View<'a>,
+    pub(crate) terminal_check: bool,
+}
+
+pub(crate) struct ReplayResult {
+    pub(crate) queries: Vec<usize>,
+    pub(crate) observed_fields: usize,
+    pub(crate) draws: usize,
+}
+
+pub(crate) fn replay_with_reference(
+    request: &ReplayRequest<'_>,
+    reference: &mut ReferenceChallenger,
+    map: &FieldMap,
+    arithmetic: &mut Arithmetic,
+) -> Result<ReplayResult, GeneratorError> {
+    let context = request.context;
+    let view = request.view;
     let mut replay = Replay {
-        reference: ReferenceChallenger::new(65_536)?,
-        model: FactoredTable::new(case),
+        reference,
+        model: FactoredTable::new(request.case),
         map,
         arithmetic,
         claim: 0,
+        observed_fields: 0,
+        draws: 0,
     };
-    start(context, &mut replay.reference)?;
+    replay.observed_fields += start(context, replay.reference)?;
     if view.levels.is_empty() {
         replay.check_terminal(view.terminal)?;
-        return Ok(Vec::new());
+        replay.bind_next(None, view.terminal)?;
+        return Ok(ReplayResult {
+            queries: Vec::new(),
+            observed_fields: replay.observed_fields,
+            draws: replay.draws,
+        });
     }
-    replay.claim = replay.arithmetic.mul(
-        sample(&mut replay.reference, map)?,
-        map.polynomial(context.value),
-    )?;
+    let alpha = replay.sample()?;
+    replay.claim = replay
+        .arithmetic
+        .mul(alpha, map.polynomial(context.value))?;
     let mut final_queries = Vec::new();
     for (index, (level, geometry)) in view
         .levels
@@ -544,15 +626,19 @@ pub(crate) fn replay(
         level_frame[..8].copy_from_slice(&(index as u64).to_le_bytes());
         level_frame[8..].copy_from_slice(&level_bytes(geometry));
         replay.reference.frame(b"pcs/opening/level", &level_frame)?;
+        replay.observed_fields +=
+            frame_fields(b"pcs/opening/level".len(), level_frame.len())?;
         let folds = replay.rounds(level.rounds)?;
         replay.bind_next(level.root, view.terminal)?;
-        let indices = queries(&mut replay.reference, geometry.encoded_rows)?;
+        let (indices, draws) =
+            queries(replay.reference, geometry.encoded_rows)?;
+        replay.draws += draws;
         let rows = replay.rows(
             level.rows,
             geometry.row_width,
             &indices,
             &folds,
-            level.root.is_some() || terminal_check,
+            level.root.is_some() || request.terminal_check,
         )?;
         replay.model.fold(&folds, replay.arithmetic)?;
         if let Some(root) = level.root {
@@ -565,10 +651,14 @@ pub(crate) fn replay(
             final_queries = indices;
         }
     }
-    if terminal_check {
+    if request.terminal_check {
         replay.check_terminal(view.terminal)?;
     }
-    Ok(final_queries)
+    Ok(ReplayResult {
+        queries: final_queries,
+        observed_fields: replay.observed_fields,
+        draws: replay.draws,
+    })
 }
 
 pub(crate) fn initial_queries(
@@ -578,16 +668,19 @@ pub(crate) fn initial_queries(
     map: &FieldMap,
     arithmetic: &mut Arithmetic,
 ) -> Result<Vec<usize>, GeneratorError> {
+    let mut reference = ReferenceChallenger::new(65_536)?;
     let mut replay = Replay {
-        reference: ReferenceChallenger::new(65_536)?,
+        reference: &mut reference,
         model: FactoredTable::new(case),
         map,
         arithmetic,
         claim: 0,
+        observed_fields: 0,
+        draws: 0,
     };
-    start(context, &mut replay.reference)?;
+    start(context, replay.reference)?;
     replay.claim = replay.arithmetic.mul(
-        sample(&mut replay.reference, map)?,
+        sample(replay.reference, map)?,
         map.polynomial(context.value),
     )?;
     let level = view.levels.first().ok_or(GeneratorError::Oracle {
@@ -599,7 +692,7 @@ pub(crate) fn initial_queries(
     replay.reference.frame(b"pcs/opening/level", &level_frame)?;
     replay.rounds(level.rounds)?;
     replay.bind_next(level.root, view.terminal)?;
-    queries(&mut replay.reference, geometry.encoded_rows)
+    Ok(queries(replay.reference, geometry.encoded_rows)?.0)
 }
 
 #[cfg(test)]
@@ -699,6 +792,151 @@ mod tests {
             view.interior_cuts(&all, Case::new(16, Mode::FullField)?)?
                 .is_empty()
         );
+        Ok(())
+    }
+
+    #[test]
+    fn direct_continuation_binds_terminal_to_borrowed_history_without_draws()
+    -> Result<(), GeneratorError> {
+        let geometry = pair_geometry()?;
+        let case = Case::new(1, Mode::FullField)?;
+        let map = FieldMap::new()?;
+        let mut arithmetic = Arithmetic::new(100_000);
+        let values = FactoredTable::new(case).materialize(&mut arithmetic)?;
+        let mut bytes = [0; 48];
+        for (chunk, value) in
+            bytes[16..].as_chunks_mut::<16>().0.iter_mut().zip(values)
+        {
+            *chunk = map.tower(value)?;
+        }
+        let view = View::new(&bytes, &geometry)?;
+        let context = Context {
+            geometry: &geometry,
+            root: [7; 32],
+            point: &[[3; 16]],
+            value: [0; 16],
+        };
+        let request = ReplayRequest {
+            case,
+            context: &context,
+            view: &view,
+            terminal_check: true,
+        };
+        let mut actual = ReferenceChallenger::new(65_536)?;
+        let mut expected = ReferenceChallenger::new(65_536)?;
+        actual.observe(&[9; 16])?;
+        expected.observe(&[9; 16])?;
+        let result = replay_with_reference(
+            &request,
+            &mut actual,
+            &map,
+            &mut arithmetic,
+        )?;
+        let context_fields = start(&context, &mut expected)?;
+        let mut terminal = [0; 40];
+        terminal[..8].copy_from_slice(&2_u64.to_le_bytes());
+        terminal[8..].copy_from_slice(&bytes[16..]);
+        expected.frame(b"pcs/opening/terminal", &terminal)?;
+        assert_eq!(result.observed_fields, context_fields + 6);
+        assert_eq!(result.draws, 0);
+        assert!(result.queries.is_empty());
+        for _ in 0..4 {
+            assert_eq!(actual.sample()?, expected.sample()?);
+        }
+        assert!(
+            replay(case, &context, &view, &map, &mut arithmetic, true)?
+                .is_empty()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn frame_count_handles_padding_and_rejects_overflow()
+    -> Result<(), GeneratorError> {
+        assert_eq!(frame_fields(0, 0)?, 2);
+        assert_eq!(frame_fields(4, 0)?, 2);
+        assert_eq!(frame_fields(4, 1)?, 3);
+        assert!(matches!(
+            frame_fields(usize::MAX, 0),
+            Err(GeneratorError::Overflow)
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn fresh_replay_preserves_authenticated_queries_for_existing_recursive_fixture()
+    -> Result<(), GeneratorError> {
+        use crate::fixturegen::{
+            authentication, fixture_data::FIXTURE_CAPS, model::parse_hex,
+            provenance::digest,
+        };
+
+        let bytes = include_bytes!(
+            "../../../pcs/tests/fixtures/opening-v1/proofs/009.bin"
+        );
+        assert_eq!(
+            digest(bytes),
+            parse_hex(
+                "10c8b3aa3ca1d8e7e355f31015ca3bcb1022114cc2961bbe0bc98bc8479a4488"
+            )?
+        );
+        let case = Case::new(9, Mode::FullField)?;
+        let geometry = CandidateGeometry::new(
+            case.elements(),
+            &FIXTURE_CAPS[3].opening.commitment.geometry,
+        )?;
+        let map = FieldMap::new()?;
+        let mut arithmetic = Arithmetic::new(500_000_000);
+        let model = FactoredTable::new(case);
+        let point = FactoredTable::point(case);
+        let value = map.tower(model.evaluate(&point, &mut arithmetic)?)?;
+        assert_eq!(value, parse_hex("74b7e3d5de2e88b8d9391e7ea7099f92")?);
+        let point = point
+            .into_iter()
+            .map(|coordinate| map.tower(coordinate))
+            .collect::<Result<Vec<_>, _>>()?;
+        let root = parse_hex(
+            "d37dc09cc492c86a8fdec32f82b8eab87bf06f8e0d0f34db2ac1d6d0664657de",
+        )?;
+        assert_eq!(model.root(2, &mut arithmetic)?, root);
+        let context = Context {
+            geometry: &geometry,
+            root,
+            point: &point,
+            value,
+        };
+        let view = View::new(bytes, &geometry)?;
+        assert!(!first_round_rejects(
+            &context,
+            &view,
+            &map,
+            &mut arithmetic
+        )?);
+        let first =
+            initial_queries(case, &context, &view, &map, &mut arithmetic)?;
+        assert!(!authentication::rejects(
+            &context, &view, bytes, 0, &first, &map
+        )?);
+        let final_queries =
+            replay(case, &context, &view, &map, &mut arithmetic, true)?;
+        assert!(!authentication::rejects(
+            &context,
+            &view,
+            bytes,
+            1,
+            &final_queries,
+            &map
+        )?);
+        let mut changed = bytes.to_vec();
+        changed[16] ^= 1;
+        let view = View::new(&changed, &geometry)?;
+        assert!(first_round_rejects(&context, &view, &map, &mut arithmetic)?);
+        assert!(matches!(
+            replay(case, &context, &view, &map, &mut arithmetic, true),
+            Err(GeneratorError::Oracle {
+                checkpoint: OracleCheckpoint::Round
+            })
+        ));
         Ok(())
     }
 }

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added independent ring-to-PCS consumer controls, immutable witness-free verification
+  fixtures and transcript replay through the existing maintenance generator. Private controls
+  cover prefix/scalar cases, branch transitions and sampled zero/one challenges. Full protocol
+  composition and runtime profile admission remain pending.
+
 - Added checked ordinary Spartan outer/inner sumchecks with shared-transcript stage ordering,
   typed claim validation and current resource limits. Verification returns the unresolved
   witness claim for later ring/PCS composition; application admission remains closed.

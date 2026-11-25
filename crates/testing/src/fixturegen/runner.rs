@@ -35,6 +35,7 @@ pub(crate) fn run(
 ) -> Result<(), GeneratorError> {
     match Options::parse(arguments)? {
         Options::Help => std::io::stderr().write_all(b"b1_fixturegen --input .codex/reports/b1-finalization/fixture-inputs/pcs-opening-v1/generation.tsv --output .codex/reports/b1-finalization/fixture-candidates/pcs-opening-v1\n").map_err(|source| GeneratorError::Io { path: "stderr".into(), source }),
+        Options::Generate { input, output } if input == Path::new(super::ring::INPUT_PATH) => super::ring::generate(&input, &output),
         Options::Generate { input, output } => generate(&input, &output),
     }
 }

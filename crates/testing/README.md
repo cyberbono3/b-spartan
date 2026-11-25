@@ -53,9 +53,10 @@ cargo test -p b-spartan-tests --no-default-features --locked
 cargo tree -p b-spartan-tests --no-default-features -e features --locked
 ```
 
-The default lane currently runs zero tests; it is feature-isolation evidence only. PCS geometry
-and admission tests remain in PCS. Whole-proof integration, E2E, negative-proof and verifier-fixture
-suites remain pending, as does B1–B3 technical acceptance. Opening controls use the full selected
+The default `verifier_fixtures` and `negative` targets load the immutable ring component corpus
+and call the actual protocol dependency without witnesses or proving features. PCS geometry
+and admission tests remain in PCS. Whole-proof integration, E2E and whole-proof fixture suites
+remain pending, as does B1–B3 technical acceptance. Opening controls use the full selected
 query schedule and include 511 native unit encodings, four independent direct-root vectors and
 54 three-mode positive cases at dimensions 0 through 17. They isolate both recursive terminal
 checks and cover typed callback failures, current limits and fresh/reused recovery. These
@@ -70,10 +71,27 @@ The prover-gated `b1_fixturegen` binary maintains PCS opening fixtures through t
 component API. Its only generation options are `--input PATH --output PATH`; `--help` is a
 standalone alternative. It accepts the reviewed strict TSV inventory at
 `.codex/reports/b1-finalization/fixture-inputs/pcs-opening-v1/generation.tsv` and its adjacent
-`limits.tsv`, and exclusively creates the candidate directory
+`limits.tsv`, and creates the candidate directory
 `.codex/reports/b1-finalization/fixture-candidates/pcs-opening-v1`.
 Existing candidates are never overwritten. Generation and installation require review of the
 source identity, finite limits, independent oracle outputs and complete asset hashes.
+
+The same binary also accepts the matching `ring-opening-v1` input/output path pair. That
+extension maintains `fixtures/ring-opening-v1`: 14 positive controls and 18 targeted negatives
+in 28 proof assets. The positives cover dimensions 0, 1, 8 and 9 in three modes, plus full-field
+controls at 16 and 17. The prover integration suite independently evaluates Boolean and packed
+claims and compares its actual dependency proofs with these frozen bytes. Private protocol
+controls separately exercise sampled zero/one challenges and the mandatory PCS opening when
+the ring terminal factor is zero.
+
+Ring generation checks roots and evaluations with the existing independent polynomial-field
+and native-encoder oracle. A separate byte challenger reconstructs the ring domain seeds,
+frames and challenge schedule, then continues into the PCS oracle without restarting. The
+installed manifest binds source, dependencies, feature graphs, finite limits and event evidence.
+The no-prover consumers check hashes, exact inventory, typed/byte verification and canonical
+roundtrips. Malformed headers establish codec rejection; semantic PCS mutations establish the
+recorded direct-root or first-round identity rejection, not isolated recursive terminal checks.
+These component controls do not supply full Spartan composition or runtime profile approval.
 
 Fixture maintenance and PCS verifier tests include the shared caps, metadata lexer and outcome
 schema from `crates/pcs/tests/support/fixture_{data,format,outcome}.rs`. The private checkpoint

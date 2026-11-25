@@ -116,6 +116,17 @@ pub(crate) struct Provenance {
 
 impl Provenance {
     pub(crate) fn collect(input: &Input) -> Result<Self, GeneratorError> {
+        Self::collect_for(input, "b-spartan-pcs")
+    }
+
+    pub(crate) fn collect_ring(input: &Input) -> Result<Self, GeneratorError> {
+        Self::collect_for(input, "b-spartan-tests")
+    }
+
+    fn collect_for(
+        input: &Input,
+        verifier: &str,
+    ) -> Result<Self, GeneratorError> {
         Self::identity(input)?;
         let lock = input::read(Path::new("Cargo.lock"))?;
         if digest(&lock) != input.lock {
@@ -164,7 +175,7 @@ impl Provenance {
             &[
                 "tree",
                 "-p",
-                "b-spartan-pcs",
+                verifier,
                 "--no-default-features",
                 "-e",
                 "features",

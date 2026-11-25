@@ -6,6 +6,8 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub(crate) enum GeneratorError {
+    #[error(transparent)]
+    RingFixture(#[from] super::ring::error::FixtureError),
     #[error("expected --input PATH --output PATH, or --help")]
     Arguments,
     #[error("maintenance path is not confined: {path:?}")]
