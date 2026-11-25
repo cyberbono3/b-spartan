@@ -1,0 +1,85 @@
+format	ring-opening-oracle-results-v1
+case	ring/opening-v1/n0/full_field	114688	7387e7411f8002529409d6f67996b5a8eba0de14c8c9e78aeb43179997df7e74	22700accf4ec9ff9ac623474faeb7b5d
+event	ring/opening-v1/n0/full_field	ring_entry	4	37	0
+event	ring/opening-v1/n0/full_field	tensor	2052	180	0
+event	ring/opening-v1/n0/full_field	ring_to_pcs	2068	181	7
+event	ring/opening-v1/n0/full_field	pcs_terminal	2100	208	7
+native	ring/opening-v1/n0/full_field	polynomial128-le/point-lsb-v1	-	17112620b10000000000000000000080
+case	ring/opening-v1/n0/mixed_zero_one	114688	f234c11e8185968d6a3a1a6a57bac3042cf15f47baa1a1c0afeff2053ada4aa8	47e51cf18f65cd615bc73e368b136646
+event	ring/opening-v1/n0/mixed_zero_one	ring_entry	4	37	0
+event	ring/opening-v1/n0/mixed_zero_one	tensor	2052	180	0
+event	ring/opening-v1/n0/mixed_zero_one	ring_to_pcs	2068	181	7
+event	ring/opening-v1/n0/mixed_zero_one	pcs_terminal	2100	208	7
+native	ring/opening-v1/n0/mixed_zero_one	polynomial128-le/point-lsb-v1	-	17112620b10000000000000001000080
+case	ring/opening-v1/n0/boundary_unit	114688	c7e7d53437ad555a9c8a22e49ea17ce8aeb406d7768429aec623b2a2c364c7f3	4d4b7f51b146fd1f222432fb7f711b56
+event	ring/opening-v1/n0/boundary_unit	ring_entry	4	37	0
+event	ring/opening-v1/n0/boundary_unit	tensor	2052	180	0
+event	ring/opening-v1/n0/boundary_unit	ring_to_pcs	2068	181	7
+event	ring/opening-v1/n0/boundary_unit	pcs_terminal	2100	208	7
+native	ring/opening-v1/n0/boundary_unit	polynomial128-le/point-lsb-v1	-	00000000000000000000000000008700
+case	ring/opening-v1/n1/full_field	118400	40c4b817923e706a73e8d53734a059e25a1148e06f4096fdb50fe894234485c4	5405adf33b73123d10203e67a4b7aa6a
+event	ring/opening-v1/n1/full_field	ring_entry	4	37	0
+event	ring/opening-v1/n1/full_field	tensor	2052	181	0
+event	ring/opening-v1/n1/full_field	ring_to_pcs	2100	192	8
+event	ring/opening-v1/n1/full_field	pcs_terminal	2148	221	8
+native	ring/opening-v1/n1/full_field	polynomial128-le/point-lsb-v1	eea95987155856c16d5ad361ba788d23	e3f97f6b16a662d385f2eab1362a3298
+case	ring/opening-v1/n1/mixed_zero_one	118400	e02564cee9334d34205e6fc19e7fb209c2065e846029814010b3605e49723476	46e51cf18f65cd615bc73e368b136646
+event	ring/opening-v1/n1/mixed_zero_one	ring_entry	4	37	0
+event	ring/opening-v1/n1/mixed_zero_one	tensor	2052	181	0
+event	ring/opening-v1/n1/mixed_zero_one	ring_to_pcs	2068	182	7
+event	ring/opening-v1/n1/mixed_zero_one	pcs_terminal	2116	211	7
+native	ring/opening-v1/n1/mixed_zero_one	polynomial128-le/point-lsb-v1	00000000000000000000000000000000	16112620b10000000000000001000080
+case	ring/opening-v1/n1/boundary_unit	116992	214140fe18858e39fa85cbb7e5f75332c85d4753f616328cd70797b09855822b	00000000000000000000000000000000
+event	ring/opening-v1/n1/boundary_unit	ring_entry	4	37	0
+event	ring/opening-v1/n1/boundary_unit	tensor	2052	181	0
+event	ring/opening-v1/n1/boundary_unit	ring_to_pcs	2068	182	7
+event	ring/opening-v1/n1/boundary_unit	pcs_terminal	2116	211	7
+native	ring/opening-v1/n1/boundary_unit	polynomial128-le/point-lsb-v1	00000000000000000000000000000000	00000000000000000000000000000000
+case	ring/opening-v1/n8/full_field	35735168	7494c52d8d938b882a7cb7add686b565eb22a581fb5fd8671f16fb5de2569e5e	7d3bc541fd903ccaed9659f2faf154f6
+event	ring/opening-v1/n8/full_field	ring_entry	4	37	0
+event	ring/opening-v1/n8/full_field	tensor	2052	188	0
+event	ring/opening-v1/n8/full_field	ring_to_pcs	2324	213	15
+event	ring/opening-v1/n8/full_field	pcs_terminal	6436	503	15
+native	ring/opening-v1/n8/full_field	polynomial128-le/point-lsb-v1	c584d74aae6476ddaae57b5a777c01df85883c2d9d23a3426a5cf8db97391ac0451c971d962b69281d446f6d8f0190228c781f589ab66aa4a05853e68e34a3beb3fd29ec29df4e9a3adb25c3f132d7b1ee10cf6fdce55a0ea8cb3eee54afc411bab9b2cfdbfa17b5bf03af14d106fd6118f234be170dd63ab48177ed20e91fad	88b471e846c90c9787c561b950a884da
+case	ring/opening-v1/n8/mixed_zero_one	35735168	0a34c739e1e86c6aea65a9dc98521ec907b0ad2d6694dc1080bc48132701c18e	267027bec7d0aa2c09663815b2939340
+event	ring/opening-v1/n8/mixed_zero_one	ring_entry	4	37	0
+event	ring/opening-v1/n8/mixed_zero_one	tensor	2052	188	0
+event	ring/opening-v1/n8/mixed_zero_one	ring_to_pcs	2228	207	12
+event	ring/opening-v1/n8/mixed_zero_one	pcs_terminal	6340	497	12
+native	ring/opening-v1/n8/mixed_zero_one	polynomial128-le/point-lsb-v1	c6aa58b739d251a1ea4e12b0af4596bf0028ecfda8be50e333a437c9b35ea27fbf0f318194d44302a2534fbaea39878738f55751d72f2676b186d9ef84c78c8f15429c4f037aeacd78a768e44e8e2025000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000	aaa78a5517b48a11cb86a0d821e0eaf7
+case	ring/opening-v1/n8/boundary_unit	34620288	13239bb0c0680251bcb2a14d4df18fb89eb25e3e64467b515973483624bd8886	00000000000000000000000000000000
+event	ring/opening-v1/n8/boundary_unit	ring_entry	4	37	0
+event	ring/opening-v1/n8/boundary_unit	tensor	2052	188	0
+event	ring/opening-v1/n8/boundary_unit	ring_to_pcs	2068	189	7
+event	ring/opening-v1/n8/boundary_unit	pcs_terminal	6180	479	7
+native	ring/opening-v1/n8/boundary_unit	polynomial128-le/point-lsb-v1	0100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000	00000000000000000000000000000000
+case	ring/opening-v1/n9/full_field	53783936	d37dc09cc492c86a8fdec32f82b8eab87bf06f8e0d0f34db2ac1d6d0664657de	c3f1f8c07292f657675295f6430a955c
+event	ring/opening-v1/n9/full_field	ring_entry	4	41	0
+event	ring/opening-v1/n9/full_field	tensor	2052	193	0
+event	ring/opening-v1/n9/full_field	ring_to_pcs	2356	220	16
+event	ring/opening-v1/n9/full_field	pcs_terminal	31924	410	380
+native	ring/opening-v1/n9/full_field	polynomial128-le/point-lsb-v1	e2b4c4481fdbc1df20b36709c1139ec0e75e6c9d1fd13c29d7f2a34066d0aa4354b74b4b736180ca9ee6110ddaa5c0b9554d7e15e5974d636647e44168dbe4e13777169fb4fedccfad0e966ca9ea5ab2d13e94418f8cd588b85946ac4c05bd99db5d1e74c44f7188cb504376a3e5092ca212c267955e40450fe27b858662d70fa7bc13898baad28cdec1f4eef081d0f9	e024f093785baba813cb24077e4423d0
+case	ring/opening-v1/n9/mixed_zero_one	53783936	588266176e1c1b7d94aeae530818975525ffe18f111570b7bc0b7ed03a08be11	4d135f9e71887d216aaeff4cf6235022
+event	ring/opening-v1/n9/mixed_zero_one	ring_entry	4	41	0
+event	ring/opening-v1/n9/mixed_zero_one	tensor	2052	193	0
+event	ring/opening-v1/n9/mixed_zero_one	ring_to_pcs	2260	214	13
+event	ring/opening-v1/n9/mixed_zero_one	pcs_terminal	32116	404	378
+native	ring/opening-v1/n9/mixed_zero_one	polynomial128-le/point-lsb-v1	daddad1b05e4bd0f90cc41ba6c3f61031a5ff5ceb0639d8c63c991143127c6fdeb9a5d9181e5fb13f08658d85f34beae95bbda6ee87a577e5b2fbe5dfa98fbae926f1b3900a52d7f7b44c2515c93b032f6a11b1642ae2b78dbfabf97627dec9b000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000	28766c1814b1c3ed1d42ea5b4c1f813f
+case	ring/opening-v1/n9/boundary_unit	51648768	091b706993a1de124db12bd6f0062d19fefe01ce8ff02fa71c523346eb12f97b	00000000000000000000000000000000
+event	ring/opening-v1/n9/boundary_unit	ring_entry	4	41	0
+event	ring/opening-v1/n9/boundary_unit	tensor	2052	193	0
+event	ring/opening-v1/n9/boundary_unit	ring_to_pcs	2068	194	7
+event	ring/opening-v1/n9/boundary_unit	pcs_terminal	31508	384	361
+native	ring/opening-v1/n9/boundary_unit	polynomial128-le/point-lsb-v1	000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000	00000000000000000000000000000000
+case	ring/opening-v1/n16/full_field	114132480	6edab9c0887cddb703f105b632a0a34c0f615fbfcc4b9c1efcd155d36d4fd1d2	86e8f2ee89209a59c1b9c50847928168
+event	ring/opening-v1/n16/full_field	ring_entry	4	41	0
+event	ring/opening-v1/n16/full_field	tensor	2052	200	0
+event	ring/opening-v1/n16/full_field	ring_to_pcs	2580	241	23
+event	ring/opening-v1/n16/full_field	pcs_terminal	682084	459	397
+native	ring/opening-v1/n16/full_field	polynomial128-le/point-lsb-v1	75a65a09082f13181a8bbac9365a225e481bf06ab9d074cb2f8e77db5641135ba3a12ee4c8f8a8c2fcb9c8d3ef88eab0932bb1f09e883d961a7c7e5e59e3f9bab6de0102d0a54e52334126752c5d7f97a3e88ca71eab35a2de68b8825c7214163f90ff3112cef5d51422f9a882aa81ae5dc4d983e0864b5857ef3e578b393d014389633375f23c45757826ce8fc1f29c23c04514fe0bcb08ad7e84c8686cfa9fce214914475d8630848eb60fa3244b314e471f3765e84e687ec60241a5d71f3ea80cf1284b004a998364d7c7c4c19c4e386c34c0559205eb29c961b78cfdf341f83978e24ef1fc8601ad5795d507219d25d705df97ba778c4e93a42b01b2f239	c7b9d2d0cdc8f77a09fb9eb929116d55
+case	ring/opening-v1/n17/full_field	301795072	36b47f167a720efc61b8f80fa33f46248e29adc82bd1b8f400a9df213268447b	e10823ddb57a10c49c1225ca31ffe1cf
+event	ring/opening-v1/n17/full_field	ring_entry	4	41	0
+event	ring/opening-v1/n17/full_field	tensor	2052	201	0
+event	ring/opening-v1/n17/full_field	ring_to_pcs	2612	244	24
+event	ring/opening-v1/n17/full_field	pcs_terminal	694436	591	375
+native	ring/opening-v1/n17/full_field	polynomial128-le/point-lsb-v1	1c85f4636b62b1354abe0e466abc1b9a4f2bb1b3560409fc34b5758f3e82946dca659962d8f5e9d8d8135063a70a1af0b167b89312233272e0340ed5eb0cb822b1badf087c9f193a8ac32e07fdf6e9e363c449c46e837007c5594cb464060d46bffc017c54bbea4250cd8fb18746336ae9bc3f3a3f3e2e5a939659b47ff1dcd22cad16710cf91d475d06e0d49f24b2c038c7c2dc932dea74c64dfa698a5a8b6c74b238671537ed5d8a97956d8793a607b29d853dd2b6b94d3467fc4021e23199f00f3f6b5bef976206ee8c0550566b177005483ade4ade25543cd989673ceb5ad9a9a2b9af0e74e9f029f01a52514c4129f8ba81285c7a7e09e7e14f36fad96741723c9046b0ce07cb495592f285fd62	7fa38a272527f9f7c78bb182ce1a8e1f

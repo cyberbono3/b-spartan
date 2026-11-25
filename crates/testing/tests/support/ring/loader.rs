@@ -12,9 +12,9 @@ use std::{
 
 // Replaced only when independently reviewed candidates are installed.
 const MANIFEST_SHA256: &str =
-    "0000000000000000000000000000000000000000000000000000000000000000";
+    "837d083c1715a4b06b9db9cb6268a3c1fccae13a6f32f416e001020dffc206de";
 const COMPLETE_SHA256: &str =
-    "0000000000000000000000000000000000000000000000000000000000000000";
+    "3b56dda931275571329e252193073d54cf69ea126e959d2f3109666c53154b28";
 
 pub(crate) struct Corpus {
     pub(crate) records: Vec<Record>,
