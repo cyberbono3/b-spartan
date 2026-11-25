@@ -316,12 +316,16 @@ Typed proof structure is checked before replay. Entry messages and dependency wo
 precharged before allocating P3 setup. No transcript reset, grinding, replacement encoder,
 parallel feature or runtime admission bypass is introduced.
 
-Protocol tests live in `testing/ring_switch/`. The Rust suites remain private unit-test
-modules of their source owners through explicit paths; the ownership doctest is included
-on `RingCommitment` from `testing/ring_switch/ownership.md`. This requested layout is an
-exception to the inline unit-test convention in
-[RUST-RULES.md](../../.agents/skills/RUST-RULES.md#structure). Opening tests and the ownership
-doctest require `prover`; framing, resource and wire tests also run without it.
+Ring and sumcheck owner tests live in `testing/ring_switch/` and `testing/sumcheck/`.
+The Rust suites remain private unit-test modules of their source owners through explicit
+paths; implementation logic stays in `src/`. The ownership doctest is included on
+`RingCommitment` from `testing/ring_switch/ownership.md`. These requested layouts are
+exceptions to the inline unit-test convention in
+[RUST-RULES.md](../../.agents/skills/RUST-RULES.md#structure). Ring opening tests and the ownership
+doctest require `prover`; framing, resource and wire tests also run without it. Sumcheck
+algebra tests require `prover`; driver, resource and table suites retain their existing
+per-test and helper gates. Independent sumcheck consumer tests remain in
+`crates/testing/tests/pr3_sumcheck.rs`.
 
 Run both feature lanes and the ownership doctest from the workspace root:
 
