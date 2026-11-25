@@ -1,7 +1,0 @@
-format	ring-opening-candidate-complete-v1
-manifest	837d083c1715a4b06b9db9cb6268a3c1fccae13a6f32f416e001020dffc206de
-limits	eb9a1fdd22bb04ef5a48f48e30439ee89964431534384ed092d58ab9521bd7f3
-oracle	de1c141632a581022e4d4f38491fa4a63dd098421dd435d79e6c9f0e2c80b82b
-cases	32
-proofs	28
-elapsed_ms	14329
