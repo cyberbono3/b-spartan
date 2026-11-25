@@ -532,3 +532,159 @@ fn allocation_budget_failure_stays_failed_without_advancing_transcript()
     );
     Ok(())
 }
+
+fn precharged_budget() -> TestResult<(CodecBudget, CodecLimits)> {
+    let mut remaining = CodecLimits {
+        bytes: 67_108_864,
+        allocation: 134_217_728,
+        work: 1_073_741_824,
+    };
+    let mut shared = CodecBudget::new(CodecLimits {
+        bytes: remaining.bytes,
+        allocation: remaining.allocation,
+        work: remaining.work,
+    });
+    for (resource, available, used) in [
+        (CodecResource::Bytes, &mut remaining.bytes, 3),
+        (CodecResource::Allocation, &mut remaining.allocation, 5),
+        (CodecResource::Work, &mut remaining.work, 7),
+    ] {
+        shared.charge(resource, used)?;
+        *available = available.checked_sub(used).ok_or("invalid precharge")?;
+    }
+    Ok((shared, remaining))
+}
+
+fn assert_preserved_budget(
+    shared: &mut CodecBudget,
+    expected: &CodecLimits,
+    resource: CodecResource,
+) -> TestResult {
+    let remaining = match resource {
+        CodecResource::Bytes => expected.bytes,
+        CodecResource::Allocation => expected.allocation,
+        CodecResource::Work => expected.work,
+    };
+    let requested = remaining.checked_add(1).ok_or("probe overflow")?;
+    assert!(matches!(
+        shared.charge(resource, requested),
+        Err(CodecError::ResourceLimit {
+            resource: reported,
+            requested: charged,
+            remaining: available,
+        }) if reported == resource && charged == requested && available == remaining
+    ));
+    Ok(())
+}
+
+fn assert_preserved_transcript(
+    actual: &mut Transcript,
+    control: &mut Transcript,
+    before: usize,
+) -> TestResult {
+    assert_eq!(actual.allocation_bound(0)?, before);
+    assert_eq!(control.allocation_bound(0)?, before);
+    for _ in 0..4 {
+        assert_eq!(
+            CanSample::<F>::sample(actual),
+            CanSample::<F>::sample(control)
+        );
+    }
+    Ok(())
+}
+
+#[cfg(feature = "prover")]
+#[test]
+fn foreign_statement_witness_rejects_without_mutating_state() -> TestResult {
+    use crate::r1cs::{FrontendError, WitnessBatch};
+
+    let circuit = empty_circuit()?;
+    let original = statement(&circuit)?;
+    let limits = limits();
+    let witness =
+        WitnessBatch::new(&original, &[], &limits.frontend, &mut budget())?;
+    let mut request = request(&original, &limits);
+    let (mut proving_budget, _) = precharged_budget()?;
+    let proof = prove_reduction(
+        &request,
+        &witness,
+        &mut transcript()?,
+        &mut proving_budget,
+    )?;
+    let (mut verifying_budget, _) = precharged_budget()?;
+    let claim = verify_reduction(
+        &proof,
+        &request,
+        &mut transcript()?,
+        &mut verifying_budget,
+    )?;
+    assert_eq!(claim.value(), F::ZERO);
+    assert_eq!(claim.point().len(), 7);
+
+    let other = statement(&circuit)?;
+    assert!(!std::ptr::eq(&raw const original, &raw const other));
+    assert_eq!(original.shape().original(), other.shape().original());
+    assert_eq!(original.shape().dimensions(), other.shape().dimensions());
+    request.statement = &other;
+    for resource in [
+        CodecResource::Bytes,
+        CodecResource::Allocation,
+        CodecResource::Work,
+    ] {
+        let (mut shared, remaining) = precharged_budget()?;
+        let mut actual = transcript()?;
+        let mut control = transcript()?;
+        let before = actual.allocation_bound(0)?;
+        assert!(matches!(
+            prove_reduction(&request, &witness, &mut actual, &mut shared),
+            Err(SpartanError::Frontend(FrontendError::WitnessMismatch))
+        ));
+        assert_preserved_transcript(&mut actual, &mut control, before)?;
+        assert_preserved_budget(&mut shared, &remaining, resource)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn inconsistent_caller_memory_rejects_without_mutating_state() -> TestResult {
+    let circuit = empty_circuit()?;
+    let statement = statement(&circuit)?;
+    let limits = limits();
+    let proof = zero_proof();
+    let mut request = request(&statement, &limits);
+    request.caller_memory = CallerMemory {
+        live_bytes: 7,
+        retained_bytes: 7,
+    };
+    let (mut accepted_budget, _) = precharged_budget()?;
+    let claim = verify_reduction(
+        &proof,
+        &request,
+        &mut transcript()?,
+        &mut accepted_budget,
+    )?;
+    assert_eq!(claim.value(), F::ZERO);
+    assert_eq!(claim.point().len(), 7);
+
+    request.caller_memory.retained_bytes = 8;
+    for resource in [
+        CodecResource::Bytes,
+        CodecResource::Allocation,
+        CodecResource::Work,
+    ] {
+        let (mut shared, remaining) = precharged_budget()?;
+        let mut actual = transcript()?;
+        let mut control = transcript()?;
+        let before = actual.allocation_bound(0)?;
+        assert!(matches!(
+            verify_reduction(&proof, &request, &mut actual, &mut shared),
+            Err(SpartanError::CallerMemory {
+                live: 7,
+                retained: 8,
+            })
+        ));
+        assert_preserved_transcript(&mut actual, &mut control, before)?;
+        assert_preserved_budget(&mut shared, &remaining, resource)?;
+    }
+    Ok(())
+}
