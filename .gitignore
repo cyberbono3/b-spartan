@@ -43,6 +43,7 @@ benchmarks/cache/
 .claude/skills/
 .claude/
 .mcp.json
+.agents/
 skills-lock.json
 
 # LaTeX SyncTeX artifacts, including the transient *.synctex(busy) written
@@ -56,7 +57,6 @@ autoresearch/
 
 # Local documentation and review records
 /docs/
-/.codex/
 
 
 # Added by cargo
@@ -66,3 +66,4 @@ autoresearch/
 #/target
 .grepai/
 /openspec/
+.codex/

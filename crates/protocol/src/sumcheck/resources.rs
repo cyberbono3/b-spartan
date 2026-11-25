@@ -1,0 +1,245 @@
+use b_spartan_core::{
+    CodecBudget, CodecResource, Transcript, TranscriptFrameSize, TranscriptWork,
+};
+
+use super::transcript::Message;
+use super::{SpartanError, SpartanPart, SpartanQuantity, SpartanRequest};
+
+#[derive(Clone, Copy)]
+pub(super) enum Operation {
+    #[cfg(feature = "prover")]
+    Prove {
+        witness_bytes: usize,
+    },
+    Verify {
+        proof_bytes: usize,
+    },
+}
+
+pub(super) fn size(value: u128) -> Result<usize, SpartanError> {
+    let value = usize::try_from(value).map_err(|_| SpartanError::Overflow)?;
+    isize::try_from(value).map_err(|_| SpartanError::Overflow)?;
+    Ok(value)
+}
+
+pub(super) fn buffer<T>(length: usize) -> Result<Vec<T>, SpartanError> {
+    let bytes = size(length as u128 * size_of::<T>() as u128)?;
+    let mut output = Vec::new();
+    output
+        .try_reserve_exact(length)
+        .map_err(|source| SpartanError::Allocation { bytes, source })?;
+    let maximum = size(length as u128 * 2)?;
+    if output.capacity() > maximum {
+        return Err(SpartanError::Capacity {
+            actual: output.capacity(),
+            limit: maximum,
+        });
+    }
+    Ok(output)
+}
+
+pub(super) fn count(
+    actual: usize,
+    expected: usize,
+    part: SpartanPart,
+) -> Result<(), SpartanError> {
+    if actual != expected {
+        return Err(SpartanError::Count {
+            part,
+            expected,
+            actual,
+        });
+    }
+    Ok(())
+}
+
+pub(super) fn limit(
+    actual: usize,
+    ceiling: usize,
+    quantity: SpartanQuantity,
+) -> Result<(), SpartanError> {
+    if actual > ceiling {
+        return Err(SpartanError::Limit {
+            quantity,
+            actual,
+            limit: ceiling,
+        });
+    }
+    Ok(())
+}
+
+pub(super) fn prepare(
+    request: &SpartanRequest<'_>,
+    operation: Operation,
+    transcript: &Transcript,
+    budget: &mut CodecBudget,
+) -> Result<(), SpartanError> {
+    request.statement.binding_len(&request.limits.frontend)?;
+    #[cfg(feature = "prover")]
+    if let Operation::Prove { witness_bytes } = operation {
+        let statement = request.statement;
+        let actual = size(
+            statement.circuit().storage_bytes()? as u128
+                + statement.public_bits().len() as u128
+                + statement.batch_identity().as_bytes().len() as u128
+                + witness_bytes as u128,
+        )?;
+        let ceiling = request.limits.frontend.max_live_bytes;
+        if actual > ceiling {
+            return Err(crate::r1cs::FrontendError::Limit {
+                quantity: crate::r1cs::FrontendQuantity::LiveBytes,
+                actual,
+                limit: ceiling,
+            }
+            .into());
+        }
+    }
+    let memory = request.caller_memory;
+    if memory.retained_bytes > memory.live_bytes {
+        return Err(SpartanError::CallerMemory {
+            live: memory.live_bytes,
+            retained: memory.retained_bytes,
+        });
+    }
+    let costs = Costs::new(request, operation)?;
+    let observed = observation_bytes(request)?;
+    let engine = transcript.allocation_bound(observed)?;
+    limit(
+        engine,
+        request.limits.max_transcript_bytes,
+        SpartanQuantity::TranscriptBytes,
+    )?;
+    let statement = request.statement;
+    let inputs = statement.circuit().storage_bytes()? as u128
+        + statement.public_bits().len() as u128
+        + statement.batch_identity().as_bytes().len() as u128
+        + size_of::<SpartanRequest<'_>>() as u128
+        + size_of::<super::SpartanLimits>() as u128
+        + size_of::<crate::r1cs::Statement<'_>>() as u128;
+    limit(
+        size(inputs + memory.live_bytes as u128 + costs.live + engine as u128)?,
+        request.limits.max_peak_bytes,
+        SpartanQuantity::PeakBytes,
+    )?;
+    limit(
+        size(
+            inputs
+                + memory.retained_bytes as u128
+                + costs.retained
+                + engine as u128,
+        )?,
+        request.limits.max_retained_bytes,
+        SpartanQuantity::RetainedBytes,
+    )?;
+    let d = statement.shape().dimensions();
+    let draws = 2 * u128::from(d.outer_rounds) + u128::from(d.d_y) + 1;
+    let work = size(
+        costs.work
+            + TranscriptWork::observe(observed as u128)?
+            + draws
+                * TranscriptWork::draw(engine as u128 + observed as u128 + 32)?,
+    )?;
+    limit(
+        work,
+        request.limits.max_work_units,
+        SpartanQuantity::WorkUnits,
+    )?;
+    budget.charge(CodecResource::Work, work)?;
+    budget.charge(
+        CodecResource::Allocation,
+        size(costs.allocation + 2 * engine as u128)?,
+    )?;
+    Ok(())
+}
+
+struct Costs {
+    live: u128,
+    retained: u128,
+    allocation: u128,
+    work: u128,
+}
+
+impl Costs {
+    fn new(
+        request: &SpartanRequest<'_>,
+        operation: Operation,
+    ) -> Result<Self, SpartanError> {
+        let statement = request.statement;
+        let dimensions = statement.shape().dimensions();
+        let batch = dimensions.batch_size as u128;
+        let rows = dimensions.rows as u128;
+        let columns = dimensions.columns as u128;
+        let nonzeros = statement.circuit().nonzeros() as u128;
+        let rounds =
+            u128::from(dimensions.outer_rounds) + u128::from(dimensions.d_y);
+        let common = 4096 * (rounds + 1);
+        let retained = 256 + 128 * (rounds + 1);
+        let (fields, input, work) = match operation {
+            #[cfg(feature = "prover")]
+            Operation::Prove { witness_bytes } => (
+                8 * (batch * rows + batch * columns + rows + columns + batch),
+                witness_bytes as u128,
+                batch * nonzeros
+                    + batch * rows
+                    + batch * columns
+                    + nonzeros
+                    + rows
+                    + columns
+                    + batch,
+            ),
+            Operation::Verify { proof_bytes } => (
+                8 * (rows + columns + batch),
+                proof_bytes as u128,
+                nonzeros
+                    + rows
+                    + columns
+                    + batch
+                    + statement.public_bits().len() as u128,
+            ),
+        };
+        let live = input + common + 32 * fields;
+        let allocation = 4 * common + 64 * fields;
+        size(live)?;
+        size(allocation)?;
+        Ok(Self {
+            live,
+            retained: input + retained,
+            allocation,
+            work: 512 * (work + rounds + 1) + 64 * common,
+        })
+    }
+}
+
+fn observation_bytes(
+    request: &SpartanRequest<'_>,
+) -> Result<usize, SpartanError> {
+    let d = request.statement.shape().dimensions();
+    let mut bytes =
+        288 + 48 * u128::from(d.outer_rounds) + 32 * u128::from(d.d_y);
+    for (message, payload) in [
+        (Message::Tau, 0),
+        (Message::Outer, 0),
+        (Message::Triple, 48),
+        (Message::Rho, 0),
+        (Message::Inner, 0),
+        (Message::Witness, 16),
+    ] {
+        let frame = TranscriptFrameSize::new(message.label().len(), payload)?;
+        limit(
+            frame.frame_bytes(),
+            request.limits.frames.max_frame_bytes,
+            SpartanQuantity::TranscriptBytes,
+        )?;
+        limit(
+            size(2 * frame.frame_bytes() as u128)?,
+            request.limits.frames.max_frame_capacity_bytes,
+            SpartanQuantity::Capacity,
+        )?;
+        bytes += frame.observed_bytes()? as u128;
+    }
+    size(bytes)
+}
+
+#[cfg(test)]
+#[path = "../../testing/sumcheck/resources.rs"]
+mod tests;
