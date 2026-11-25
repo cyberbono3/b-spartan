@@ -1,0 +1,150 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: '1'
+
+jobs:
+  quality:
+    name: Build, format, lint and docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: quality
+      - name: Build the default member
+        run: cargo build --locked
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Lint the default member
+        run: cargo clippy --all-targets --all-features --locked -- -D warnings
+      - name: Lint every workspace target
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - name: Build warning-free documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps --locked
+      - name: Report duplicate dependency versions
+        run: cargo tree --duplicates --locked
+
+  verifier:
+    name: Verifier / ${{ matrix.package }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [b-spartan-core, b-spartan-pcs, b-spartan, b-spartan-tests]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: verifier-${{ matrix.package }}
+      - name: Enforce feature isolation
+        if: matrix.package != 'b-spartan-core'
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: bash scripts/ci/check-feature-isolation.sh "$PACKAGE"
+      - name: Check the verifier facade
+        if: matrix.package == 'b-spartan'
+        run: cargo check -p b-spartan --no-default-features --locked
+      - name: Run isolated tests and doctests
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: cargo test -p "$PACKAGE" --no-default-features --locked
+
+  prover:
+    name: Prover / ${{ matrix.package }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [b-spartan-pcs, b-spartan, b-spartan-tests]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: prover-${{ matrix.package }}
+      - name: Run prover tests and doctests
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: cargo test -p "$PACKAGE" --no-default-features --features prover --locked
+      - name: Run the ownership doctest explicitly
+        if: matrix.package == 'b-spartan-tests'
+        run: cargo test -p b-spartan-tests --no-default-features --features prover --locked --doc
+
+  workspace:
+    name: Workspace and default-member tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: workspace
+      - name: Run the default-member all-features suite
+        run: cargo test --all-features --locked
+      - name: Run every member with testing's prover feature
+        run: cargo test --workspace --features b-spartan-tests/prover --locked
+
+  guards:
+    name: CI guard controls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: guards
+      - name: Validate positive and negative guard controls
+        run: bash scripts/ci/test-guards.sh
+
+  dependency-policy:
+    name: Dependency policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: dependency-policy
+      - name: Install the qualified dependency checker
+        run: cargo install cargo-deny --version 0.21.0 --locked --root target/tooling
+      - name: Record the dependency checker version
+        run: target/tooling/bin/cargo-deny --version
+      - name: Reject external packages hidden by the private-license exemption
+        run: bash scripts/ci/check-license-policy.sh
+      - name: Check dependency policy
+        run: target/tooling/bin/cargo-deny --locked check
