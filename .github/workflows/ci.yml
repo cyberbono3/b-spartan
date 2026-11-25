@@ -98,6 +98,7 @@ jobs:
           - {name: 'Prover / b-spartan-pcs', kind: prover, package: b-spartan-pcs}
           - {name: 'Prover / b-spartan', kind: prover, package: b-spartan}
           - {name: 'Prover / b-spartan-tests', kind: prover, package: b-spartan-tests}
+          - {name: 'Ownership doctest', kind: doctest, package: b-spartan-tests}
           - {name: 'Workspace and default-member tests', kind: workspace, package: ''}
           - {name: 'CI guard controls', kind: guards, package: ''}
           - {name: 'Dependency policy', kind: dependency-policy, package: ''}
@@ -121,8 +122,9 @@ jobs:
             sudo apt-get install --yes jq
           fi
           jq --version
-      - name: Cache dependencies and build output
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+      - name: Restore dependencies and build output
+        id: cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: |
             ~/.cargo/registry/index
@@ -163,7 +165,7 @@ jobs:
         if: matrix.kind == 'prover'
         run: cargo test -p "$PACKAGE" --no-default-features --features prover --locked
       - name: Run the ownership doctest explicitly
-        if: matrix.kind == 'prover' && matrix.package == 'b-spartan-tests'
+        if: matrix.kind == 'doctest'
         run: cargo test -p b-spartan-tests --no-default-features --features prover --locked --doc
       - name: Run workspace and default-member tests
         if: matrix.kind == 'workspace'
@@ -290,3 +292,17 @@ jobs:
       - name: Check dependency policy
         if: matrix.kind == 'dependency-policy'
         run: target/tooling/bin/cargo-deny --locked check
+      - name: Save dependencies and build output
+        if: >-
+          success() &&
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/master' &&
+          steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target/debug
+          key: ${{ steps.cache.outputs.cache-primary-key }}
