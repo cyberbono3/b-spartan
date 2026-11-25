@@ -218,7 +218,7 @@ fn asset(root: &Path, record: &Record) -> Result<Vec<u8>, FixtureError> {
     Ok(bytes)
 }
 
-fn confined_path(root: &Path, relative: &str) -> Result<PathBuf, FixtureError> {
+fn read(root: &Path, relative: &str) -> Result<Vec<u8>, FixtureError> {
     for ancestor in root.ancestors() {
         let metadata = fs::symlink_metadata(ancestor).map_err(|source| {
             FixtureError::Io {
@@ -261,11 +261,6 @@ fn confined_path(root: &Path, relative: &str) -> Result<PathBuf, FixtureError> {
             super::error::FixtureCheckpoint::Metadata,
         ));
     }
-    Ok(path)
-}
-
-fn read(root: &Path, relative: &str) -> Result<Vec<u8>, FixtureError> {
-    let path = confined_path(root, relative)?;
     let file = fs::File::open(&path).map_err(|source| FixtureError::Io {
         path: path.clone(),
         source,
@@ -412,6 +407,8 @@ mod tests {
             Err(FixtureError::Integrity(FixtureCheckpoint::Metadata))
         ));
         #[cfg(unix)]
+        check_permissions(&root)?;
+        #[cfg(unix)]
         check_symlinks(&root)?;
         fs::remove_dir_all(&root).map_err(|source| io(&root, source))?;
         Ok(())
@@ -433,6 +430,37 @@ mod tests {
             read(&parent, "sample.bin"),
             Err(FixtureError::Integrity(FixtureCheckpoint::Metadata))
         ));
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    fn check_permissions(root: &Path) -> Result<(), FixtureError> {
+        use std::os::unix::fs::PermissionsExt;
+
+        let path = root.join("sample.bin");
+        let permissions = fs::metadata(&path)
+            .map_err(|source| io(&path, source))?
+            .permissions();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o0))
+            .map_err(|source| io(&path, source))?;
+        let expected = fs::File::open(&path).map(drop);
+        let actual = read(root, "sample.bin");
+        fs::set_permissions(&path, permissions)
+            .map_err(|source| io(&path, source))?;
+        match expected {
+            Ok(()) => assert_eq!(actual?, b"accepted"),
+            Err(expected) => {
+                assert_eq!(
+                    expected.kind(),
+                    std::io::ErrorKind::PermissionDenied
+                );
+                assert!(matches!(
+                    actual,
+                    Err(FixtureError::Io { path: actual_path, source })
+                        if actual_path == path && source.kind() == expected.kind()
+                ));
+            }
+        }
         Ok(())
     }
 }
