@@ -1,4 +1,4 @@
-use b_spartan_core::{Transcript, TranscriptWork};
+use b_spartan_core::{Transcript, TranscriptAllocation, TranscriptWork};
 
 use super::{
     LevelOpening, OpeningError, OpeningLimits, OpeningRequest,
@@ -51,12 +51,20 @@ impl OpeningRequest<'_> {
         transcript: &Transcript,
         operation: OpeningOperation,
     ) -> Result<OpeningPreflight<'_>, OpeningError> {
+        self.preflight_allocation(&transcript.allocation_snapshot(), operation)
+    }
+
+    pub(super) fn preflight_allocation(
+        &self,
+        allocation: &TranscriptAllocation,
+        operation: OpeningOperation,
+    ) -> Result<OpeningPreflight<'_>, OpeningError> {
         let geometry = self.validate()?;
         let bounds = ProofBounds::new(&geometry)?;
         let transcript = TranscriptResources::new(
             self.profile,
             &geometry,
-            transcript,
+            allocation,
             self.limits,
         )?;
         let preflight = OpeningPreflight {
@@ -191,13 +199,13 @@ impl TranscriptResources {
     pub(crate) fn new(
         profile: PcsProfile,
         geometry: &CandidateGeometry,
-        transcript: &Transcript,
+        allocation: &TranscriptAllocation,
         limits: &OpeningLimits,
     ) -> Result<Self, OpeningError> {
-        let initial = transcript
+        let initial = allocation
             .allocation_bound(0)
             .map_err(PcsTranscriptError::from)?;
-        let buffer = transcript
+        let buffer = allocation
             .allocation_bound(8192)
             .map_err(PcsTranscriptError::from)?;
         for required in [initial, buffer] {

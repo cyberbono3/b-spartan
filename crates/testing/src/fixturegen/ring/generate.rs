@@ -1,6 +1,5 @@
 use super::super::{
-    input as file,
-    manifest,
+    input as file, manifest,
     oracle::FieldMap,
     provenance::{self, Provenance},
 };

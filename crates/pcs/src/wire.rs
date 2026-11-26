@@ -1,5 +1,6 @@
 use b_spartan_core::{
     CodecBudget, CodecError, CodecReader, CodecWriter, TowerBytes, Transcript,
+    TranscriptAllocation,
 };
 use ligerito_binary_fields::BinaryElem128;
 use ligerito_merkle::BatchedMerkleProof;
@@ -99,14 +100,14 @@ impl OpeningProof {
     pub fn encoded_len(
         &self,
         request: &OpeningRequest<'_>,
-        transcript: &Transcript,
+        allocation: &TranscriptAllocation,
         budget: &mut CodecBudget,
     ) -> Result<usize, OpeningCodecError> {
         request
             .profile
             .check_admission()
             .map_err(OpeningError::from)?;
-        encoded_len(self, request, transcript, budget)
+        encoded_len(self, request, allocation, budget)
     }
 
     #[expect(
@@ -116,14 +117,14 @@ impl OpeningProof {
     pub fn encode_into(
         &self,
         request: &OpeningRequest<'_>,
-        transcript: &Transcript,
+        allocation: &TranscriptAllocation,
         writer: &mut CodecWriter<'_, '_>,
     ) -> Result<(), OpeningCodecError> {
         request
             .profile
             .check_admission()
             .map_err(OpeningError::from)?;
-        encode_into(self, request, transcript, writer)
+        encode_into(self, request, allocation, writer)
     }
 }
 
@@ -162,11 +163,12 @@ pub fn decode_from(
 pub fn encoded_len(
     proof: &OpeningProof,
     request: &OpeningRequest<'_>,
-    transcript: &Transcript,
+    allocation: &TranscriptAllocation,
     budget: &mut CodecBudget,
 ) -> Result<usize, OpeningCodecError> {
     budget.charge(b_spartan_core::CodecResource::Work, REQUEST_WORK)?;
-    let preflight = request.preflight(transcript, OpeningOperation::Length)?;
+    let preflight =
+        request.preflight_allocation(allocation, OpeningOperation::Length)?;
     budget
         .charge(b_spartan_core::CodecResource::Work, preflight.shape_work())?;
     let (length, storage) = inspect(proof, &preflight)?;
@@ -182,11 +184,12 @@ pub fn encoded_len(
 pub fn encode_into(
     proof: &OpeningProof,
     request: &OpeningRequest<'_>,
-    transcript: &Transcript,
+    allocation: &TranscriptAllocation,
     writer: &mut CodecWriter<'_, '_>,
 ) -> Result<(), OpeningCodecError> {
     writer.charge_work(REQUEST_WORK)?;
-    let preflight = request.preflight(transcript, OpeningOperation::Encode)?;
+    let preflight =
+        request.preflight_allocation(allocation, OpeningOperation::Encode)?;
     check_buffer(writer.buffer_len(), request.caller_memory.live_bytes)?;
     writer.charge_work(preflight.shape_work())?;
     inspect(proof, &preflight)?;

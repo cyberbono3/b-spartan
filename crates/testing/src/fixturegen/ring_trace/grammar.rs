@@ -64,6 +64,42 @@ pub(super) fn sumcheck_seed(rounds: usize) -> Result<Vec<u8>, GeneratorError> {
     seed(b"p3-sumcheck-quadratic", &pattern, &[0, 0, 0, 1, 0])
 }
 
+pub(crate) fn generic_seed(
+    rounds: usize,
+    degree: usize,
+) -> Result<Vec<u8>, GeneratorError> {
+    if rounds > 28 || ![2, 3].contains(&degree) {
+        return Err(GeneratorError::Record { line: 0, column: 0 });
+    }
+    let tag = field_tag();
+    let count = 1 + 2 * rounds;
+    let width = (count - 1).to_string().len();
+    let mut pattern = String::new();
+    pattern.try_reserve_exact(8192)?;
+    writeln!(
+        pattern,
+        "Plonky3 Fiat-Shamir Transcript ({count} interactions)"
+    )?;
+    writeln!(
+        pattern,
+        "{:0>width$} Atomic Message 11 claimed_sum Scalar {tag}",
+        0
+    )?;
+    for round in 0..rounds {
+        let message = 1 + 2 * round;
+        let draw = message + 1;
+        writeln!(
+            pattern,
+            "{message:0>width$} Atomic Message 10 round_poly Fixed({degree}) {tag}"
+        )?;
+        writeln!(
+            pattern,
+            "{draw:0>width$} Atomic Challenge 15 round_challenge Scalar {tag}"
+        )?;
+    }
+    seed(b"p3-sumcheck-generic-degree", &pattern, &[])
+}
+
 fn seed(
     name: &[u8],
     pattern: &str,
@@ -88,7 +124,7 @@ fn seed(
     Ok(output)
 }
 
-pub(super) fn observe_seed(
+pub(crate) fn observe_seed(
     reference: &mut ReferenceChallenger,
     bytes: &[u8],
 ) -> Result<usize, GeneratorError> {
@@ -105,6 +141,22 @@ pub(super) fn bind_context(
     request: &TraceRequest<'_>,
     reference: &mut ReferenceChallenger,
 ) -> Result<usize, GeneratorError> {
+    Ok(bind_public_context(request, reference)?
+        + bind_entry(request, reference)?)
+}
+
+pub(crate) fn bind_public_context(
+    request: &TraceRequest<'_>,
+    reference: &mut ReferenceChallenger,
+) -> Result<usize, GeneratorError> {
+    let payload = public_context_payload(request)?;
+    reference.frame(b"ring/component/context", &payload)?;
+    view::frame_fields(b"ring/component/context".len(), payload.len())
+}
+
+pub(crate) fn public_context_payload(
+    request: &TraceRequest<'_>,
+) -> Result<Vec<u8>, GeneratorError> {
     let mut payload = Vec::new();
     payload.try_reserve_exact(1024)?;
     for identifier in [
@@ -124,14 +176,18 @@ pub(super) fn bind_context(
     payload.extend_from_slice(&1_u32.to_le_bytes());
     context_numbers(request, &mut payload)?;
     payload.extend_from_slice(&request.root);
-    reference.frame(b"ring/component/context", &payload)?;
-    let context_fields =
-        view::frame_fields(b"ring/component/context".len(), payload.len())?;
+    Ok(payload)
+}
+
+pub(super) fn bind_entry(
+    request: &TraceRequest<'_>,
+    reference: &mut ReferenceChallenger,
+) -> Result<usize, GeneratorError> {
     let mut entry = [0; 48];
     entry[..32].copy_from_slice(&request.root);
     entry[32..].copy_from_slice(&request.value);
     reference.frame(b"ring/component/entry", &entry)?;
-    Ok(context_fields + view::frame_fields(b"ring/component/entry".len(), 48)?)
+    view::frame_fields(b"ring/component/entry".len(), 48)
 }
 
 fn context_numbers(
@@ -187,6 +243,38 @@ fn append_words(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generic_seeds_match_literal_zero_and_one_round_patterns()
+    -> Result<(), GeneratorError> {
+        let tag = "BinaryTower(128^1;cfa353fe66eeeae7600254a68073d57125abac3820fde7a3e32c84482b826469)";
+        let zero_pattern = format!(
+            "Plonky3 Fiat-Shamir Transcript (1 interactions)\n0 Atomic Message 11 claimed_sum Scalar {tag}\n"
+        );
+        let one_pattern = format!(
+            "Plonky3 Fiat-Shamir Transcript (3 interactions)\n0 Atomic Message 11 claimed_sum Scalar {tag}\n1 Atomic Message 10 round_poly Fixed(3) {tag}\n2 Atomic Challenge 15 round_challenge Scalar {tag}\n"
+        );
+        for (rounds, pattern) in [(0, zero_pattern), (1, one_pattern)] {
+            let bytes = generic_seed(rounds, 3)?;
+            assert_eq!(bytes.len(), 101);
+            assert_eq!(&bytes[1..27], b"p3-sumcheck-generic-degree");
+            assert_eq!(bytes[63], 26);
+            assert_eq!(
+                &bytes[64..96],
+                &Keccak256Hash.hash_slice(pattern.as_bytes())
+            );
+            assert_eq!(&bytes[96..], &[0, 0, 0, 0, 0x80]);
+        }
+        assert!(matches!(
+            generic_seed(29, 3),
+            Err(GeneratorError::Record { .. })
+        ));
+        assert!(matches!(
+            generic_seed(1, 1),
+            Err(GeneratorError::Record { .. })
+        ));
+        Ok(())
+    }
 
     #[test]
     fn typed_seeds_bind_scalar_basis_dimensions_and_nested_evaluation_label()

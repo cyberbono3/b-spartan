@@ -1137,7 +1137,7 @@ fn exact_resource_limits(
     let transcript = resource::TranscriptResources::new(
         request.profile,
         &case.geometry,
-        &engine,
+        &engine.allocation_snapshot(),
         baseline,
     )?;
     let mut exact = limits();

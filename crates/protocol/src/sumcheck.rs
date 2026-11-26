@@ -6,6 +6,12 @@ mod resources;
 mod tables;
 mod transcript;
 mod types;
+#[cfg(test)]
+mod wire;
+
+#[cfg(all(test, feature = "prover"))]
+#[path = "../testing/envelope/synthetic.rs"]
+pub(crate) mod envelope_fixture;
 
 #[cfg(feature = "prover")]
 pub use driver::prove_reduction;

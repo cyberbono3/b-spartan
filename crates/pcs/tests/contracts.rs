@@ -129,12 +129,22 @@ fn codec_work_limits_cover_the_executed_operation_with_inherited_transcript()
     let request = request(&geometry, &claim, &limits);
     let mut shared = budget();
     assert_eq!(
-        component::encoded_len(&proof, &request, &transcript, &mut shared)?,
+        component::encoded_len(
+            &proof,
+            &request,
+            &transcript.allocation_snapshot(),
+            &mut shared
+        )?,
         32
     );
     let mut output = [0; 32];
     let mut writer = CodecWriter::new(&mut output, &mut shared);
-    component::encode_into(&proof, &request, &transcript, &mut writer)?;
+    component::encode_into(
+        &proof,
+        &request,
+        &transcript.allocation_snapshot(),
+        &mut writer,
+    )?;
     writer.finish()?;
     assert_eq!(output, bytes);
     let mut fresh_budget = budget();
@@ -169,12 +179,22 @@ fn scalar_roots_and_canonical_bytes_verify_through_the_dependency() -> TestResul
         let mut budget = budget();
         let proof = decode(&bytes, &request, &transcript, &mut budget)?;
         assert_eq!(
-            component::encoded_len(&proof, &request, &transcript, &mut budget)?,
+            component::encoded_len(
+                &proof,
+                &request,
+                &transcript.allocation_snapshot(),
+                &mut budget
+            )?,
             32
         );
         let mut encoded = [0; 32];
         let mut writer = CodecWriter::new(&mut encoded, &mut budget);
-        component::encode_into(&proof, &request, &transcript, &mut writer)?;
+        component::encode_into(
+            &proof,
+            &request,
+            &transcript.allocation_snapshot(),
+            &mut writer,
+        )?;
         writer.finish()?;
         assert_eq!(encoded, bytes);
         component::verify(&proof, &request, &mut transcript, &mut budget)?;
@@ -201,12 +221,22 @@ fn two_element_direct_opening_accepts_a_non_boolean_point() -> TestResult {
     let mut budget = budget();
     let proof = decode(&bytes, &request, &transcript, &mut budget)?;
     assert_eq!(
-        component::encoded_len(&proof, &request, &transcript, &mut budget)?,
+        component::encoded_len(
+            &proof,
+            &request,
+            &transcript.allocation_snapshot(),
+            &mut budget
+        )?,
         48
     );
     let mut output = [0; 48];
     let mut writer = CodecWriter::new(&mut output, &mut budget);
-    component::encode_into(&proof, &request, &transcript, &mut writer)?;
+    component::encode_into(
+        &proof,
+        &request,
+        &transcript.allocation_snapshot(),
+        &mut writer,
+    )?;
     writer.finish()?;
     assert_eq!(output, bytes);
     component::verify(&proof, &request, &mut transcript, &mut budget)?;
@@ -235,12 +265,22 @@ fn direct_boundary_table_uses_all_256_revealed_fields() -> TestResult {
     let mut budget = budget();
     let proof = decode(&bytes, &request, &transcript, &mut budget)?;
     assert_eq!(
-        component::encoded_len(&proof, &request, &transcript, &mut budget)?,
+        component::encoded_len(
+            &proof,
+            &request,
+            &transcript.allocation_snapshot(),
+            &mut budget
+        )?,
         4112
     );
     let mut output = [0; 4112];
     let mut writer = CodecWriter::new(&mut output, &mut budget);
-    component::encode_into(&proof, &request, &transcript, &mut writer)?;
+    component::encode_into(
+        &proof,
+        &request,
+        &transcript.allocation_snapshot(),
+        &mut writer,
+    )?;
     writer.finish()?;
     assert_eq!(output, bytes);
     component::verify(&proof, &request, &mut transcript, &mut budget)?;
@@ -266,7 +306,12 @@ fn every_tower_basis_bit_and_full_width_patterns_roundtrip() -> TestResult {
         let proof = decode(&input, &request, &transcript, &mut budget)?;
         let mut output = [0; 32];
         let mut writer = CodecWriter::new(&mut output, &mut budget);
-        component::encode_into(&proof, &request, &transcript, &mut writer)?;
+        component::encode_into(
+            &proof,
+            &request,
+            &transcript.allocation_snapshot(),
+            &mut writer,
+        )?;
         writer.finish()?;
         assert_eq!(output, input);
     }
@@ -933,7 +978,11 @@ fn ordinary_typed_operations_keep_component_success_unapproved() -> TestResult {
         ))
     ));
     assert!(matches!(
-        proof.encoded_len(&request, &transcript, &mut blocked),
+        proof.encoded_len(
+            &request,
+            &transcript.allocation_snapshot(),
+            &mut blocked
+        ),
         Err(OpeningCodecError::Opening(OpeningError::Admission(
             AdmissionError::UnapprovedProfile { .. }
         )))
@@ -942,7 +991,11 @@ fn ordinary_typed_operations_keep_component_success_unapproved() -> TestResult {
     {
         let mut writer = CodecWriter::new(&mut output, &mut blocked);
         assert!(matches!(
-            proof.encode_into(&request, &transcript, &mut writer),
+            proof.encode_into(
+                &request,
+                &transcript.allocation_snapshot(),
+                &mut writer
+            ),
             Err(OpeningCodecError::Opening(OpeningError::Admission(
                 AdmissionError::UnapprovedProfile { .. }
             )))

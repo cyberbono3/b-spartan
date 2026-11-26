@@ -8,7 +8,7 @@ mod wire;
 
 use b_spartan_core::{
     BinaryField128, CodecBudget, CodecResource, PackedClaim, Transcript,
-    TranscriptWork,
+    TranscriptAllocation, TranscriptWork,
 };
 use b_spartan_pcs::{
     CommitmentRoot, OpeningProof, OpeningRequest, OpeningWireVersion, component,
@@ -41,6 +41,16 @@ pub struct RingOpening {
 }
 
 impl RingOpening {
+    #[cfg(all(test, feature = "prover"))]
+    pub(crate) fn component_storage(&self) -> Result<usize, RingError> {
+        let costs = RingCosts::new(self.outgoing.as_slice().len(), 0)?;
+        size(
+            self.storage(&costs)? as u128
+                + self.pcs_ceiling as u128
+                + size_of::<Self>() as u128,
+        )
+    }
+
     pub fn outgoing_point(&self) -> PointView<'_, BinaryField128> {
         self.outgoing.as_view()
     }
@@ -75,7 +85,7 @@ pub fn verify_ring_opening(
     let pcs_extra = size(stored as u128 + costs.outgoing_bytes as u128)?;
     let pcs_request = pcs_request(request, &claim, pcs_extra)?;
     component::verify(&opening.pcs, &pcs_request, transcript, budget)?;
-    check_current_memory(request, transcript, extra, 0)
+    check_current_memory(request, &transcript.allocation_snapshot(), extra, 0)
 }
 
 fn validate_opening(
@@ -260,11 +270,11 @@ fn pcs_request<'a>(
 
 fn check_current_memory(
     request: &RingRequest<'_>,
-    transcript: &Transcript,
+    allocation: &TranscriptAllocation,
     extra_storage: usize,
     additional_storage: usize,
 ) -> Result<(), RingError> {
-    let engine = transcript.allocation_bound(0)?;
+    let engine = allocation.allocation_bound(0)?;
     check_limit(
         engine,
         request.limits.max_transcript_bytes,
@@ -298,7 +308,7 @@ fn finish_opening(
             + costs.outgoing_bytes as u128
             + request.limits.pcs.commitment.max_retained_bytes as u128,
     )?;
-    check_current_memory(request, transcript, extra, 0)?;
+    check_current_memory(request, &transcript.allocation_snapshot(), extra, 0)?;
     Ok(RingOpening {
         ring,
         pcs,

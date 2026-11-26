@@ -18,6 +18,6 @@ pub use layout::{
     OriginalDimensions, PackedShape,
 };
 pub use transcript::{
-    Transcript, TranscriptError, TranscriptFrameLimits, TranscriptFrameSize,
-    TranscriptLabel, TranscriptWork,
+    Transcript, TranscriptAllocation, TranscriptError, TranscriptFrameLimits,
+    TranscriptFrameSize, TranscriptLabel, TranscriptWork,
 };

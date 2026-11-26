@@ -101,7 +101,11 @@ pub(crate) fn encode(
     transcript: &Transcript,
     budget: &mut b_spartan_core::CodecBudget,
 ) -> Result<Vec<u8>, FixtureError> {
-    let length = opening.encoded_len(request, transcript, budget)?;
+    let length = opening.encoded_len(
+        request,
+        &transcript.allocation_snapshot(),
+        budget,
+    )?;
     if length > config::FILE_CAP {
         return Err(FixtureError::Integrity(
             super::error::FixtureCheckpoint::Resources,
@@ -114,7 +118,12 @@ pub(crate) fn encode(
         output.capacity(),
         transcript.allocation_bound(0).map_err(RingError::from)?,
     ])?;
-    opening.encode_into(request, transcript, &mut output, budget)?;
+    opening.encode_into(
+        request,
+        &transcript.allocation_snapshot(),
+        &mut output,
+        budget,
+    )?;
     Ok(output)
 }
 

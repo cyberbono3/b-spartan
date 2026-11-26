@@ -11,7 +11,7 @@ mod data;
 pub(super) mod error;
 mod generate;
 mod input;
-mod oracle;
+pub(super) mod oracle;
 #[path = "../../../tests/support/ring/prover.rs"]
 mod prover;
 #[path = "../../../tests/support/ring/record.rs"]

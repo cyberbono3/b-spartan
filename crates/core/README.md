@@ -190,6 +190,23 @@ overflow or a bound above `isize::MAX`. Overflow in the infallible observation a
 permanently invalidates subsequent bound queries; sampling cannot clear that failure. A rejected
 query leaves state unchanged, so an oversized hypothetical observation does not poison it.
 
+`Transcript::allocation_snapshot()` returns an opaque, immutable `TranscriptAllocation`.
+It copies only the pending and high-water numeric accounting from that actual transcript;
+it neither clones nor retains the challenger, messages, seeds, output cache or buffers.
+`TranscriptAllocation::allocation_bound(additional_observation_bytes)` uses the identical
+formula and overflow behavior above. The live transcript query delegates to this calculation.
+A snapshot preserves poisoned accounting and remains unchanged when the original transcript
+advances or is dropped. Equal zero-additional bounds do not imply equal projected bounds:
+pending input and high-water history are both retained.
+
+Capture the actual completed proof operation's snapshot before dropping its transcript when
+an owning encoder requires this accounting. A fresh or unrelated transcript is not a substitute
+for that history. The snapshot permits resource checks after release without replay or cached
+transcript state; it does not authorize observations, supply challenges or approve a proof.
+Owners account for retained snapshot metadata and other live proof/output storage, apply current
+policy and pass the operation's remaining budget. The historical bound remains conservative
+after the engine's buffers are released and cannot waive a tightened current limit.
+
 The bound is qualified against pinned P3 revision
 `f09676cc247dca9ab257314ed89ae9284540a03f` and Rust 1.98.1: the input `Vec<u8>` grows amortized
 to at most twice the maximum input length; when it reallocates, old and new requested capacities

@@ -11,7 +11,7 @@ use super::{
 };
 use b_spartan_pcs::CandidateGeometry;
 
-fn incoming(
+pub(crate) fn incoming(
     table: Vec<u128>,
     point: &[u128],
     map: &FieldMap,
@@ -234,6 +234,41 @@ mod tests {
             "2ecab57031ba12658c7a21bc33a61b5214b7ffa2d51c29c20bc1a450cff56215",
         ),
     ];
+
+    #[test]
+    fn borrowed_reference_continues_existing_context_without_rebinding()
+    -> Result<(), GeneratorError> {
+        let case = config::CASES[0];
+        let map = FieldMap::new()?;
+        let (record, proof, _, _) = positive(case, 0, &map)?;
+        let shape = config::shape(case)?;
+        let limits = config::limits(case)?;
+        let geometry = CandidateGeometry::new(
+            case.elements(),
+            &limits.pcs.commitment.geometry,
+        )?;
+        let request = TraceRequest {
+            case: model(case)?,
+            shape: &shape,
+            geometry: &geometry,
+            root: record.root,
+            point: &record.point,
+            value: record.value,
+            proof: &proof,
+        };
+        let mut reference = b_spartan_tests::ReferenceChallenger::new(65_536)?;
+        ring_trace::bind_public_context(&request, &mut reference)?;
+        let trace = ring_trace::replay_with_reference(
+            &request,
+            &mut reference,
+            &map,
+            &mut Arithmetic::new(config::ORACLE_WORK),
+        )?;
+        assert_eq!(trace.point, record.outgoing);
+        assert_eq!(trace.value, record.outgoing_value);
+        assert_eq!(trace.checkpoints, record.checkpoints);
+        Ok(())
+    }
 
     #[test]
     fn frozen_table_and_point_inputs() -> Result<(), GeneratorError> {

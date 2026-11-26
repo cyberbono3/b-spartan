@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- [BREAKING] PCS and ring Length/Encode now take an immutable core `TranscriptAllocation`
+  captured from the actual completed transcript. Owned component encoding can outlive the
+  challenger while preserving current limits and the existing resource checks.
+
+- Added private PR5 component envelope controls and a bounded owner-local Spartan test codec.
+  The envelope continues actual sumcheck, ring and PCS drivers with one transcript and shared
+  budget. Full facade bytes, independent verifier replay and runtime admission remain pending.
+
 - Added ring-to-PCS consumer controls and independent transcript replay through the existing
   maintenance generator. Private controls cover prefix/scalar cases, branch transitions and
   sampled zero/one challenges. Ring fixture installation, verifier-only ring acceptance,
