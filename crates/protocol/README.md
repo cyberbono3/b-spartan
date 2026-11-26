@@ -324,8 +324,8 @@ paths; implementation logic stays in `src/`. The ownership doctest is included o
 exceptions to the inline unit-test convention in
 [RUST-RULES.md](../../.agents/skills/RUST-RULES.md#structure). Ring opening tests and the ownership
 doctest require `prover`; framing, resource and wire tests also run without it. Sumcheck
-algebra tests require `prover`; driver, resource and table suites retain their existing
-per-test and helper gates. Independent sumcheck consumer tests remain in
+algebra tests require `prover`; driver, resource, wire and table suites retain their
+existing per-test and helper gates. Independent sumcheck consumer tests remain in
 `crates/testing/tests/pr3_sumcheck.rs`.
 
 Run both feature lanes and the ownership doctest from the workspace root:
