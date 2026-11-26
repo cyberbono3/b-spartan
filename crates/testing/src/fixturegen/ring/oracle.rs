@@ -39,7 +39,7 @@ fn incoming(
         .checked_add(selected.capacity())
         .and_then(|fields| fields.checked_mul(16))
         .ok_or(GeneratorError::Overflow)?
-        > 16 << 20
+        > config::ORACLE_BYTES
     {
         return Err(GeneratorError::OracleMemory);
     }
@@ -69,7 +69,7 @@ pub(super) fn positive(
     )?;
     let model_case = model(case)?;
     let model = FactoredTable::new(model_case);
-    let mut arithmetic = Arithmetic::new(super::ORACLE_WORK);
+    let mut arithmetic = Arithmetic::new(config::ORACLE_WORK);
     let root = model.root(geometry.levels()[0].row_width, &mut arithmetic)?;
     let point: Vec<_> = (0..case.n as usize + 7)
         .map(|i| super::data::point_polynomial(case, i))
@@ -158,7 +158,7 @@ pub(super) fn semantic(
                 proof,
             },
             map,
-            &mut Arithmetic::new(super::ORACLE_WORK),
+            &mut Arithmetic::new(config::ORACLE_WORK),
         )?
     {
         return Err(GeneratorError::Negative);
@@ -242,7 +242,7 @@ mod tests {
             config::CASES.into_iter().zip(INPUT_HASHES)
         {
             let table = FactoredTable::new(model(case)?)
-                .materialize(&mut Arithmetic::new(super::super::ORACLE_WORK))?;
+                .materialize(&mut Arithmetic::new(config::ORACLE_WORK))?;
             let mut table_hash = Sha256::new();
             for word in table {
                 table_hash.update(map.tower(word)?);
@@ -254,13 +254,13 @@ mod tests {
                 );
             }
             assert_eq!(
-                record::hex(&table_hash.finalize()),
+                super::super::hex(&table_hash.finalize()),
                 expected_table,
                 "{} table",
                 case.id()
             );
             assert_eq!(
-                record::hex(&point_hash.finalize()),
+                super::super::hex(&point_hash.finalize()),
                 expected_point,
                 "{} point",
                 case.id()
@@ -286,7 +286,8 @@ mod tests {
                 trace.events[3].draws
             );
             if case.mode == 0 {
-                bounded::check(&record, &proof)?;
+                // Positive generation already verified this exact record and proof.
+                bounded::check_accepted(&record, &proof)?;
             }
             for (_, mutation) in
                 record::inventory()

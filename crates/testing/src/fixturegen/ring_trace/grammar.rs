@@ -165,18 +165,7 @@ fn context_numbers(
     ];
     append_words(output, &numbers)?;
     for level in request.geometry.levels() {
-        append_words(
-            output,
-            &[
-                level.input_elements,
-                level.row_count,
-                level.row_width,
-                level.fold_variables as usize,
-                level.encoded_rows,
-                level.tree_depth as usize,
-                level.queries,
-            ],
-        )?;
+        output.extend_from_slice(&view::level_bytes(level)?);
     }
     Ok(())
 }

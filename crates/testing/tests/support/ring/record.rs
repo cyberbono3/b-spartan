@@ -1,9 +1,8 @@
 use super::{
     config::{CASES, Case},
     error::FixtureError,
-    fixture_format,
+    fixture_format, hex,
 };
-use sha2::{Digest, Sha256};
 use std::fmt::Write as _;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -192,15 +191,4 @@ fn point_text(point: &[[u8; 16]]) -> String {
     } else {
         point.iter().map(|field| hex(field)).collect()
     }
-}
-
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .flat_map(|byte| [byte >> 4, byte & 15])
-        .map(|nibble| char::from(b"0123456789abcdef"[usize::from(nibble)]))
-        .collect()
-}
-pub(crate) fn digest(bytes: &[u8]) -> [u8; 32] {
-    Sha256::digest(bytes).into()
 }

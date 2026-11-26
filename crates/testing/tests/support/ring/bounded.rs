@@ -46,8 +46,10 @@ fn attempt(
     }))
 }
 
-pub(crate) fn check(record: &Record, proof: &[u8]) -> Result<(), FixtureError> {
-    verify::verify(record, proof)?;
+pub(crate) fn check_accepted(
+    record: &Record,
+    proof: &[u8],
+) -> Result<(), FixtureError> {
     for cut in [
         0,
         3,

@@ -62,20 +62,22 @@ pub(super) fn limits_text() -> Result<String, GeneratorError> {
     let mut text = String::from("format\tpr4-ring-fixture-limits-v1\n");
     for case in CASES {
         let limits = config::limits(case)?;
+        let codec = config::codec_limits()?;
         let geometry = &limits.pcs.commitment.geometry;
         let values = [
             config::CALLER_BYTES,
-            16 << 20,
-            super::ORACLE_WORK,
+            config::ORACLE_BYTES,
+            config::ORACLE_WORK,
             limits.max_peak_bytes,
             limits.max_retained_bytes,
             limits.pcs.commitment.max_peak_bytes,
             limits.pcs.commitment.max_retained_bytes,
             limits.max_transcript_bytes,
             limits.max_work_units,
-            64 << 20,
-            2 << 30,
-            3_600_000,
+            codec.bytes,
+            codec.allocation,
+            usize::try_from(config::GENERATION_DEADLINE.as_millis())
+                .map_err(|_| GeneratorError::Overflow)?,
             limits.pcs.transcript.max_frame_bytes,
             limits.pcs.transcript.max_draws,
             geometry.max_packed_elements,
@@ -100,7 +102,7 @@ pub(super) fn limits_text() -> Result<String, GeneratorError> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::record::{digest, hex};
+    use super::super::{digest, hex};
     use super::*;
 
     fn canonical() -> Result<String, GeneratorError> {

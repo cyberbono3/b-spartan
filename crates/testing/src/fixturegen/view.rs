@@ -278,7 +278,7 @@ pub(crate) fn start(
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     for level in context.geometry.levels() {
-        bytes.extend_from_slice(&level_bytes(level));
+        bytes.extend_from_slice(&level_bytes(level)?);
     }
     bytes.extend_from_slice(&context.root);
     bytes.extend_from_slice(&(context.point.len() as u64).to_le_bytes());
@@ -303,21 +303,25 @@ pub(crate) fn frame_fields(
         .ok_or(GeneratorError::Overflow)
 }
 
-fn level_bytes(level: &b_spartan_pcs::LevelGeometry) -> [u8; 56] {
+pub(crate) fn level_bytes(
+    level: &b_spartan_pcs::LevelGeometry,
+) -> Result<[u8; 56], GeneratorError> {
     let words = [
-        level.input_elements as u64,
-        level.row_count as u64,
-        level.row_width as u64,
+        u64::try_from(level.input_elements)
+            .map_err(|_| GeneratorError::Overflow)?,
+        u64::try_from(level.row_count).map_err(|_| GeneratorError::Overflow)?,
+        u64::try_from(level.row_width).map_err(|_| GeneratorError::Overflow)?,
         u64::from(level.fold_variables),
-        level.encoded_rows as u64,
+        u64::try_from(level.encoded_rows)
+            .map_err(|_| GeneratorError::Overflow)?,
         u64::from(level.tree_depth),
-        level.queries as u64,
+        u64::try_from(level.queries).map_err(|_| GeneratorError::Overflow)?,
     ];
     let mut bytes = [0; 56];
     for (slot, value) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(words) {
         *slot = value.to_le_bytes();
     }
-    bytes
+    Ok(bytes)
 }
 
 fn field(bytes: &[u8], map: &FieldMap) -> Result<u128, GeneratorError> {
@@ -624,7 +628,7 @@ pub(crate) fn replay_with_reference(
     {
         let mut level_frame = [0; 64];
         level_frame[..8].copy_from_slice(&(index as u64).to_le_bytes());
-        level_frame[8..].copy_from_slice(&level_bytes(geometry));
+        level_frame[8..].copy_from_slice(&level_bytes(geometry)?);
         replay.reference.frame(b"pcs/opening/level", &level_frame)?;
         replay.observed_fields +=
             frame_fields(b"pcs/opening/level".len(), level_frame.len())?;
@@ -688,7 +692,7 @@ pub(crate) fn initial_queries(
     })?;
     let geometry = &context.geometry.levels()[0];
     let mut level_frame = [0; 64];
-    level_frame[8..].copy_from_slice(&level_bytes(geometry));
+    level_frame[8..].copy_from_slice(&level_bytes(geometry)?);
     replay.reference.frame(b"pcs/opening/level", &level_frame)?;
     replay.rounds(level.rounds)?;
     replay.bind_next(level.root, view.terminal)?;

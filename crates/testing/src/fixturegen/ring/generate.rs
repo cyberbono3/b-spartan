@@ -1,20 +1,17 @@
 use super::super::{
     input as file,
+    manifest,
     oracle::FieldMap,
     provenance::{self, Provenance},
 };
 use super::{
     GeneratorError,
     config::{self, CASES},
-    input, oracle,
-    record::{self, Mutation, Record, digest, hex},
+    digest, hex, input, oracle,
+    record::{self, Mutation, Record},
     verify,
 };
-use std::{
-    fmt::Write as _,
-    path::Path,
-    time::{Duration, Instant},
-};
+use std::{fmt::Write as _, path::Path, time::Instant};
 
 pub(crate) fn generate(
     input_path: &Path,
@@ -108,7 +105,7 @@ pub(crate) fn generate(
 }
 
 fn deadline(start: Instant) -> Result<(), GeneratorError> {
-    if start.elapsed() > Duration::from_secs(3600) {
+    if start.elapsed() > config::GENERATION_DEADLINE {
         Err(GeneratorError::Deadline)
     } else {
         Ok(())
@@ -132,19 +129,7 @@ fn header(
         hex(&digest(&source.verifier_graph)),
         hex(&input.limits_hash)
     )?;
-    for dependency in &source.dependencies {
-        writeln!(
-            text,
-            "dependency\t{}\t{}\t{}",
-            dependency.name,
-            dependency.version,
-            hex(&dependency.checksum)
-        )?;
-    }
-    writeln!(
-        text,
-        "p3\thttps://github.com/cyberbono3/Plonky3\tf09676cc247dca9ab257314ed89ae9284540a03f"
-    )?;
+    manifest::dependency_footer(&mut text, source)?;
     Ok(text)
 }
 
@@ -154,34 +139,50 @@ fn negatives(
     map: &FieldMap,
     start: Instant,
 ) -> Result<(), GeneratorError> {
-    let mut next_asset = 14;
-    for (case, mutation) in record::inventory().into_iter().skip(14) {
+    let mut next_asset = 14_usize;
+    let mut inventory = record::inventory().into_iter().skip(14).peekable();
+    while let Some(&(case, _)) = inventory.peek() {
         deadline(start)?;
         let parent = records
             .iter()
             .find(|record| {
                 record.case == case && record.mutation == Mutation::Accept
             })
+            .cloned()
             .ok_or(GeneratorError::Negative)?;
-        let mut proof = file::read(&output.join(&parent.path))?;
-        if proof.len() != parent.length || digest(&proof) != parent.hash {
+        let accepted = file::read(&output.join(&parent.path))?;
+        if accepted.len() != parent.length || digest(&accepted) != parent.hash {
             return Err(GeneratorError::Negative);
         }
-        verify::verify(parent, &proof)?;
-        let mut record = parent.clone();
-        record.mutation = mutation;
-        mutate(&mut record, &mut proof)?;
-        if mutation == Mutation::Semantic {
-            oracle::semantic(&record, &proof, map)?;
+        config::check_caller(&[accepted.capacity()])?;
+        verify::verify(&parent, &accepted)?;
+        config::check_caller(&[accepted.capacity(), accepted.len()])?;
+        let mut proof = Vec::new();
+        proof.try_reserve_exact(accepted.len())?;
+        config::check_caller(&[accepted.capacity(), proof.capacity()])?;
+        while let Some((_, mutation)) =
+            inventory.next_if(|(candidate, _)| *candidate == case)
+        {
+            deadline(start)?;
+            proof.clear();
+            proof.extend_from_slice(&accepted);
+            let mut record = parent.clone();
+            record.mutation = mutation;
+            mutate(&mut record, &mut proof)?;
+            if mutation == Mutation::Semantic {
+                oracle::semantic(&record, &proof, map)?;
+            }
+            verify::verify(&record, &proof)?;
+            if mutation != Mutation::WrongValue {
+                record.path = format!("proofs/{next_asset:03}.bin");
+                next_asset = next_asset
+                    .checked_add(1)
+                    .ok_or(GeneratorError::Overflow)?;
+                record.hash = digest(&proof);
+                provenance::write(&output.join(&record.path), &proof)?;
+            }
+            records.push(record);
         }
-        verify::verify(&record, &proof)?;
-        if mutation != Mutation::WrongValue {
-            record.path = format!("proofs/{next_asset:03}.bin");
-            next_asset += 1;
-            record.hash = digest(&proof);
-            provenance::write(&output.join(&record.path), &proof)?;
-        }
-        records.push(record);
     }
     if records.len() != 32 || next_asset != 28 {
         return Err(GeneratorError::Negative);

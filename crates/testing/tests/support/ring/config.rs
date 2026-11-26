@@ -7,6 +7,7 @@ use b_spartan_pcs::{
     CallerMemory, CommitmentLimits, GeometryLimits, OpeningLimits,
     TranscriptLimits,
 };
+use std::time::Duration;
 
 use super::error::FixtureError;
 
@@ -14,6 +15,10 @@ pub(crate) const CONTRACT_HASH: &str =
     "841c2a61125278b24613ef7209d2af3ddc233eaebd9c0bed6b4cb3080d994677";
 pub(crate) const FILE_CAP: usize = 1 << 20;
 pub(crate) const CALLER_BYTES: usize = 64 << 20;
+pub(crate) const ORACLE_BYTES: usize = 16 << 20;
+pub(crate) const ORACLE_WORK: usize = 4_000_000_000;
+pub(crate) const GENERATION_DEADLINE: Duration =
+    Duration::from_millis(3_600_000);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Case {
@@ -81,8 +86,7 @@ impl Case {
 }
 
 pub(crate) fn limits(case: Case) -> Result<RingLimits, FixtureError> {
-    let work = usize::try_from(200_000_000_000_u64)
-        .map_err(|_| FixtureError::Overflow)?;
+    let work = work_limit()?;
     let elements = case.elements();
     Ok(RingLimits {
         layout: LayoutLimits {
@@ -143,13 +147,20 @@ pub(crate) fn shape(case: Case) -> Result<PackedShape, FixtureError> {
     )?)
 }
 
-pub(crate) fn budget() -> Result<CodecBudget, FixtureError> {
-    Ok(CodecBudget::new(CodecLimits {
+fn work_limit() -> Result<usize, FixtureError> {
+    usize::try_from(200_000_000_000_u64).map_err(|_| FixtureError::Overflow)
+}
+
+pub(crate) fn codec_limits() -> Result<CodecLimits, FixtureError> {
+    Ok(CodecLimits {
         bytes: 64 << 20,
         allocation: 2 << 30,
-        work: usize::try_from(200_000_000_000_u64)
-            .map_err(|_| FixtureError::Overflow)?,
-    }))
+        work: work_limit()?,
+    })
+}
+
+pub(crate) fn budget() -> Result<CodecBudget, FixtureError> {
+    Ok(CodecBudget::new(codec_limits()?))
 }
 
 pub(crate) const fn caller() -> CallerMemory {

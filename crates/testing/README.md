@@ -100,6 +100,8 @@ tests include only the cap data. This source sharing adds no library dependency 
 wire, transcript and cryptographic oracle implementations remain independent. These Rust files
 enter the generator's tracked-source manifest when committed. The installed corpus retains its
 original generator revision and hashes until separately reviewed regeneration.
+Regeneration inputs must name the finalized clean source revision and tree. Source-manifest
+hashes and elapsed time belong to that run and need not match historical output.
 Generator metadata errors now identify the exact record line and column for missing records
 and fixed-value mismatches; their error categories and accepted inputs are unchanged.
 

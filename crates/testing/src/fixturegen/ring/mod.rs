@@ -1,4 +1,4 @@
-use super::{GeneratorError, fixture_format};
+use super::{GeneratorError, fixture_format, model::hex, provenance::digest};
 
 #[cfg(test)]
 #[path = "../../../tests/support/ring/bounded.rs"]
@@ -33,5 +33,3 @@ fn model(case: config::Case) -> Result<super::model::Case, GeneratorError> {
     };
     super::model::Case::new(case.n, mode)
 }
-
-const ORACLE_WORK: usize = 4_000_000_000;

@@ -1,8 +1,9 @@
 use super::{
     config::{self, Case},
     data::{self, SEED},
+    digest,
     error::FixtureError,
-    record::{Mutation, Record, digest},
+    record::{Mutation, Record},
     verify::{bytes, checkpoints},
 };
 use b_spartan::ring_switch::{
