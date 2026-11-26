@@ -165,7 +165,12 @@ impl Case {
         budget: &mut CodecBudget,
     ) -> TestResult<Transcript> {
         let mut transcript = Transcript::fresh();
-        let live = CALLER_BYTES + PCS_RETAINED + (1 << 20);
+        let live = super::size(
+            CALLER_BYTES as u128
+                + self.limits.pcs.commitment.max_retained_bytes as u128
+                + self.bits.capacity() as u128
+                + (1 << 20),
+        )?;
         bind_context(
             context,
             root,
@@ -185,6 +190,14 @@ impl Case {
         prefix: usize,
         scratch: &mut CommitmentScratch,
     ) -> TestResult<Proven> {
+        self.prove_point(scratch, || incoming_point(self.n, prefix))
+    }
+
+    fn prove_point(
+        &self,
+        scratch: &mut CommitmentScratch,
+        point: impl FnOnce() -> TestResult<Vec<BinaryField128>>,
+    ) -> TestResult<Proven> {
         let context = self.context()?;
         let mut budget = budget()?;
         let state = commit_packed(
@@ -200,7 +213,7 @@ impl Case {
         let root = state.root();
         let mut transcript =
             self.start_with_budget(&context, root, &mut budget)?;
-        let point = incoming_point(self.n, prefix)?;
+        let point = point()?;
         let value = bit_mle(&self.bits, &point)?;
         let request = RingRequest {
             context: &context,
@@ -241,8 +254,19 @@ impl Case {
         opening: &RingOpening,
         transcript: &Transcript,
     ) -> TestResult<Vec<u8>> {
+        self.encode_accounted(proven, opening, transcript, caller_memory())
+    }
+
+    fn encode_accounted(
+        &self,
+        proven: &Proven,
+        opening: &RingOpening,
+        transcript: &Transcript,
+        memory: CallerMemory,
+    ) -> TestResult<Vec<u8>> {
         let context = self.context()?;
-        let request = proven.request(&context, &self.limits)?;
+        let mut request = proven.request(&context, &self.limits)?;
+        request.caller_memory = memory;
         let mut budget = budget()?;
         let length = opening.encoded_len(&request, transcript, &mut budget)?;
         let count = u64::try_from(length)?;
@@ -252,6 +276,7 @@ impl Case {
                 <= length.checked_mul(2).ok_or(RingError::Overflow)?
         );
         output.resize(length, 0);
+        request.caller_memory = super::with_storage(memory, output.capacity())?;
         opening.encode_into(&request, transcript, &mut output, &mut budget)?;
         Ok(output)
     }
@@ -316,20 +341,35 @@ fn bit_mle(
     bits: &[u8],
     point: &[BinaryField128],
 ) -> TestResult<BinaryField128> {
-    let mut table = Vec::new();
-    table.try_reserve_exact(
-        bits.len().checked_mul(8).ok_or(RingError::Overflow)?,
-    )?;
-    for byte in bits {
-        for bit in 0..8 {
-            table.push(if byte >> bit & 1 == 0 {
-                BinaryField128::ZERO
-            } else {
-                BinaryField128::ONE
-            });
-        }
+    let kept = point.len().checked_sub(7).ok_or(RingError::Overflow)?;
+    let (chunks, remainder) = bits.as_chunks::<16>();
+    assert!(remainder.is_empty());
+    let mut weights = [BinaryField128::ZERO; 128];
+    for (index, weight) in weights.iter_mut().enumerate() {
+        *weight = boolean_weight(&point[kept..], index);
     }
-    mle(table, point)
+    let mut table = Vec::new();
+    table.try_reserve_exact(chunks.len())?;
+    for chunk in chunks {
+        table.push(bit_block_mle(chunk, &weights));
+    }
+    mle(table, &point[..kept])
+}
+
+fn bit_block_mle(
+    bits: &[u8; 16],
+    weights: &[BinaryField128; 128],
+) -> BinaryField128 {
+    weights.iter().enumerate().fold(
+        BinaryField128::ZERO,
+        |value, (index, &weight)| {
+            if bits[index / 8] >> (index % 8) & 1 == 0 {
+                value
+            } else {
+                value + weight
+            }
+        },
+    )
 }
 
 fn packed_mle(
@@ -372,38 +412,180 @@ fn checkpoint(transcript: &mut Transcript) -> BinaryField128 {
     transcript.sample()
 }
 
+struct EncodedControl {
+    root: CommitmentRoot,
+    point: Vec<BinaryField128>,
+    value: BinaryField128,
+    outgoing: Vec<BinaryField128>,
+    packed_value: BinaryField128,
+    checkpoint: BinaryField128,
+    bytes: Vec<u8>,
+}
+
+fn encode_control(
+    case: &Case,
+    mut proven: Proven,
+    prefix: usize,
+) -> TestResult<EncodedControl> {
+    assert_eq!(proven.opening.root, proven.root);
+    assert_eq!(proven.opening.ring.sumcheck.num_rounds(), case.n - prefix);
+    assert!(proven.opening.ring.sumcheck.pow_witnesses.is_empty());
+    let outgoing = proven.opening.outgoing_point();
+    assert_eq!(outgoing.as_slice().len(), case.n);
+    assert_eq!(&outgoing.as_slice()[..prefix], &proven.point[..prefix]);
+    assert_eq!(
+        proven.opening.outgoing_value(),
+        packed_mle(&case.bits, outgoing.as_slice())?
+    );
+    let context = case.context()?;
+    let base = roundtrip_memory(case, proven.point.capacity())?;
+    let external_transcript = super::size(
+        size_of::<Transcript>() as u128
+            + proven.transcript.allocation_bound(0)? as u128,
+    )?;
+    let retained = super::size(
+        proven
+            .opening
+            .storage(&RingCosts::new(case.n, case.n - prefix)?)?
+            as u128
+            + proven.opening.pcs_ceiling as u128,
+    )?;
+    let mut request = proven.request(&context, &case.limits)?;
+    request.caller_memory = super::with_storage(base, external_transcript)?;
+    let typed_checkpoint = {
+        let mut shared = budget()?;
+        let mut transcript = roundtrip_transcript(
+            case,
+            proven.root,
+            &context,
+            super::with_storage(request.caller_memory, retained)?,
+            &mut shared,
+        )?;
+        verify_ring_opening(
+            &proven.opening,
+            &request,
+            &mut transcript,
+            &mut shared,
+        )?;
+        checkpoint(&mut transcript)
+    };
+    let bytes = case.encode_accounted(
+        &proven,
+        &proven.opening,
+        &proven.transcript,
+        base,
+    )?;
+    let expected = checkpoint(&mut proven.transcript);
+    assert_eq!(typed_checkpoint, expected);
+    Ok(EncodedControl {
+        root: proven.root,
+        point: proven.point,
+        value: proven.value,
+        outgoing: proven.opening.outgoing_point().as_slice().to_vec(),
+        packed_value: proven.opening.outgoing_value(),
+        checkpoint: expected,
+        bytes,
+    })
+}
+
+fn assert_complete_roundtrip(
+    case: &Case,
+    proven: Proven,
+    prefix: usize,
+) -> TestResult {
+    let control = encode_control(case, proven, prefix)?;
+    let context = case.context()?;
+    let base = roundtrip_memory(case, control.point.capacity())?;
+    let extra = super::size(
+        control.bytes.capacity() as u128
+            + control.outgoing.capacity() as u128 * 16
+            + size_of::<EncodedControl>() as u128,
+    )?;
+    let memory = super::with_storage(base, extra)?;
+    let request = RingRequest {
+        context: &context,
+        root: control.root,
+        claim: RingClaim::new(&control.point, control.value, &context)?,
+        limits: &case.limits,
+        caller_memory: memory,
+    };
+    let mut shared = budget()?;
+    let mut decoded_transcript = roundtrip_transcript(
+        case,
+        control.root,
+        &context,
+        memory,
+        &mut shared,
+    )?;
+    let opening = decode_and_verify(
+        &control.bytes,
+        &request,
+        &mut decoded_transcript,
+        &mut shared,
+    )?;
+    assert_eq!(opening.outgoing_point().as_slice(), control.outgoing);
+    assert_eq!(opening.outgoing_value(), control.packed_value);
+    let mut decoded = Proven {
+        opening,
+        root: control.root,
+        point: control.point,
+        value: control.value,
+        transcript: decoded_transcript,
+    };
+    assert_eq!(
+        case.encode_accounted(
+            &decoded,
+            &decoded.opening,
+            &decoded.transcript,
+            memory,
+        )?,
+        control.bytes
+    );
+    assert_eq!(checkpoint(&mut decoded.transcript), control.checkpoint);
+    Ok(())
+}
+
+fn roundtrip_memory(
+    case: &Case,
+    point_capacity: usize,
+) -> TestResult<CallerMemory> {
+    let storage = super::size(
+        case.bits.capacity() as u128
+            + point_capacity as u128 * 16
+            + size_of::<Case>() as u128
+            + size_of::<Vec<BinaryField128>>() as u128
+            + size_of::<CommitmentRoot>() as u128
+            + size_of::<BinaryField128>() as u128,
+    )?;
+    Ok(CallerMemory {
+        live_bytes: storage,
+        retained_bytes: storage,
+    })
+}
+
+fn roundtrip_transcript(
+    case: &Case,
+    root: CommitmentRoot,
+    context: &RingContext<'_>,
+    memory: CallerMemory,
+    budget: &mut CodecBudget,
+) -> TestResult<Transcript> {
+    let mut transcript = Transcript::fresh();
+    bind_context(context, root, &case.limits, memory, &mut transcript, budget)?;
+    Ok(transcript)
+}
+
 #[test]
 fn real_scalar_direct_recursive_and_prefix_paths_match_independent_mles()
 -> TestResult {
-    let mut accepted = 0;
-    for (n, prefix) in [(0, 0), (1, 0), (8, 0), (9, 0), (9, 3), (9, 9)] {
-        let case = Case::new(n, 0x51)?;
-        let mut proven =
-            case.prove(prefix, &mut CommitmentScratch::default())?;
-        assert_eq!(proven.opening.root, proven.root);
-        assert_eq!(proven.opening.ring.sumcheck.num_rounds(), n - prefix);
-        assert!(proven.opening.ring.sumcheck.pow_witnesses.is_empty());
-        let outgoing = proven.opening.outgoing_point();
-        assert_eq!(outgoing.as_slice().len(), n);
-        assert_eq!(&outgoing.as_slice()[..prefix], &proven.point[..prefix]);
-        assert_eq!(
-            proven.opening.outgoing_value(),
-            packed_mle(&case.bits, outgoing.as_slice())?
-        );
-        let mut typed_transcript = case.verify(&proven)?;
-        let bytes =
-            case.encode(&proven, &proven.opening, &proven.transcript)?;
-        let (decoded, mut decoded_transcript) = case.decode(&proven, &bytes)?;
-        assert_eq!(decoded.outgoing_point().as_slice(), outgoing.as_slice());
-        assert_eq!(decoded.outgoing_value(), proven.opening.outgoing_value());
-        assert_eq!(case.encode(&proven, &decoded, &decoded_transcript)?, bytes);
-        let expected = checkpoint(&mut proven.transcript);
-        assert_eq!(checkpoint(&mut typed_transcript), expected);
-        assert_eq!(checkpoint(&mut decoded_transcript), expected);
-        accepted += 1;
-    }
-    assert_eq!(accepted, 6);
-    Ok(())
+    [(0, 0), (1, 0), (8, 0), (9, 0), (9, 3), (9, 9)]
+        .into_iter()
+        .try_for_each(|(n, prefix)| {
+            let case = Case::new(n, 0x51)?;
+            let proven =
+                case.prove(prefix, &mut CommitmentScratch::default())?;
+            assert_complete_roundtrip(&case, proven, prefix)
+        })
 }
 
 #[test]
@@ -1219,3 +1401,6 @@ fn wrong_point_and_packed_lengths_reject_before_budget_or_scratch_use()
     drop(state);
     Ok(())
 }
+
+#[path = "qualification.rs"]
+mod qualification;

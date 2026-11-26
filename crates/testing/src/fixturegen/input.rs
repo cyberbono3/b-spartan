@@ -46,11 +46,23 @@ impl Options {
         }
         let input = input.ok_or(GeneratorError::Arguments)?;
         let output = output.ok_or(GeneratorError::Arguments)?;
-        if input != Path::new(INPUT_PATH) || output != Path::new(OUTPUT_PATH) {
+        if !allowed_pair(&input, &output) {
             return Err(GeneratorError::Arguments);
         }
         Ok(Self::Generate { input, output })
     }
+}
+
+fn allowed_pair(input: &Path, output: &Path) -> bool {
+    [
+        (INPUT_PATH, OUTPUT_PATH),
+        (super::ring::INPUT_PATH, super::ring::OUTPUT_PATH),
+    ]
+    .into_iter()
+    .any(|(accepted_input, accepted_output)| {
+        input == Path::new(accepted_input)
+            && output == Path::new(accepted_output)
+    })
 }
 
 pub(crate) struct Input {
@@ -284,6 +296,18 @@ mod tests {
             vec!["--seed", "1"],
             vec!["--input", INPUT_PATH, "--input", INPUT_PATH],
             vec!["--output", OUTPUT_PATH, "--input", "../generation.tsv"],
+            vec![
+                "--input",
+                super::super::ring::INPUT_PATH,
+                "--output",
+                OUTPUT_PATH,
+            ],
+            vec![
+                "--input",
+                INPUT_PATH,
+                "--output",
+                super::super::ring::OUTPUT_PATH,
+            ],
         ] {
             assert!(matches!(
                 Options::parse(args.into_iter().map(OsString::from)),
@@ -295,6 +319,19 @@ mod tests {
                 ["--output", OUTPUT_PATH, "--input", INPUT_PATH]
                     .into_iter()
                     .map(OsString::from)
+            )?,
+            Options::Generate { .. }
+        ));
+        assert!(matches!(
+            Options::parse(
+                [
+                    "--input",
+                    super::super::ring::INPUT_PATH,
+                    "--output",
+                    super::super::ring::OUTPUT_PATH
+                ]
+                .into_iter()
+                .map(OsString::from)
             )?,
             Options::Generate { .. }
         ));

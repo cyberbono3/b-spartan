@@ -131,6 +131,14 @@ pub(crate) fn header(
         hex(&digest(&source.generation_graph)),
         hex(&digest(&source.verifier_graph))
     )?;
+    dependency_footer(&mut output, source)?;
+    Ok(output)
+}
+
+pub(crate) fn dependency_footer(
+    output: &mut String,
+    source: &Provenance,
+) -> Result<(), GeneratorError> {
     for dependency in &source.dependencies {
         writeln!(
             output,
@@ -144,7 +152,7 @@ pub(crate) fn header(
         output,
         "p3\thttps://github.com/cyberbono3/Plonky3\tf09676cc247dca9ab257314ed89ae9284540a03f"
     )?;
-    Ok(output)
+    Ok(())
 }
 
 #[cfg(test)]

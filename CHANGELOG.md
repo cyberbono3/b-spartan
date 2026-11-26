@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added ring-to-PCS consumer controls and independent transcript replay through the existing
+  maintenance generator. Private controls cover prefix/scalar cases, branch transitions and
+  sampled zero/one challenges. Ring fixture installation, verifier-only ring acceptance,
+  full protocol composition and runtime profile admission remain pending.
+  [#41](https://github.com/cyberbono3/b-spartan/pull/41)
+
 - Added checked ordinary Spartan outer/inner sumchecks with shared-transcript stage ordering,
   typed claim validation and current resource limits. Verification returns the unresolved
   witness claim for later ring/PCS composition; application admission remains closed.

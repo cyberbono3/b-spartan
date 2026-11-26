@@ -12,6 +12,8 @@ mod manifest;
 mod model;
 mod oracle;
 mod provenance;
+mod ring;
+mod ring_trace;
 mod runner;
 mod view;
 
