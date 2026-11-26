@@ -290,9 +290,28 @@ reserves it. Charge that reservation once through the same budget, reject excess
 use, and report actual output storage to `encode_into`. Errors abort the attempt; no allowance is
 refunded. The cumulative budget is distinct from current live/retained limits and process RSS.
 
+Length and encoding now take `&TranscriptAllocation` instead of `&Transcript`; this is a source
+API change for both `OpeningProof::{encoded_len,encode_into}` and their `component` counterparts.
+Capture `let allocation = transcript.allocation_snapshot()` from the actual completed operation
+before dropping its transcript. Call `component::encoded_len(&proof, &request, &allocation, budget)`
+and `component::encode_into(&proof, &request, &allocation, writer)` with that retained accounting.
+The enclosing proof owner retains the expected claim and this small immutable snapshot along with
+its messages. Encoding requires no challenger clone, cached engine, replay or fresh placeholder.
+Decode, Verify and Open continue using their actual live transcript.
+
+The snapshot preserves pending input and high-water history exactly. Length and Encode still
+check actual/projected buffer bounds, trusted geometry, frame/draw limits, work and live overlap
+under the current `OpeningRequest`. Historical bounds remain conservative charges even after
+the original engine is dropped; they are not current policy or evidence that limits may be
+weakened. Repeated encoding revalidates current context and capacities and leaves proof data
+unchanged. An enclosing attempt shares its remaining budget throughout; a separate permitted
+encoding call may have a new budget. Primitive failure remains latched, and every failure ends
+the attempted operation. This API change alters no proof bytes, transcript grammar or admission.
+
 Caller memory includes input/output backing capacity, point storage, outer buffers and other
-live PCS objects. Exclude only the proof/state/scratch and transcript automatically counted by
-the current call. Retained bytes are a subset of live bytes. For another opaque object the
+live PCS objects. Exclude only the proof/state/scratch and live or captured transcript bound
+automatically counted by the current call. Include retained snapshot metadata with its owning
+outer proof's storage. Retained bytes are a subset of live bytes. For another opaque object the
 caller may conservatively use its previously enforced retained ceiling, keeping that ceiling
 across failed calls until a successful checked transition or release. A requested tighter cap
 is not evidence that old capacity shrank. In particular, a second decode counts the first proof,

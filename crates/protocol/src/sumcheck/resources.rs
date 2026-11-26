@@ -68,6 +68,18 @@ pub(super) fn limit(
     Ok(())
 }
 
+pub(super) fn input_storage(
+    request: &SpartanRequest<'_>,
+) -> Result<u128, SpartanError> {
+    let statement = request.statement;
+    Ok(statement.circuit().storage_bytes()? as u128
+        + statement.public_bits().len() as u128
+        + statement.batch_identity().as_bytes().len() as u128
+        + size_of::<SpartanRequest<'_>>() as u128
+        + size_of::<super::SpartanLimits>() as u128
+        + size_of::<crate::r1cs::Statement<'_>>() as u128)
+}
+
 pub(super) fn prepare(
     request: &SpartanRequest<'_>,
     operation: Operation,
@@ -110,12 +122,7 @@ pub(super) fn prepare(
         SpartanQuantity::TranscriptBytes,
     )?;
     let statement = request.statement;
-    let inputs = statement.circuit().storage_bytes()? as u128
-        + statement.public_bits().len() as u128
-        + statement.batch_identity().as_bytes().len() as u128
-        + size_of::<SpartanRequest<'_>>() as u128
-        + size_of::<super::SpartanLimits>() as u128
-        + size_of::<crate::r1cs::Statement<'_>>() as u128;
+    let inputs = input_storage(request)?;
     limit(
         size(inputs + memory.live_bytes as u128 + costs.live + engine as u128)?,
         request.limits.max_peak_bytes,

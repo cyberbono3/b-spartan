@@ -77,7 +77,16 @@ pub fn verify_reduction(
         wire: ry.as_slice(),
     };
     check_inner(request, point, rho, proof.witness, inner_terminal)?;
-    outgoing(rt, &ry.as_slice()[1..], proof.witness)
+    let claim = outgoing(rt, &ry.as_slice()[1..], proof.witness)?;
+    #[cfg(test)]
+    let claim = WitnessClaim {
+        stages: Some(super::types::StagePoints {
+            outer: r,
+            inner: ry,
+        }),
+        ..claim
+    };
+    Ok(claim)
 }
 
 #[cfg(feature = "prover")]
@@ -259,7 +268,12 @@ fn outgoing(
     let mut point = buffer(count)?;
     point.extend_from_slice(batch);
     point.extend_from_slice(half);
-    Ok(WitnessClaim { point, value })
+    Ok(WitnessClaim {
+        point,
+        value,
+        #[cfg(test)]
+        stages: None,
+    })
 }
 
 #[cfg(test)]

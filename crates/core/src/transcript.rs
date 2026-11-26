@@ -24,6 +24,34 @@ struct BufferAccounting {
     high_water_bytes: usize,
 }
 
+/// Immutable buffer accounting captured from an actual transcript without its engine.
+#[derive(Clone, Copy)]
+pub struct TranscriptAllocation {
+    pending_bytes: Option<usize>,
+    high_water_bytes: usize,
+}
+
+impl TranscriptAllocation {
+    #[expect(
+        clippy::missing_errors_doc,
+        reason = "Error contracts are in crates/core/README.md per the comment policy."
+    )]
+    pub fn allocation_bound(
+        &self,
+        additional_observation_bytes: usize,
+    ) -> Result<usize, TranscriptError> {
+        self.pending_bytes
+            .and_then(|pending| {
+                pending.checked_add(additional_observation_bytes)
+            })
+            .map(|pending| pending.max(self.high_water_bytes).max(32))
+            .and_then(|high_water| high_water.checked_mul(3))
+            .and_then(|input_peak| input_peak.checked_add(32))
+            .filter(|bound| isize::try_from(*bound).is_ok())
+            .ok_or(TranscriptError::AccountingOverflow)
+    }
+}
+
 struct BorrowedChallenger<'a> {
     transcript: &'a mut Transcript,
 }
@@ -200,16 +228,16 @@ impl Transcript {
         &self,
         additional_observation_bytes: usize,
     ) -> Result<usize, TranscriptError> {
-        self.buffers
-            .pending_bytes
-            .and_then(|pending| {
-                pending.checked_add(additional_observation_bytes)
-            })
-            .map(|pending| pending.max(self.buffers.high_water_bytes).max(32))
-            .and_then(|high_water| high_water.checked_mul(3))
-            .and_then(|input_peak| input_peak.checked_add(32))
-            .filter(|bound| isize::try_from(*bound).is_ok())
-            .ok_or(TranscriptError::AccountingOverflow)
+        self.allocation_snapshot()
+            .allocation_bound(additional_observation_bytes)
+    }
+
+    #[must_use]
+    pub const fn allocation_snapshot(&self) -> TranscriptAllocation {
+        TranscriptAllocation {
+            pending_bytes: self.buffers.pending_bytes,
+            high_water_bytes: self.buffers.high_water_bytes,
+        }
     }
 
     #[expect(
@@ -509,6 +537,70 @@ mod challenger_tests {
         ] {
             assert_eq!(BorrowedChallenger::supports_pow_bits(bits), expected);
         }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod allocation_tests {
+    use p3_challenger::{CanObserve, CanSample};
+    use p3_field::PrimeCharacteristicRing;
+
+    use super::{Transcript, TranscriptError};
+    use crate::BinaryField128;
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    fn check_live_equivalence(transcript: &Transcript) -> TestResult {
+        let allocation = transcript.allocation_snapshot();
+        for additional in [0, 1, 32, 8192] {
+            assert_eq!(
+                allocation.allocation_bound(additional)?,
+                transcript.allocation_bound(additional)?,
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn completed_snapshot_keeps_pending_and_high_water_after_drop() -> TestResult
+    {
+        let mut transcript = Transcript::fresh();
+        check_live_equivalence(&transcript)?;
+        assert_eq!(transcript.allocation_snapshot().allocation_bound(0)?, 224);
+        for _ in 0..128 {
+            transcript.observe(BinaryField128::ONE);
+        }
+        check_live_equivalence(&transcript)?;
+        let pending = transcript.allocation_snapshot();
+        let _challenge = CanSample::<BinaryField128>::sample(&mut transcript);
+        check_live_equivalence(&transcript)?;
+        let completed = transcript.allocation_snapshot();
+        drop(transcript);
+        assert_eq!(pending.allocation_bound(0)?, 6368);
+        assert_eq!(completed.allocation_bound(0)?, 6368);
+        assert_eq!(pending.allocation_bound(8192)?, 30944);
+        assert_eq!(completed.allocation_bound(8192)?, 24704);
+        Ok(())
+    }
+
+    #[test]
+    fn snapshot_preserves_overflow_and_does_not_change_prior_capture()
+    -> TestResult {
+        let mut transcript = Transcript::fresh();
+        let valid = transcript.allocation_snapshot();
+        transcript.buffers.record_observation(usize::MAX);
+        let poisoned = transcript.allocation_snapshot();
+        drop(transcript);
+        assert_eq!(valid.allocation_bound(0)?, 224);
+        assert!(matches!(
+            valid.allocation_bound(usize::MAX),
+            Err(TranscriptError::AccountingOverflow)
+        ));
+        assert!(matches!(
+            poisoned.allocation_bound(0),
+            Err(TranscriptError::AccountingOverflow)
+        ));
         Ok(())
     }
 }

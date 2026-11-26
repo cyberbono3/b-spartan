@@ -1,5 +1,7 @@
 use b_spartan_core::{BinaryField128, TranscriptFrameLimits};
 use b_spartan_pcs::CallerMemory;
+#[cfg(test)]
+use p3_multilinear_util::point::Point;
 use p3_sumcheck::generic_degree::GenericDegreeProof;
 
 use crate::r1cs::{FrontendLimits, Statement};
@@ -46,6 +48,29 @@ pub struct SpartanProof {
 pub struct WitnessClaim {
     pub(super) point: Vec<BinaryField128>,
     pub(super) value: BinaryField128,
+    #[cfg(test)]
+    pub(super) stages: Option<StagePoints>,
+}
+
+#[cfg(test)]
+pub(crate) struct StagePoints {
+    pub(super) outer: Point<BinaryField128>,
+    pub(super) inner: Point<BinaryField128>,
+}
+
+#[cfg(test)]
+impl StagePoints {
+    pub(crate) fn outer(&self) -> &[BinaryField128] {
+        self.outer.as_slice()
+    }
+
+    pub(crate) fn inner(&self) -> &[BinaryField128] {
+        self.inner.as_slice()
+    }
+
+    pub(super) fn storage_bound(&self) -> Result<usize, SpartanError> {
+        size(32 * (self.outer().len() as u128 + self.inner().len() as u128))
+    }
 }
 
 impl WitnessClaim {
@@ -55,6 +80,11 @@ impl WitnessClaim {
 
     pub const fn value(&self) -> BinaryField128 {
         self.value
+    }
+
+    #[cfg(test)]
+    pub(crate) const fn component_stages(&self) -> Option<&StagePoints> {
+        self.stages.as_ref()
     }
 }
 

@@ -36,6 +36,7 @@ pub(crate) fn run(
     match Options::parse(arguments)? {
         Options::Help => std::io::stderr().write_all(b"b1_fixturegen --input .codex/reports/b1-finalization/fixture-inputs/pcs-opening-v1/generation.tsv --output .codex/reports/b1-finalization/fixture-candidates/pcs-opening-v1\n").map_err(|source| GeneratorError::Io { path: "stderr".into(), source }),
         Options::Generate { input, output } if input == Path::new(super::ring::INPUT_PATH) => super::ring::generate(&input, &output),
+        Options::Generate { input, output } if input == Path::new(super::pr5::INPUT_PATH) => super::pr5::replay(&input, &output),
         Options::Generate { input, output } => generate(&input, &output),
     }
 }
@@ -318,7 +319,12 @@ fn encode(
     budget: &mut CodecBudget,
     limits: &CaseLimits,
 ) -> Result<Vec<u8>, GeneratorError> {
-    let length = component::encoded_len(proof, request, transcript, budget)?;
+    let length = component::encoded_len(
+        proof,
+        request,
+        &transcript.allocation_snapshot(),
+        budget,
+    )?;
     let mut bytes = budget.allocate::<u8>(
         u64::try_from(length).map_err(|_| GeneratorError::Overflow)?,
         input::FILE_CAP as u64,
@@ -337,7 +343,12 @@ fn encode(
         request.caller_memory.live_bytes - METADATA_CEILING + bytes.capacity(),
     )?;
     let mut writer = CodecWriter::new(&mut bytes, budget);
-    component::encode_into(proof, request, transcript, &mut writer)?;
+    component::encode_into(
+        proof,
+        request,
+        &transcript.allocation_snapshot(),
+        &mut writer,
+    )?;
     writer.finish()?;
     Ok(bytes)
 }

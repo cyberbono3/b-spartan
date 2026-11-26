@@ -58,7 +58,7 @@ fn real_scalar_openings_roundtrip_and_preserve_transcript_continuation()
         component::encode_into(
             &proof,
             &request,
-            &prover_transcript,
+            &prover_transcript.allocation_snapshot(),
             &mut writer,
         )?;
         writer.finish()?;

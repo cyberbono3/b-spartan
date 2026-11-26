@@ -57,6 +57,7 @@ fn allowed_pair(input: &Path, output: &Path) -> bool {
     [
         (INPUT_PATH, OUTPUT_PATH),
         (super::ring::INPUT_PATH, super::ring::OUTPUT_PATH),
+        (super::pr5::INPUT_PATH, super::pr5::OUTPUT_PATH),
     ]
     .into_iter()
     .any(|(accepted_input, accepted_output)| {

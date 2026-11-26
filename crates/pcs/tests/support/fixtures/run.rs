@@ -198,8 +198,12 @@ fn execute(case: &Case, bytes: &[u8], offsets: Option<&[u8]>) -> TestResult {
     let proof = component::decode_from(&mut reader, &request, &transcript)?;
     reader.finish()?;
     if case.expected == Expected::Accept {
-        let length =
-            component::encoded_len(&proof, &request, &transcript, &mut budget)?;
+        let length = component::encoded_len(
+            &proof,
+            &request,
+            &transcript.allocation_snapshot(),
+            &mut budget,
+        )?;
         assert_eq!(length, bytes.len(), "{}", case.id);
         let mut output = budget
             .allocate::<u8>(u64::try_from(length)?, u64::try_from(length)?)?;
@@ -214,7 +218,12 @@ fn execute(case: &Case, bytes: &[u8], offsets: Option<&[u8]>) -> TestResult {
         }
         output.resize(length, 0);
         let mut writer = CodecWriter::new(&mut output, &mut budget);
-        component::encode_into(&proof, &request, &transcript, &mut writer)?;
+        component::encode_into(
+            &proof,
+            &request,
+            &transcript.allocation_snapshot(),
+            &mut writer,
+        )?;
         writer.finish()?;
         assert_eq!(output, bytes, "{}", case.id);
     }

@@ -268,7 +268,11 @@ impl Case {
         let mut request = proven.request(&context, &self.limits)?;
         request.caller_memory = memory;
         let mut budget = budget()?;
-        let length = opening.encoded_len(&request, transcript, &mut budget)?;
+        let length = opening.encoded_len(
+            &request,
+            &transcript.allocation_snapshot(),
+            &mut budget,
+        )?;
         let count = u64::try_from(length)?;
         let mut output = budget.allocate::<u8>(count, count)?;
         assert!(
@@ -277,7 +281,12 @@ impl Case {
         );
         output.resize(length, 0);
         request.caller_memory = super::with_storage(memory, output.capacity())?;
-        opening.encode_into(&request, transcript, &mut output, &mut budget)?;
+        opening.encode_into(
+            &request,
+            &transcript.allocation_snapshot(),
+            &mut output,
+            &mut budget,
+        )?;
         Ok(output)
     }
 

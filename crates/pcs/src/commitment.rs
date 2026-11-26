@@ -275,7 +275,7 @@ impl CommitmentState<'_> {
         let transcript = TranscriptResources::new(
             request.profile,
             &geometry,
-            transcript,
+            &transcript.allocation_snapshot(),
             request.limits,
         )?;
         let tree_work = tree_work(self.retained.context);

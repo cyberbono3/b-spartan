@@ -11,6 +11,7 @@ mod limits;
 mod manifest;
 mod model;
 mod oracle;
+mod pr5;
 mod provenance;
 mod ring;
 mod ring_trace;

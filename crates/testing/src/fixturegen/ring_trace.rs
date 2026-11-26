@@ -12,6 +12,10 @@ use super::{
 
 mod grammar;
 
+#[cfg(test)]
+pub(crate) use grammar::bind_public_context;
+pub(crate) use grammar::{generic_seed, observe_seed, public_context_payload};
+
 pub(crate) struct TraceRequest<'a> {
     pub(crate) case: Case,
     pub(crate) shape: &'a PackedShape,
@@ -113,12 +117,31 @@ struct RingReplay {
     events: [Boundary; 3],
 }
 
+struct RingBody {
+    point: Vec<[u8; 16]>,
+    events: [Boundary; 3],
+}
+
 fn replay_ring(
     request: &TraceRequest<'_>,
     prefix: &Prefix<'_>,
 ) -> Result<RingReplay, GeneratorError> {
     let mut reference = ReferenceChallenger::new(65_536)?;
-    let mut fields = 4 + grammar::bind_context(request, &mut reference)?;
+    let fields = 4 + grammar::bind_context(request, &mut reference)?;
+    let body = replay_ring_body(request, prefix, &mut reference, fields)?;
+    Ok(RingReplay {
+        reference,
+        point: body.point,
+        events: body.events,
+    })
+}
+
+fn replay_ring_body(
+    request: &TraceRequest<'_>,
+    prefix: &Prefix<'_>,
+    reference: &mut ReferenceChallenger,
+    mut fields: usize,
+) -> Result<RingBody, GeneratorError> {
     let entry = Boundary {
         stage: BoundaryStage::RingEntry,
         offset: 4,
@@ -126,7 +149,7 @@ fn replay_ring(
         draws: 0,
     };
     fields += grammar::observe_seed(
-        &mut reference,
+        reference,
         &grammar::ring_seed(request.point.len())?,
     )?;
     for coordinate in request.point {
@@ -145,10 +168,8 @@ fn replay_ring(
     }
     let rounds = prefix.rounds.len() / 32;
     if rounds != 0 {
-        fields += grammar::observe_seed(
-            &mut reference,
-            &grammar::sumcheck_seed(rounds)?,
-        )?;
+        fields +=
+            grammar::observe_seed(reference, &grammar::sumcheck_seed(rounds)?)?;
     }
     let mut point = Vec::new();
     point.try_reserve_exact(request.case.variables() as usize)?;
@@ -165,8 +186,7 @@ fn replay_ring(
         observed_fields: fields,
         draws: 7 + rounds,
     };
-    Ok(RingReplay {
-        reference,
+    Ok(RingBody {
         point,
         events: [entry, tensor, handoff],
     })
@@ -179,6 +199,39 @@ pub(crate) fn replay(
 ) -> Result<Trace, GeneratorError> {
     let prefix = Prefix::new(request)?;
     let mut ring = replay_ring(request, &prefix)?;
+    finish_replay(
+        request,
+        &prefix,
+        RingBody {
+            point: ring.point,
+            events: ring.events,
+        },
+        &mut ring.reference,
+        map,
+        arithmetic,
+    )
+}
+
+pub(crate) fn replay_with_reference(
+    request: &TraceRequest<'_>,
+    reference: &mut ReferenceChallenger,
+    map: &FieldMap,
+    arithmetic: &mut Arithmetic,
+) -> Result<Trace, GeneratorError> {
+    let prefix = Prefix::new(request)?;
+    let fields = grammar::bind_entry(request, reference)?;
+    let ring = replay_ring_body(request, &prefix, reference, fields)?;
+    finish_replay(request, &prefix, ring, reference, map, arithmetic)
+}
+
+fn finish_replay(
+    request: &TraceRequest<'_>,
+    prefix: &Prefix<'_>,
+    ring: RingBody,
+    reference: &mut ReferenceChallenger,
+    map: &FieldMap,
+    arithmetic: &mut Arithmetic,
+) -> Result<Trace, GeneratorError> {
     let context = Context {
         geometry: request.geometry,
         root: request.root,
@@ -192,12 +245,8 @@ pub(crate) fn replay(
         view: &view,
         terminal_check: true,
     };
-    let result = view::replay_with_reference(
-        &continuation,
-        &mut ring.reference,
-        map,
-        arithmetic,
-    )?;
+    let result =
+        view::replay_with_reference(&continuation, reference, map, arithmetic)?;
     let [entry, tensor, handoff] = ring.events;
     let terminal = Boundary {
         stage: BoundaryStage::PcsTerminal,
@@ -207,7 +256,7 @@ pub(crate) fn replay(
     };
     let mut checkpoints = [[0; 16]; 4];
     for checkpoint in &mut checkpoints {
-        *checkpoint = ring.reference.sample()?;
+        *checkpoint = reference.sample()?;
     }
     Ok(Trace {
         point: ring.point,

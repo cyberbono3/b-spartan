@@ -1,6 +1,6 @@
 use b_spartan_core::{
     BinaryField128, CodecBudget, CodecReader, CodecResource, CodecWriter,
-    PackedClaim, Transcript,
+    PackedClaim, Transcript, TranscriptAllocation,
 };
 use p3_sumcheck::SumcheckData;
 use p3_sumcheck::ring_switch::bits::{BitRingSwitchProof, BitTensor};
@@ -22,14 +22,14 @@ impl RingOpening {
     pub fn encoded_len(
         &self,
         request: &RingRequest<'_>,
-        transcript: &Transcript,
+        allocation: &TranscriptAllocation,
         budget: &mut CodecBudget,
     ) -> Result<usize, RingCodecError> {
         budget.charge(CodecResource::Work, 0)?;
         let costs = validate_opening(self, request)?;
         let storage = self.storage(&costs)?;
         let retained = size(storage as u128 + self.pcs_ceiling as u128)?;
-        check_current_memory(request, transcript, retained, 0)?;
+        check_current_memory(request, allocation, retained, 0)?;
         let claim = PackedClaim::new(
             self.outgoing.as_view(),
             self.value,
@@ -40,13 +40,13 @@ impl RingOpening {
         let suffix = b_spartan_pcs::component::encoded_len(
             &self.pcs,
             &pcs_request,
-            transcript,
+            allocation,
             budget,
         )?;
         let length = size(costs.prefix_span() as u128 + suffix as u128)?;
         check_current_memory(
             request,
-            transcript,
+            allocation,
             retained,
             size(2 * length as u128)?,
         )?;
@@ -61,7 +61,7 @@ impl RingOpening {
     pub fn encode_into(
         &self,
         request: &RingRequest<'_>,
-        transcript: &Transcript,
+        allocation: &TranscriptAllocation,
         output: &mut [u8],
         budget: &mut CodecBudget,
     ) -> Result<(), RingCodecError> {
@@ -74,7 +74,7 @@ impl RingOpening {
         let storage = self.storage(&costs)?;
         check_current_memory(
             request,
-            transcript,
+            allocation,
             size(storage as u128 + self.pcs_ceiling as u128)?,
             0,
         )?;
@@ -90,7 +90,7 @@ impl RingOpening {
         b_spartan_pcs::component::encode_into(
             &self.pcs,
             &pcs_request,
-            transcript,
+            allocation,
             &mut writer,
         )?;
         writer.finish()?;
@@ -123,7 +123,7 @@ pub fn decode_and_verify(
     )?;
     check_current_memory(
         request,
-        transcript,
+        &transcript.allocation_snapshot(),
         size(4096 + 64 * request.rounds() as u128)?,
         0,
     )?;
@@ -135,7 +135,7 @@ pub fn decode_and_verify(
     let storage = size(storage as u128 + costs.outgoing_bytes as u128)?;
     check_current_memory(
         request,
-        transcript,
+        &transcript.allocation_snapshot(),
         size(
             storage as u128
                 + request.limits.pcs.commitment.max_retained_bytes as u128,

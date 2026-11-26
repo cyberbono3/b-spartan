@@ -329,3 +329,69 @@ fn overflowing_sizes_reject_before_allocation_or_equality_entry() -> TestResult
     ));
     Ok(())
 }
+
+#[test]
+fn tightened_frontend_identity_limit_preserves_budget_and_recovers()
+-> TestResult {
+    use crate::r1cs::{FrontendError, FrontendQuantity};
+
+    let circuit = circuit()?;
+    let statement = statement(&circuit)?;
+    let proof = proof();
+    let mut limits = limits();
+    proof.validate(&request(&statement, &limits))?;
+    let operation = Operation::Verify {
+        proof_bytes: proof.storage()?,
+    };
+    let actual = statement.batch_identity().as_bytes().len();
+    let below = actual.checked_sub(1).ok_or("empty batch identity")?;
+    let permitted = limits.frontend.max_batch_identity_bytes;
+    let remaining = |shared: &mut CodecBudget, resource| -> TestResult<usize> {
+        let Err(CodecError::ResourceLimit {
+            resource: reported,
+            requested: usize::MAX,
+            remaining,
+        }) = shared.charge(resource, usize::MAX)
+        else {
+            return Err("missing expected budget probe failure".into());
+        };
+        assert_eq!(reported, resource);
+        Ok(remaining)
+    };
+    for resource in [
+        CodecResource::Bytes,
+        CodecResource::Allocation,
+        CodecResource::Work,
+    ] {
+        for recover in [false, true] {
+            let mut observed = transcript()?;
+            let mut baseline = transcript()?;
+            let mut shared = budget();
+            let mut control = budget();
+            limits.frontend.max_batch_identity_bytes = below;
+            assert!(matches!(
+                prepare(&request(&statement, &limits), operation, &observed, &mut shared),
+                Err(SpartanError::Frontend(FrontendError::Limit {
+                    quantity: FrontendQuantity::BatchIdentityBytes,
+                    actual: reported,
+                    limit,
+                })) if reported == actual && limit == below
+            ));
+            assert_eq!(
+                CanSample::<F>::sample(&mut observed),
+                CanSample::<F>::sample(&mut baseline)
+            );
+            if recover {
+                limits.frontend.max_batch_identity_bytes = permitted;
+                let request = request(&statement, &limits);
+                prepare(&request, operation, &observed, &mut shared)?;
+                prepare(&request, operation, &baseline, &mut control)?;
+            }
+            assert_eq!(
+                remaining(&mut shared, resource)?,
+                remaining(&mut control, resource)?
+            );
+        }
+    }
+    Ok(())
+}

@@ -295,8 +295,9 @@ not additional wire echoes. This component grammar is not a full-protocol byte f
 
 `encoded_len` checks prospective capacity for the complete envelope. Allocate the output
 through the same budget and include its full backing capacity in caller memory before
-`encode_into`. Encoding uses the current post-prove or post-verify transcript read-only and
-does not replay or verify. Both methods recheck current context and caps. The caller must
+`encode_into`. Encoding takes a core `TranscriptAllocation` captured from the actual completed proving or
+verification transcript. It retains no challenger and does not replay or verify. Both methods
+recheck current context and caps, including the same historical buffer and projected bounds. The caller must
 report original backing capacities for borrowed subslices, unrelated live proofs and scratch;
 retained memory cannot exceed live memory. During commit, include any live transcript in
 caller memory. During `bind_context`, include every separately held commitment, packing or
@@ -323,8 +324,8 @@ paths; implementation logic stays in `src/`. The ownership doctest is included o
 exceptions to the inline unit-test convention in
 [RUST-RULES.md](../../.agents/skills/RUST-RULES.md#structure). Ring opening tests and the ownership
 doctest require `prover`; framing, resource and wire tests also run without it. Sumcheck
-algebra tests require `prover`; driver, resource and table suites retain their existing
-per-test and helper gates. Independent sumcheck consumer tests remain in
+algebra tests require `prover`; driver, resource, wire and table suites retain their
+existing per-test and helper gates. Independent sumcheck consumer tests remain in
 `crates/testing/tests/pr3_sumcheck.rs`.
 
 Run both feature lanes and the ownership doctest from the workspace root:
@@ -334,3 +335,39 @@ cargo test -p b-spartan --no-default-features --locked
 cargo test -p b-spartan --no-default-features --features prover --locked
 cargo test -p b-spartan --no-default-features --features prover --doc --locked
 ```
+
+## Private PR5 envelope controls
+
+The prover-enabled unit-test module `testing/envelope.rs` composes the existing Spartan,
+ring and PCS components for provisional byte-contract controls. The owner-local Spartan
+codec is compiled only for unit tests. There is no exported aggregate proof or facade API.
+
+The component prefix contains little-endian revision 1 and zero flags, the circuit digest,
+the existing canonical statement binding, the original root, and Spartan messages. The
+Spartan span is `16*(6 + 3*outer_rounds + 2*d_y)` bytes: outer initial sum and cubic rounds,
+terminal triple, inner initial sum and quadratic rounds, then witness evaluation. Typed
+round widths/counts and zero grinding are checked. The final suffix is the unchanged ring
+codec; its nested PCS decoder owns exact query/path consumption and final EOF.
+
+The `protocol/pr5-component/context` frame binds the prefix through the statement binding.
+The existing ring context frame then binds profile, layout, basis, dimensions, geometry and
+the original root before tau. Existing stage drivers continue once on that same transcript.
+The two frames together supply the complete component context; proof bytes do not replace
+driver observations. Expected context determines every prefix span, including embedded
+statement lengths. Echoes are compared before semantic replay.
+
+Synthetic zero-matrix controls use actual P3 generic-degree drivers and retain their same-run
+points. An independent bit MLE supplies the witness evaluation before real ring/PCS opening.
+These controls establish component behavior only. The aggregate owns the immutable allocation snapshot captured when its actual protocol
+transcript completes. Encoding can run after that transcript is dropped, with all former
+resource checks, current limits and shared budgets preserved. Test-only stage metadata moves
+the actual P3 outer/inner points into the claim for independent checkpoint comparisons;
+normal library builds retain no such diagnostic points.
+
+Explicit maintenance capture and the testing fixture generator supply independent context,
+Spartan, ring and native continuation checks using the existing reference challenger and
+field/native oracle. Captures use create-new files under an explicitly selected ignored
+evidence directory; ordinary tests generate no capture files. The four final diagnostic
+samples are outside the protocol schedule. Default verifier-only replay, coordinated large
+protocol vectors, workspace lifetime cases and full facade integration remain pending. This component grammar supplies no B3 freeze, runtime-profile approval or
+composed-protocol/security acceptance.
