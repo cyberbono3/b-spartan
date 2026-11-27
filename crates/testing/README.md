@@ -67,6 +67,46 @@ Each accepts the canonical decoded proof before separately testing query associa
 row relation and the residual identity. They reuse the canonical owner implementation and its
 replay helpers; their scope remains distinct from the public verifier fixture suite.
 
+The resource controls in `tests/pcs/large.rs` call the actual PCS dependency's
+`component::{commit,open,verify}` APIs. They use the full selected 160-query schedule;
+the existing private source inclusion is not their execution path. Each ignored case
+commits a deterministic dense full-field table before deriving its point, checks its value
+with an independent MSB-order MLE oracle, and requires one accepted proof followed by
+rejections for wrong expected root, point and value. The oracle independently establishes
+that the changed-point claim is false. These PCS controls leave joint protocol traces
+and technical acceptance separate.
+
+| Exact top-level test name | Minimum host RAM | RSS limit | Deadline |
+| --- | ---: | ---: | ---: |
+| `slow_pcs_n20` | 16 GiB | 8 GiB | 4 hours (14400 seconds) |
+| `slow_pcs_n22` | 16 GiB | 8 GiB | 4 hours (14400 seconds) |
+| `slow_pcs_n24` | 16 GiB | 8 GiB | 4 hours (14400 seconds) |
+| `slow_pcs_n25` | 32 GiB | 12 GiB | 8 hours (28800 seconds) |
+| `slow_pcs_n28` | 96 GiB | 64 GiB | 72 hours (259200 seconds) |
+
+Run these through a reviewed bounded launcher against the release `integration` executable
+built with testing's own `prover` feature. The launcher must measure host RAM, monitor the
+test process group's RSS, enforce its deadline, stop the group on cancellation or limit
+failure, and record the exact executable identity and outcome. It selects one exact test
+with `--ignored --exact --test-threads=1` and supplies this metadata:
+
+```text
+B_SPARTAN_PCS_RESOURCE_RUNNER=<host_bytes>:<rss_limit_bytes>:<timeout_seconds>
+```
+
+This is a trusted launcher contract. Setting the variable alone does not install monitoring
+or qualify a run. Missing or incompatible metadata rejects before dense allocation; the
+test retains its own checked geometry, native memory and cumulative-work budgets. A sampled
+RSS guard may overshoot between observations, so acceptance also requires final measured
+peak RSS and elapsed time within their limits, successful exit and exactly one passed test.
+RSS does not measure allocation counts or retained-buffer reuse.
+
+Run dimensions 20 and 22 serially as calibration before attempting dimension 24; do not
+overlap these jobs with builds or other resource runs. Dimensions 25 and 28 require eligible
+hosts and cannot run on a 16 GiB machine. Use a host with at least 96 GiB, preferably 128 GiB,
+for dimension 28. Merely registering or compiling an ignored case supplies no execution
+evidence.
+
 The prover-gated `b1_fixturegen` binary maintains PCS opening fixtures through the actual PCS
 component API. Its only generation options are `--input PATH --output PATH`; `--help` is a
 standalone alternative. It accepts the reviewed strict TSV inventory at
