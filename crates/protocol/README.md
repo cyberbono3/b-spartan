@@ -343,6 +343,13 @@ algebra tests require `prover`; driver, resource, wire and table suites retain t
 existing per-test and helper gates. Independent sumcheck consumer tests remain in
 `crates/testing/tests/pr3_sumcheck.rs`.
 
+The prover-only `testing/ring_switch/encoding_recovery.rs` controls begin with accepted direct
+and small-recursive native openings. They check unchanged output before writing, preserved
+prefixes after nested PCS rejection or budget exhaustion, and incomplete fixed output.
+Recovery still charges the full allocation after its logical length shrinks, enforces current
+retained limits, and preserves the proof and failed-budget latch. These are component controls;
+full facade and workspace lifetime acceptance remain pending.
+
 Run both feature lanes and the ownership doctest from the workspace root:
 
 ```sh

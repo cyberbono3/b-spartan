@@ -1413,3 +1413,6 @@ fn wrong_point_and_packed_lengths_reject_before_budget_or_scratch_use()
 
 #[path = "qualification.rs"]
 mod qualification;
+
+#[path = "encoding_recovery.rs"]
+mod encoding_recovery;
