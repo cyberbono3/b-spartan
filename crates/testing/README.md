@@ -33,6 +33,27 @@ cargo test -p b-spartan-tests --no-default-features --features prover --locked
 cargo test -p b-spartan-tests --no-default-features --features prover --locked --doc
 ```
 
+To select the relocated private PCS controls explicitly, run:
+
+```sh
+cargo +1.98.1 test -p b-spartan-tests --no-default-features --features prover --locked --test integration
+cargo +1.98.1 test -p b-spartan-tests --no-default-features --features prover --locked --doc
+```
+
+PCS `--lib` does not run these relocated controls. Retain separate actual-dependency lanes:
+
+```sh
+cargo +1.98.1 test -p b-spartan-pcs --no-default-features --locked \
+    --test contracts --test negative --test verifier_fixtures
+cargo +1.98.1 test -p b-spartan-pcs --no-default-features --features prover --locked --test opening
+```
+
+For acceptance, map each obligation to its command, target, features, case IDs and expected
+counts. Distinguish actual-dependency tests, relocated private controls, doctests and compile
+checks; record executed counts, including cases inside loops. Missing independent verifier
+targets and unresolved API-isolation checks remain pending. Other passing lanes do not replace
+them. Required large-resource execution remains separate from routine component tests.
+
 The target includes the canonical PCS component source files as private modules,
 then loads test bodies from `tests/pcs/`. This preserves private state assertions without
 public native accessors, a test bypass feature, or copied implementation files. These are
@@ -67,6 +88,20 @@ Each accepts the canonical decoded proof before separately testing query associa
 row relation and the residual identity. They reuse the canonical owner implementation and its
 replay helpers; their scope remains distinct from the public verifier fixture suite.
 
+Large-resource acceptance requires a separately qualified runner; these prerequisites do not
+establish that the required large-test targets or runner are present in this checkout. Qualify
+OS, architecture, endianness/native layout, toolchain and monitor as well as measured RAM.
+The existing local measurement launcher uses macOS `sysctl hw.memsize`, BSD `time -l`, final
+maximum RSS in bytes and sampled `ps` RSS in KiB; it is not distributed in this repository.
+Another OS requires a separately qualified launcher. Check bounded success, nonzero failure,
+timeout, cancellation and memory-limit controls, measurement units, process-group cleanup,
+final peak/time checks and exact test selection. Record source, launcher, executable and tool
+identities with the results. A different host/platform or changed monitor requires serial
+dimension-20/22 calibration there before larger cases, once those targets exist. Resource
+metadata alone does not install monitoring. Sampled RSS guards can overshoot between samples;
+acceptance also requires final peak RSS and elapsed time within the selected limits. RSS is
+not allocation-event evidence. Preserve the selected query schedule and branch geometry.
+
 The prover-gated `b1_fixturegen` binary maintains PCS opening fixtures through the actual PCS
 component API. Its only generation options are `--input PATH --output PATH`; `--help` is a
 standalone alternative. It accepts the reviewed strict TSV inventory at
@@ -76,6 +111,21 @@ standalone alternative. It accepts the reviewed strict TSV inventory at
 Existing candidates are never overwritten. Generation and installation require review of the
 source identity, finite limits, independent oracle outputs and complete asset hashes.
 
+After preparing and reviewing those maintenance inputs, the exact PCS command is:
+
+```sh
+cargo +1.98.1 run -p b-spartan-tests --no-default-features --features prover --locked \
+    --bin b1_fixturegen -- \
+    --input .codex/reports/b1-finalization/fixture-inputs/pcs-opening-v1/generation.tsv \
+    --output .codex/reports/b1-finalization/fixture-candidates/pcs-opening-v1
+```
+
+The generator requires Rust 1.98.1 on `aarch64-apple-darwin` with a little-endian 64-bit target.
+Keep fixture maintenance on that path unless its provenance/layout contract is separately
+qualified for another platform. Planned large PCS runs generate proofs directly and do not
+require porting the fixture generator. Input inspection and `--help` do not generate or install
+fixtures.
+
 The same binary also accepts the matching `ring-opening-v1` input/output path pair for explicit
 candidate generation: 14 positive controls and 18 targeted negatives in 28 proof assets.
 The positives cover dimensions 0, 1, 8 and 9 in three modes, plus full-field controls at 16
@@ -84,6 +134,16 @@ independently evaluate Boolean and packed claims, and check typed/byte verificat
 canonical roundtrips. No ring corpus is installed or loaded by these tests. Private protocol
 controls separately exercise sampled zero/one challenges and the mandatory PCS opening when
 the ring terminal factor is zero.
+
+Ring maintenance uses its own permitted pair after the required scope and interface reviews;
+the command itself does not authorize restoring the removed corpus or default test targets:
+
+```sh
+cargo +1.98.1 run -p b-spartan-tests --no-default-features --features prover --locked \
+    --bin b1_fixturegen -- \
+    --input .codex/reports/b1-finalization/fixture-inputs/ring-opening-v1/generation.tsv \
+    --output .codex/reports/b1-finalization/fixture-candidates/ring-opening-v1
+```
 
 Ring generation checks roots and evaluations with the existing independent polynomial-field
 and native-encoder oracle. A separate byte challenger reconstructs the ring domain seeds,
