@@ -303,6 +303,21 @@ retained memory cannot exceed live memory. During commit, include any live trans
 caller memory. During `bind_context`, include every separately held commitment, packing or
 proof, using its previously enforced PCS retained ceiling plus known protocol storage.
 
+Retain the incoming Spartan `WitnessClaim` needed to reconstruct the current `RingRequest`.
+`RingOpening`'s outgoing packed point/value describes a different claim and cannot recover
+that incoming point. The original root and completed `TranscriptAllocation` are immutable
+proof facts; current expected context, caller memory, limits and remaining budget still come
+from the caller. Length calculation and nested writers consume that same remaining allowance.
+
+`encode_into` borrows a fixed output slice and leaves proof data unchanged. Ring validation
+and current-memory checks precede writes, but the ring prefix is written before nested PCS
+encoding checks. A later PCS rejection or byte/work exhaustion can therefore leave partial
+bytes, even when the error is a semantic or current-limit rejection. There is no whole-output
+atomicity guarantee. The caller keeps the allocation with unchanged length and capacity and
+must discard partial bytes as a proof. Recheck surviving backing capacity before a later
+permitted operation; truncation does not free it or refund charges. Semantic errors end the
+attempt without necessarily poisoning the budget; actual codec failures remain latched.
+
 Ring operations add their own objects and borrowed transcript to that explicit accounting.
 Opaque PCS objects retain their last successfully enforced ceiling across failed tighter
 calls. To keep the nested PCS phase within ring limits, its configured peak, retained, work
@@ -363,6 +378,13 @@ transcript completes. Encoding can run after that transcript is dropped, with al
 resource checks, current limits and shared budgets preserved. Test-only stage metadata moves
 the actual P3 outer/inner points into the claim for independent checkpoint comparisons;
 normal library builds retain no such diagnostic points.
+
+The private envelope encoder owns its output vector and returns it only on success. Any
+failure after allocation drops that vector, including a failure after prefix writes; no partial
+output is returned or cached. The borrowed envelope remains unchanged and spent allocation/work
+charges remain spent. This owned-output disposition differs from the public ring and PCS slice
+writers and does not specify a future facade encoder. Full facade signatures, external-memory
+accounting and workspace lifetime behavior remain prerequisites to PR6 runtime implementation.
 
 Explicit maintenance capture and the testing fixture generator supply independent context,
 Spartan, ring and native continuation checks using the existing reference challenger and

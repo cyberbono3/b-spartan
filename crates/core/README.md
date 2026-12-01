@@ -248,6 +248,11 @@ Digests use 32 unchanged bytes. Raw byte operations borrow or copy exactly the r
 The field encoding differs from P3 typed big-endian serialization and native memory layouts.
 Offsets and count products use checked arithmetic. A failed write leaves that operation's output
 range unchanged; earlier successful writes remain. Discard partial output after any error.
+The caller still owns the output allocation: dropping a writer neither truncates nor frees it.
+The slice length and backing capacity are unchanged, including when `finish` rejects incomplete
+output. Partial bytes are not a successfully encoded message. Before a later independently
+permitted attempt, account for all surviving backing capacity under current limits; clearing or
+truncating a caller-owned vector does not release that capacity or refund spent budget.
 
 `CodecLimits` has no defaults. Its three `usize` caps are supplied by trusted caller policy:
 

@@ -115,6 +115,12 @@ The lease's destructor keeps the borrow live until state destruction, including 
 explicit use. Mandatory error cleanup still deallocates owned buffers after a limit rejection;
 normal-operation work caps do not prevent this bounded cleanup or cap allocator internals.
 
+`release(current_limits)` accepts neither `CallerMemory` nor a shared `CodecBudget`. Its local
+checks therefore do not account for other live proofs or an enclosing operation's remaining
+work allowance. A composed caller must qualify those charges before selecting explicit release.
+Consuming opening and ordinary drop already provide ownership-safe exits; dropping state does
+not promise input reuse, and cleanup cannot create a fresh allowance to resume a failed attempt.
+
 The scratch lease accounts for all states belonging to that scratch by allowing only one live
 state. The caller owns aggregate accounting across independent workspaces, its tower table and
 other application buffers. PCS limits describe the charged buffers of this component operation;
@@ -289,6 +295,16 @@ calls `finish`, releases the reader borrow, and passes the same remaining budget
 reserves it. Charge that reservation once through the same budget, reject excess capacity before
 use, and report actual output storage to `encode_into`. Errors abort the attempt; no allowance is
 refunded. The cumulative budget is distinct from current live/retained limits and process RSS.
+
+The component writer checks the current request, reported caller buffer, proof shape and
+storage before writing its header. A rejection at those checks leaves this component's output
+untouched, but does not undo earlier enclosing writes or budget charges. Once writing starts,
+byte/work exhaustion or insufficient output can leave a partial component. The borrowed proof
+is unchanged, and the caller retains its output allocation, length and backing capacity. Discard
+partial bytes as a proof; there is no whole-message rollback or erasure guarantee. Count any
+surviving output capacity before the next operation, even if its logical length is cleared.
+Semantic rejection ends the attempt without necessarily latching `CodecBudget`; an actual codec
+budget failure stays latched across subsequent borrowers. Neither kind refunds prior charges.
 
 Length and encoding now take `&TranscriptAllocation` instead of `&Transcript`; this is a source
 API change for both `OpeningProof::{encoded_len,encode_into}` and their `component` counterparts.
