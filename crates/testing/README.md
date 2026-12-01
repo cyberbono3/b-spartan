@@ -88,19 +88,49 @@ Each accepts the canonical decoded proof before separately testing query associa
 row relation and the residual identity. They reuse the canonical owner implementation and its
 replay helpers; their scope remains distinct from the public verifier fixture suite.
 
-Large-resource acceptance requires a separately qualified runner; these prerequisites do not
-establish that the required large-test targets or runner are present in this checkout. Qualify
-OS, architecture, endianness/native layout, toolchain and monitor as well as measured RAM.
+The integration target registers five ignored large-resource cases through the actual PCS
+dependency: `slow_pcs_n20`, `slow_pcs_n22`, `slow_pcs_n24`, `slow_pcs_n25` and `slow_pcs_n28`.
+Each commits before deriving the opening point, checks an independent dense MLE, accepts the
+opening and rejects changed expected root, point and value claims. Four routine tests cover
+the dimension-9 control, oracle ordering, geometry preflight and runner metadata. These are PCS
+component controls; they do not supply continuous application traces or profile approval.
+
+Build and discover the exact large-case inventory before scheduling resource execution:
+
+```sh
+cargo +1.98.1 test -p b-spartan-tests --release --no-default-features \
+    --features prover --locked --test integration slow_pcs_ -- --list
+```
+
+Require all five names in the list. For each scheduled lane, require exactly one executed test
+and its accepted opening plus three rejection controls; a successful zero-test filter fails
+qualification. Record the source, executable, features and discovered/executed counts. Listing
+tests does not execute them or establish resource acceptance.
+
+| Case | Minimum host RAM | Maximum RSS | Deadline |
+| --- | ---: | ---: | ---: |
+| `slow_pcs_n20`, `slow_pcs_n22`, `slow_pcs_n24` | 16 GiB | 8 GiB | 4 hours |
+| `slow_pcs_n25` | 32 GiB | 12 GiB | 8 hours |
+| `slow_pcs_n28` | 96 GiB | 64 GiB | 72 hours |
+
+Large-resource acceptance requires a separately qualified runner. Qualify OS, architecture,
+endianness/native layout, toolchain and monitor as well as measured RAM.
 The existing local measurement launcher uses macOS `sysctl hw.memsize`, BSD `time -l`, final
 maximum RSS in bytes and sampled `ps` RSS in KiB; it is not distributed in this repository.
 Another OS requires a separately qualified launcher. Check bounded success, nonzero failure,
 timeout, cancellation and memory-limit controls, measurement units, process-group cleanup,
 final peak/time checks and exact test selection. Record source, launcher, executable and tool
 identities with the results. A different host/platform or changed monitor requires serial
-dimension-20/22 calibration there before larger cases, once those targets exist. Resource
+dimension-20/22 calibration there before larger cases. Resource
 metadata alone does not install monitoring. Sampled RSS guards can overshoot between samples;
 acceptance also requires final peak RSS and elapsed time within the selected limits. RSS is
 not allocation-event evidence. Preserve the selected query schedule and branch geometry.
+
+The qualified launcher supplies `B_SPARTAN_PCS_RESOURCE_RUNNER=host_bytes:rss_bytes:seconds`
+from measured host capacity and enforced limits. Missing or incompatible metadata rejects before
+dense allocation; the value alone cannot enforce monitoring. Execute admitted cases serially
+with the exact test name, `--ignored --exact --test-threads=1`, retaining the selected limits.
+Hosts below the table's capacity leave the corresponding cases outstanding.
 
 The prover-gated `b1_fixturegen` binary maintains PCS opening fixtures through the actual PCS
 component API. Its only generation options are `--input PATH --output PATH`; `--help` is a
