@@ -16,6 +16,39 @@ mod frontend;
 mod pr2_policy;
 mod pr3_sumcheck;
 
+#[path = "pcs/large.rs"]
+mod large;
+
+#[test]
+#[ignore = "B1 calibration: serial, 8 GiB RSS, 4 hours, bounded runner"]
+fn slow_pcs_n20() -> Result<(), Box<dyn std::error::Error>> {
+    large::run_large(20)
+}
+
+#[test]
+#[ignore = "B1 calibration: serial, 8 GiB RSS, 4 hours, bounded runner"]
+fn slow_pcs_n22() -> Result<(), Box<dyn std::error::Error>> {
+    large::run_large(22)
+}
+
+#[test]
+#[ignore = "B1 resource lane: 16 GiB host, 8 GiB RSS, 4 hours"]
+fn slow_pcs_n24() -> Result<(), Box<dyn std::error::Error>> {
+    large::run_large(24)
+}
+
+#[test]
+#[ignore = "B1 resource lane: 32 GiB host, 12 GiB RSS, 8 hours"]
+fn slow_pcs_n25() -> Result<(), Box<dyn std::error::Error>> {
+    large::run_large(25)
+}
+
+#[test]
+#[ignore = "B1 resource lane: 96 GiB host, 64 GiB RSS, 72 hours"]
+fn slow_pcs_n28() -> Result<(), Box<dyn std::error::Error>> {
+    large::run_large(28)
+}
+
 #[path = "../../pcs/src/component.rs"]
 pub mod component;
 
