@@ -56,5 +56,13 @@ name = "integration"
 path = "tests/integration.rs"
 required-features = ["prover"]
 
+[[test]]
+name = "aggregate_fixtures"
+path = "tests/aggregate_fixtures.rs"
+
+[[test]]
+name = "aggregate_negative"
+path = "tests/aggregate_negative.rs"
+
 [lints]
 workspace = true

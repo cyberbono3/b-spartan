@@ -168,11 +168,12 @@ fn terminal_error(variables: u32, error: EnvelopeError) {
     assert!(matches!(
         error,
         EnvelopeError::RingCodec(RingCodecError::Ring(RingError::Opening(
-            OpeningError::Authentication { level: 1 }
-                | OpeningError::Count {
-                    part: OpeningPart::Siblings,
-                    ..
-                }
-        )))
+            OpeningError::Count {
+                part: OpeningPart::Siblings,
+                expected,
+                actual,
+            }
+        ))) if [(9, 201, 182), (16, 210, 193), (17, 323, 328)]
+            .contains(&(variables, expected, actual))
     ));
 }
