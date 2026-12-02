@@ -126,15 +126,12 @@ fn terminal_and_budget(fixture: &Fixture, case: &Case) -> TestResult<usize> {
     assert!(last >= offset);
     bytes[last] ^= 1;
     assert_eq!(terminal_offset(fixture, case, &bytes)?, offset);
-    let error = match verify(case, &bytes) {
-        Err(error) => error,
-        Ok(()) => {
-            return Err(
-                std::io::Error::from(std::io::ErrorKind::InvalidData).into()
-            );
-        }
+    let Err(error) = verify(case, &bytes) else {
+        return Err(
+            std::io::Error::from(std::io::ErrorKind::InvalidData).into()
+        );
     };
-    terminal_error(fixture.variables, error);
+    terminal_error(fixture.variables, &error);
     let statement = case.statement()?;
     let mut exhausted = CodecBudget::new(CodecLimits {
         bytes: 0,
@@ -155,7 +152,7 @@ fn terminal_and_budget(fixture: &Fixture, case: &Case) -> TestResult<usize> {
     Ok(2)
 }
 
-fn terminal_error(variables: u32, error: EnvelopeError) {
+fn terminal_error(variables: u32, error: &EnvelopeError) {
     if variables <= 8 {
         assert!(matches!(
             error,
@@ -174,6 +171,6 @@ fn terminal_error(variables: u32, error: EnvelopeError) {
                 actual,
             }
         ))) if [(9, 201, 182), (16, 210, 193), (17, 323, 328)]
-            .contains(&(variables, expected, actual))
+            .contains(&(variables, *expected, *actual))
     ));
 }
