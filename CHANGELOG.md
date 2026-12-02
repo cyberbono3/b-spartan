@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added checked aggregate component byte verification through one shared transcript and budget,
+  with caller-owned statement and resource limits. Normal runtime/profile admission remains closed.
+
 - [BREAKING] PCS and ring Length/Encode now take an immutable core `TranscriptAllocation`
   captured from the actual completed transcript. Owned component encoding can outlive the
   challenger while preserving current limits and the existing resource checks.

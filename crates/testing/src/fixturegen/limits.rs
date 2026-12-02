@@ -38,6 +38,15 @@ pub(crate) struct CaseLimits {
 }
 
 impl CaseLimits {
+    #[cfg(test)]
+    pub(super) fn n9_fixture() -> Self {
+        Self {
+            caps: &FIXTURE_CAPS[3],
+            maintenance: &MAINTENANCE_CAPS,
+            oracle_work: ORACLE_WORK[3],
+        }
+    }
+
     pub(crate) fn inventory(
         text: &str,
         input: &Input,

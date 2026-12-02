@@ -255,32 +255,45 @@ fn inventory(cases: &[Case]) -> Result<(), FixtureError> {
     expected.try_reserve_exact(59)?;
     for n in DIMENSIONS {
         for (mode, name) in MODES.iter().enumerate() {
-            let base = format!("pcs/opening-v1/n{n}/{name}");
-            expected.push(base.clone());
-            expected.push(format!("{base}/value-plus-one"));
-            if mode == 0 {
-                expected.push(format!("{base}/root-from-mixed"));
-                if n > 0 {
-                    expected.push(format!("{base}/point-first-plus-one"));
-                }
-                if n <= 8 {
-                    expected.push(format!("{base}/table-first-plus-one"));
-                } else {
-                    for suffix in [
-                        "level0-row0-field0-plus-one",
-                        "level0-sibling0-bit0",
-                        "terminal-first-plus-one",
-                    ] {
-                        expected.push(format!("{base}/{suffix}"));
-                    }
-                }
-            }
+            push_case_ids(&mut expected, n, mode, name);
         }
     }
     expected.sort();
     if !cases.iter().map(|case| &case.id).eq(expected.iter()) {
         return Err(FixtureError::Record { line: 0 });
     }
+    validate_shared_proofs(cases)
+}
+
+fn push_case_ids(
+    expected: &mut Vec<String>,
+    n: usize,
+    mode: usize,
+    name: &str,
+) {
+    let base = format!("pcs/opening-v1/n{n}/{name}");
+    expected.push(base.clone());
+    expected.push(format!("{base}/value-plus-one"));
+    if mode == 0 {
+        expected.push(format!("{base}/root-from-mixed"));
+        if n > 0 {
+            expected.push(format!("{base}/point-first-plus-one"));
+        }
+        if n <= 8 {
+            expected.push(format!("{base}/table-first-plus-one"));
+        } else {
+            for suffix in [
+                "level0-row0-field0-plus-one",
+                "level0-sibling0-bit0",
+                "terminal-first-plus-one",
+            ] {
+                expected.push(format!("{base}/{suffix}"));
+            }
+        }
+    }
+}
+
+fn validate_shared_proofs(cases: &[Case]) -> Result<(), FixtureError> {
     for case in cases {
         if case.slot < 18 {
             let parent = cases

@@ -16,6 +16,10 @@ use p3_challenger::CanSample;
 use p3_multilinear_util::point::PointView;
 use std::path::Path;
 
+mod stress;
+
+pub(crate) use stress::run_stress;
+
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 struct Corpus {

@@ -4,8 +4,9 @@ use crate::sumcheck::SpartanError;
 use b_spartan_core::{CodecError, TranscriptError};
 use thiserror::Error;
 
-#[derive(Debug, PartialEq)]
-pub(super) enum Quantity {
+/// Resource category for aggregate component ceilings.
+#[derive(Debug, PartialEq, Eq)]
+pub enum EnvelopeQuantity {
     Peak,
     Retained,
     Transcript,
@@ -13,19 +14,21 @@ pub(super) enum Quantity {
     Work,
 }
 
+/// Failure of checked aggregate component verification.
 #[derive(Debug, Error)]
-pub(super) enum EnvelopeError {
+pub enum EnvelopeError {
     #[error("envelope arithmetic overflow")]
     Overflow,
     #[error("invalid external memory accounting")]
     CallerMemory,
     #[error("context differs from the expected canonical binding")]
     Context,
+    #[cfg(all(test, feature = "prover"))]
     #[error("stored same-run witness claim differs from verified claim")]
     Claim,
     #[error("{quantity:?} requires {actual}, exceeding {limit}")]
     Limit {
-        quantity: Quantity,
+        quantity: EnvelopeQuantity,
         actual: usize,
         limit: usize,
     },
@@ -52,7 +55,7 @@ pub(super) fn size(value: u128) -> Result<usize, EnvelopeError> {
 pub(super) fn bound(
     actual: usize,
     limit: usize,
-    quantity: Quantity,
+    quantity: EnvelopeQuantity,
 ) -> Result<(), EnvelopeError> {
     if actual > limit {
         return Err(EnvelopeError::Limit {

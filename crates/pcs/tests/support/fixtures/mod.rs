@@ -13,7 +13,7 @@ mod run;
 use std::{collections::TryReserveError, num::ParseIntError, path::PathBuf};
 use thiserror::Error;
 
-pub(crate) use run::run;
+pub(crate) use run::{run, run_stress};
 
 const FILE_CAP: usize = 1 << 20;
 const CORPUS_CAP: usize = 1 << 26;
@@ -79,6 +79,12 @@ fn hex<const N: usize>(text: &str) -> Result<[u8; N], FixtureError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parser_mutation_families_preserve_valid_fixture_recovery()
+    -> Result<(), Box<dyn std::error::Error>> {
+        run_stress(2)
+    }
 
     #[test]
     fn canonical_numbers_and_hex_reject_alternate_encodings()

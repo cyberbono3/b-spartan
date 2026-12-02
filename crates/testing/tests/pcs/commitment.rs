@@ -676,3 +676,63 @@ fn native_merkle_leaves_and_children_match_independent_bytes() -> TestResult {
     assert_eq!(tree.get_root().root, Some(expected));
     Ok(())
 }
+
+#[test]
+fn commitment_allocation_exhaustion_discards_new_capacity_and_recovers()
+-> TestResult {
+    let limits = limits();
+    let geometry = CandidateGeometry::new(1, &limits.geometry)?;
+    let first = [BinaryField128::from_repr(0)];
+    let changed = [BinaryField128::from_repr(1)];
+    let input_bytes = size_of::<BinaryElem128>();
+    for allocation in [0, input_bytes] {
+        let mut scratch = CommitmentScratch::default();
+        let control = scratch.commit_component(
+            request(&first, &geometry, &limits),
+            &mut crate::opening::tests::budget(),
+        )?;
+        assert_eq!(
+            <[u8; 32]>::from(control.root()),
+            expected_root(direct_root_vectors()[0].1)?
+        );
+        drop(control);
+        assert_eq!(scratch.input.capacity(), 0);
+        let mut budget = CodecBudget::new(b_spartan_core::CodecLimits {
+            bytes: 0,
+            allocation,
+            work: usize::MAX,
+        });
+        assert!(matches!(
+            scratch.commit_component(
+                request(&changed, &geometry, &limits),
+                &mut budget,
+            ),
+            Err(CommitmentError::Codec(
+                b_spartan_core::CodecError::ResourceLimit {
+                    resource: CodecResource::Allocation,
+                    requested,
+                    remaining: 0,
+                }
+            )) if (allocation == 0 && requested == input_bytes)
+                || (allocation == input_bytes && requested > input_bytes)
+        ));
+        assert!(scratch.input.is_empty());
+        assert_eq!(scratch.input.capacity(), 0);
+        assert!(matches!(
+            budget.charge(CodecResource::Work, 0),
+            Err(b_spartan_core::CodecError::Failed)
+        ));
+        let recovered = scratch.commit_component(
+            request(&changed, &geometry, &limits),
+            &mut crate::opening::tests::budget(),
+        )?;
+        assert_eq!(
+            <[u8; 32]>::from(recovered.root()),
+            expected_root(direct_root_vectors()[1].1)?
+        );
+        recovered.release(&limits)?;
+        assert!(scratch.input.is_empty());
+        assert!(scratch.input.capacity() >= 1);
+    }
+    Ok(())
+}
