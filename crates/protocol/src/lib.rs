@@ -1,5 +1,4 @@
-#[cfg(all(test, feature = "prover"))]
-#[path = "../testing/envelope.rs"]
+pub mod component;
 mod envelope;
 
 pub mod params;

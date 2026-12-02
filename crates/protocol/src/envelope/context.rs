@@ -60,7 +60,7 @@ impl<'a> Prepared<'a> {
         header.resize(length, 0);
         let (fixed, binding) = header.split_at_mut(40);
         let mut writer = CodecWriter::new(fixed, budget);
-        writer.write_u32(1)?;
+        writer.write_u32(u32::from(request.version))?;
         writer.write_u32(0)?;
         writer.write_digest(request.statement.circuit().digest().as_bytes())?;
         writer.finish()?;

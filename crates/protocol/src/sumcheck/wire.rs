@@ -1,6 +1,6 @@
-use b_spartan_core::{
-    BinaryField128, CodecBudget, CodecReader, CodecResource, CodecWriter,
-};
+#[cfg(test)]
+use b_spartan_core::CodecWriter;
+use b_spartan_core::{BinaryField128, CodecBudget, CodecReader, CodecResource};
 
 use super::resources::{input_storage, limit, size};
 use super::types::RoundProof;
@@ -10,9 +10,12 @@ use super::{
 
 impl WitnessClaim {
     pub(crate) fn component_storage(&self) -> Result<usize, SpartanError> {
+        #[cfg(test)]
         let stages = self
             .component_stages()
             .map_or(Ok(0), super::types::StagePoints::storage_bound)?;
+        #[cfg(not(test))]
+        let stages = 0_usize;
         size(
             size_of::<Self>() as u128
                 + self.point.capacity() as u128
@@ -33,6 +36,7 @@ impl SpartanProof {
         Ok(WireShape::new(request)?.bytes)
     }
 
+    #[cfg(test)]
     pub(crate) fn encoded_len(
         &self,
         request: &SpartanRequest<'_>,
@@ -51,6 +55,7 @@ impl SpartanProof {
         self.storage()
     }
 
+    #[cfg(test)]
     #[tracing::instrument(level = "debug", skip_all)]
     pub(crate) fn encode_to(
         &self,
@@ -182,6 +187,7 @@ fn check_memory(
     )
 }
 
+#[cfg(test)]
 fn write_rounds(
     proof: &RoundProof,
     writer: &mut CodecWriter<'_, '_>,

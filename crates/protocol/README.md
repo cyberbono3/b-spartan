@@ -358,11 +358,23 @@ cargo test -p b-spartan --no-default-features --features prover --locked
 cargo test -p b-spartan --no-default-features --features prover --doc --locked
 ```
 
-## Private PR5 envelope controls
+## Aggregate component verification
 
-The prover-enabled unit-test module `testing/envelope.rs` composes the existing Spartan,
-ring and PCS components for provisional byte-contract controls. The owner-local Spartan
-codec is compiled only for unit tests. There is no exported aggregate proof or facade API.
+`component::verify_envelope_bytes` verifies the provisional PR5 component envelope through
+one private owner implementation. It takes bytes, an `EnvelopeRequest` and the remaining
+`CodecBudget`, and returns unit only after actual Spartan, ring and PCS verification.
+The request explicitly selects `EnvelopeVersion::Pr5ComponentV1`, the expected checked
+`Statement`, current Spartan/ring limits, native profile and external `CallerMemory`.
+It carries no witness, externally supplied opening point or approval token. Proof echoes
+cannot override that caller authority. Errors preserve typed codec, context, resource,
+transcript and component causes.
+
+This is a component conformance API. It supplies no runtime admission or security bound;
+`VerifierPolicy::admit` and PCS profile admission remain closed. There is no exported
+aggregate proof, unverified decoder, encoding/proving entry point or full facade API.
+The prover-enabled owner controls in `testing/envelope.rs` retain synthetic setup,
+encoding and diagnostic stage points. Ordinary library builds share the checked decoder
+and verifier, without the synthetic producer or test-only points.
 
 The component prefix contains little-endian revision 1 and zero flags, the circuit digest,
 the existing canonical statement binding, the original root, and Spartan messages. The
@@ -380,8 +392,8 @@ statement lengths. Echoes are compared before semantic replay.
 
 Synthetic zero-matrix controls use actual P3 generic-degree drivers and retain their same-run
 points. An independent bit MLE supplies the witness evaluation before real ring/PCS opening.
-These controls establish component behavior only. The aggregate owns the immutable allocation snapshot captured when its actual protocol
-transcript completes. Encoding can run after that transcript is dropped, with all former
+These controls establish component behavior only. The aggregate owns the immutable allocation
+snapshot captured when its actual protocol transcript completes. Encoding can run after that transcript is dropped, with all former
 resource checks, current limits and shared budgets preserved. Test-only stage metadata moves
 the actual P3 outer/inner points into the claim for independent checkpoint comparisons;
 normal library builds retain no such diagnostic points.
@@ -397,6 +409,35 @@ Explicit maintenance capture and the testing fixture generator supply independen
 Spartan, ring and native continuation checks using the existing reference challenger and
 field/native oracle. Captures use create-new files under an explicitly selected ignored
 evidence directory; ordinary tests generate no capture files. The four final diagnostic
-samples are outside the protocol schedule. Default verifier-only replay, coordinated large
-protocol vectors, workspace lifetime cases and full facade integration remain pending. This component grammar supplies no B3 freeze, runtime-profile approval or
-composed-protocol/security acceptance.
+samples are outside the protocol schedule. The independent local verifier-only consumer uses
+immutable bounded captures through the actual dependency API. Normal testing fixture/negative registration and portable checked-in aggregate
+fixtures, coordinated large protocol vectors, workspace lifetime cases and full facade
+integration remain pending. This component grammar supplies no B3 freeze, runtime-profile
+approval or composed-protocol/security acceptance.
+
+Aggregate resource accounting retains one cumulative budget through expected-header encoding,
+prefix/suffix reads, transcript observation and nested verification. Byte charges for constructing
+and observing the header are additional real operations; the suffix is charged by its reader.
+Caller memory excludes storage counted by the operation: circuit capacities, public/batch slice
+lengths, input slice length, request metadata and owned per-call proof/header/claim/transcript
+storage. It includes other live/retained owners and any backing slack beyond those borrowed
+slice lengths. Callers cannot use slice length to hide a larger live backing allocation.
+Current retained bytes must not exceed live bytes. Aggregate preparation and context binding
+use the tighter peak, retained and transcript ceilings. Each nested stage enforces its own
+operation limits; a Spartan ceiling does not replace the ring/PCS ceiling. Callers imposing
+one memory maximum across every phase must set both operation ceilings accordingly:
+
+| Phase | Simultaneously accounted storage |
+| --- | --- |
+| Expected context | Statement, input, bounded header capacity and projected transcript/frame storage. |
+| Spartan decode | Statement, header, complete input split between reader and caller accounting, transcript and bounded proof capacity. |
+| Context binding | Statement, header, complete input, decoded proof and projected transcript/frame storage. |
+| Spartan verify | Statement, header, complete input, decoded proof, live transcript and bounded reduction scratch/outgoing claim. |
+| Ring/PCS verify | Statement, header, complete input, decoded Spartan proof and derived claim, ring messages/output, transcript and nested PCS current retained/scratch ceilings. |
+| Return/error | Private messages and transcript are dropped; no borrowed input or result capacity is retained. |
+
+Limits apply before allocation/traversal and use checked sizes and actual vector capacities.
+A codec budget failure remains latched. Any semantic failure also ends the attempt even if
+that budget is not latched. The staged decoder may advance its private transcript before an
+EOF or native verification failure; it discards that transcript, without rollback or replay.
+A separately authorized top-level retry starts fresh; nested operations never reset budgets.

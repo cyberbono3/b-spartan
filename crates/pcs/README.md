@@ -352,5 +352,18 @@ cargo test -p b-spartan-pcs --release --no-default-features --features prover --
     --test opening -- --test-threads=1
 ```
 
+The separate deterministic parser-stress lane executes 100,000 byte mutations and 37,500
+resource-policy variations through the actual PCS dependency without proving features. It checks
+all 18 accepted fixture contexts before and after the mutations, with structured rejection and
+fresh-budget recovery checks. The ordinary fixture targets also run a small smoke control.
+
+```sh
+cargo test -p b-spartan-pcs --release --no-default-features --locked \
+    --test negative slow_parser_stress -- --ignored --exact --test-threads=1
+```
+
+Run this lane under the reviewed parser-stress resource limits and record actual case counts.
+Its results do not replace independent aggregate verification or the large native proof lanes.
+
 These are component codec and verifier controls. Full S5 acceptance still requires its complete
 validation matrix, coverage/CRAP measurements, final reviews and cross-owner evidence handoffs.

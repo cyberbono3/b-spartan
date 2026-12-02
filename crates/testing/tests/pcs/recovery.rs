@@ -576,3 +576,61 @@ fn s4_consuming_query_exhaustion_recovers() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn opening_tree_work_exhaustion_consumes_state_before_callbacks_and_recovers()
+-> TestResult {
+    let limits = opening_limits();
+    let first = Control::new(0, 3)?;
+    let changed = Control::new(0, 5)?;
+    let mut scratch = CommitmentScratch::default();
+    let accepted = first.open(&mut scratch, &limits, None)?;
+    first.verify(&accepted.result?, accepted.root)?;
+    let state = scratch.commit_component(
+        request(&first.table, &first.geometry, &limits.commitment),
+        &mut crate::opening::tests::budget(),
+    )?;
+    let claim = first.claim()?;
+    let request = OpeningRequest {
+        caller_memory: crate::CallerMemory {
+            live_bytes: first.table.capacity() * 16,
+            retained_bytes: 0,
+        },
+        wire_version: crate::OpeningWireVersion::V1,
+        profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
+        geometry: &first.geometry,
+        root: state.root(),
+        claim: &claim,
+        limits: &limits,
+    };
+    let mut engine = Transcript::fresh();
+    let mut budget = CodecBudget::new(b_spartan_core::CodecLimits {
+        bytes: usize::MAX,
+        allocation: usize::MAX,
+        work: crate::opening::resource::REQUEST_WORK,
+    });
+    {
+        let mut transcript =
+            PcsTranscript::new(&mut engine, &mut budget, &limits.transcript)?;
+        assert!(matches!(
+            state.open_inner(&request, &mut transcript),
+            Err(OpeningError::Codec(CodecError::ResourceLimit {
+                resource: CodecResource::Work,
+                requested: 512,
+                remaining: 0,
+            }))
+        ));
+        assert!(transcript.probe.calls.is_empty());
+    }
+    assert_eq!(input_capacity(&scratch), 0);
+    assert!(matches!(
+        budget.charge(CodecResource::Work, 0),
+        Err(CodecError::Failed)
+    ));
+    assert_eq!(
+        p3_challenger::CanSample::<BinaryField128>::sample(&mut engine),
+        p3_challenger::CanSample::<BinaryField128>::sample(&mut Transcript::fresh()),
+    );
+    changed.check_reuse(&mut scratch, &limits)?;
+    Ok(())
+}

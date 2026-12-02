@@ -699,7 +699,116 @@ fn siblings(queries: &[usize], depth: u32) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{input::Records, model::parse_hex};
     use super::*;
+
+    fn installed_n9_record(bytes: &[u8]) -> Result<Record, GeneratorError> {
+        const MANIFEST: &str =
+            include_str!("../../../pcs/tests/fixtures/opening-v1/manifest.tsv");
+        assert_eq!(
+            digest(MANIFEST.as_bytes()),
+            parse_hex::<32>(
+                "a04c76387c28d0fd69d495a70241ed7376c8a5a93e5da1aaec5dccc6102dc8c0"
+            )?
+        );
+        let line = MANIFEST
+            .lines()
+            .find(|line| {
+                line.starts_with("case\tpcs/opening-v1/n9/full_field\t")
+            })
+            .ok_or(GeneratorError::Record { line: 0, column: 1 })?;
+        let text = format!("{line}\n");
+        let mut records = Records::new(&text)?;
+        let row = records.next::<24>("case")?;
+        records.finish()?;
+        let case = Case::new(9, Mode::FullField)?;
+        assert_eq!(row[1], case.id());
+        assert_eq!(&row[2..5], ["9", "full_field", "small_recursive"]);
+        assert_eq!(
+            &row[14..19],
+            ["-", "-", "accept", "pcs.terminal", "proofs/009.bin"]
+        );
+        assert_eq!(row[22].len(), 9 * 32);
+        let point = row[22]
+            .as_bytes()
+            .as_chunks::<32>()
+            .0
+            .iter()
+            .map(|word| parse_hex(std::str::from_utf8(word)?))
+            .collect::<Result<Vec<_>, GeneratorError>>()?;
+        let record = Record {
+            case,
+            suffix: None,
+            expected: Expected::Accept,
+            path: row[18].into(),
+            length: super::super::model::decimal(row[19], 0)?,
+            hash: parse_hex(row[20])?,
+            root: parse_hex(row[21])?,
+            point,
+            value: parse_hex(row[23])?,
+        };
+        check_parent(&record, bytes)?;
+        Ok(record)
+    }
+
+    #[test]
+    fn unchanged_accepted_proof_cannot_be_labeled_as_a_semantic_negative()
+    -> Result<(), GeneratorError> {
+        let bytes = include_bytes!(
+            "../../../pcs/tests/fixtures/opening-v1/proofs/009.bin"
+        )
+        .to_vec();
+        let record = installed_n9_record(&bytes)?;
+        let limits = CaseLimits::n9_fixture();
+        verify(&record, &bytes, &limits)?;
+        let map = FieldMap::new()?;
+        for (mutation, expected) in [
+            (Mutation::Value, OracleCheckpoint::Round),
+            (Mutation::Root, OracleCheckpoint::Round),
+            (Mutation::Point, OracleCheckpoint::Round),
+            (Mutation::Row, OracleCheckpoint::Authentication),
+            (Mutation::Sibling, OracleCheckpoint::Authentication),
+            (Mutation::Terminal, OracleCheckpoint::Authentication),
+        ] {
+            assert!(matches!(
+                expectation(&record, &bytes, mutation, &limits, &map),
+                Err(GeneratorError::Oracle { checkpoint }) if checkpoint == expected
+            ));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn installed_row_mutation_matches_oracle_and_native_authentication()
+    -> Result<(), GeneratorError> {
+        let accepted = include_bytes!(
+            "../../../pcs/tests/fixtures/opening-v1/proofs/009.bin"
+        )
+        .to_vec();
+        let mut record = installed_n9_record(&accepted)?;
+        let limits = CaseLimits::n9_fixture();
+        verify(&record, &accepted, &limits)?;
+        let changed = include_bytes!(
+            "../../../pcs/tests/fixtures/opening-v1/proofs/021.bin"
+        )
+        .to_vec();
+        assert_eq!(
+            digest(&changed),
+            parse_hex::<32>(
+                "9937a0ada5ecb96de3d1f7ca44523b88b0c04d2c25574cf6dc90f1074713cf88"
+            )?
+        );
+        let expected = expectation(
+            &record,
+            &changed,
+            Mutation::Row,
+            &limits,
+            &FieldMap::new()?,
+        )?;
+        assert_eq!(expected, Expected::Authentication(0));
+        record.expected = expected;
+        verify(&record, &changed, &limits)
+    }
 
     #[test]
     fn parent_integrity_rejects_changed_and_short_snapshots()

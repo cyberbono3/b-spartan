@@ -6,7 +6,6 @@ mod resources;
 mod tables;
 mod transcript;
 mod types;
-#[cfg(test)]
 mod wire;
 
 #[cfg(all(test, feature = "prover"))]
