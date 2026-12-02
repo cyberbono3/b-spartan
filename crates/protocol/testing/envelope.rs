@@ -1,5 +1,7 @@
 #[path = "envelope/capture.rs"]
 mod capture;
+#[path = "envelope/portable_capture.rs"]
+mod portable_capture;
 #[path = "envelope/wire.rs"]
 mod wire;
 

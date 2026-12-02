@@ -1,3 +1,13 @@
+#![doc = include_str!("../testing/ring_switch/features/setup.md")]
+#![cfg_attr(
+    not(feature = "prover"),
+    doc = include_str!("../testing/ring_switch/features/absence.md")
+)]
+#![cfg_attr(
+    feature = "prover",
+    doc = include_str!("../testing/ring_switch/features/availability.md")
+)]
+
 mod context;
 mod error;
 mod frame;
