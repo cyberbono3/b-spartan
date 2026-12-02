@@ -454,12 +454,24 @@ or silently skip fixtures, or invoke external witness generators. Missing/stale 
 mismatches fail. Apply loading limits even to intentionally malformed fixtures.
 
 Separate PCS and testing verifier-only suites must execute nonzero positive and negative cases.
-Testing's four targets are `integration`, `e2e`, `negative` and `verifier_fixtures`; gate generated
-cases/helpers on `prover`, keep fixture lanes enabled without it and prevent dev-dependency leaks.
+Future full-application acceptance requires testing's `integration`, `e2e`, `negative` and
+`verifier_fixtures` targets; gate generated cases/helpers on `prover`, keep fixture lanes enabled
+without it and prevent dev-dependency leaks.
+The selected PR49 aggregate component scope permits separate `aggregate_fixtures` and
+`aggregate_negative` targets without proving features, using the checked aggregate component
+API and newly reviewed nontrivial Boolean inputs. The PCS-owner suite remains separate; these
+targets do not satisfy the future full-application quartet or E2E obligations. Their scope is
+authorized; implementation, fixture qualification and technical acceptance remain pending.
+Keep new capture support private to protocol owner tests under `prover`. Preserve the removed
+ring corpus, loader and target registrations. Do not copy, relocate, embed or regenerate ignored
+captures into tracked assets as a publication workaround. Newly derived inputs and their capture
+contract require independent review before generation, installation or target registration.
 Run named ignored `slow_` E2E cases serially with recorded dimensions, seed/profile, resource budget
 and expected counts. Ordinary correctness tests must not be ignored. Report passed/failed/skipped
-counts by target and feature mode. Optional compile-fail checks for hidden state/native types and
-absent proving APIs supplement runtime tests; run absence checks in verifier-only mode.
+counts by target and feature mode. Proving-API absence checks enumerated in Spec §9.1.5 are
+mandatory in isolated verifier-only mode, with successful dependency setup and paired prover
+availability controls. Broader hidden-state/native-type misuse checks remain optional. Preserve
+mandatory ownership doctests; compile-only evidence supplements runtime tests.
 Cross-package CLI process tests need an explicitly built executable path.
 
 ## Performance and measurements
