@@ -75,7 +75,9 @@ protocol and are not implemented here. Neither domain replaces the protocol, lay
 profile, statement or original-root context that protocol must subsequently bind.
 
 `Transcript::initial_observation_bytes()` returns the fixed initialization's 64 observation
-bytes. `Transcript::initial_allocation_bound()` projects its 224-byte engine-storage bound
+bytes through the same checked seed-size calculation as framed observations. Both initialization
+queries return `Result` and propagate arithmetic errors. `Transcript::initial_allocation_bound()`
+projects its 224-byte engine-storage bound
 without constructing a transcript or exposing an allocation snapshot. Callers can check their
 current memory limits and charge initialization before calling `fresh()`. Initialization work
 uses `TranscriptWork::observe` on those 64 bytes. These queries allocate nothing and do not

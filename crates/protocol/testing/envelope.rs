@@ -18,8 +18,12 @@ impl Envelope {
         budget.charge(CodecResource::Work, 0)?;
         let stored = self.storage()?;
         let mut transcript = request.start_transcript(stored, budget)?;
-        let context =
-            self.prepare(request, &transcript.allocation_snapshot(), budget)?;
+        let (context, stored) = self.prepare(
+            request,
+            &transcript.allocation_snapshot(),
+            Some(stored),
+            budget,
+        )?;
         context.bind(self.root, stored, &mut transcript, budget)?;
         let other = size(
             self.ring.component_storage()? as u128
@@ -63,8 +67,9 @@ impl Envelope {
         &self,
         request: &'a EnvelopeRequest<'a>,
         transcript: &TranscriptAllocation,
+        stored: Option<usize>,
         budget: &mut CodecBudget,
-    ) -> Result<Prepared<'a>, EnvelopeError> {
+    ) -> Result<(Prepared<'a>, usize), EnvelopeError> {
         budget.charge(CodecResource::Work, 0)?;
         let other = size(
             self.ring.component_storage()? as u128
@@ -86,7 +91,8 @@ impl Envelope {
             },
             budget,
         )?;
-        Prepared::new(request, transcript, self.storage()?, budget)
+        let stored = stored.map_or_else(|| self.storage(), Ok)?;
+        Ok((Prepared::new(request, transcript, stored, budget)?, stored))
     }
 }
 
@@ -869,9 +875,10 @@ fn child_codecs_share_the_enclosing_byte_allowance() -> TestResult {
     let request = case.request(&statement, 0)?;
     let proven = case.prove(&statement, false)?;
     let envelope = &proven.envelope;
-    let context = envelope.prepare(
+    let (context, _) = envelope.prepare(
         &request,
         &proven.envelope.allocation,
+        None,
         &mut budget()?,
     )?;
     let stored = envelope.spartan.codec_storage()?;

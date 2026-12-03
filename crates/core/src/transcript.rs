@@ -137,12 +137,16 @@ impl TranscriptFrameSize {
         reason = "Error contracts are in crates/core/README.md per the comment policy."
     )]
     pub fn observed_bytes(&self) -> Result<usize, TranscriptError> {
-        self.frame
-            .div_ceil(16)
-            .checked_add(1)
-            .and_then(|chunks| chunks.checked_mul(16))
-            .ok_or(TranscriptError::LengthOverflow)
+        seed_observation_bytes(self.frame)
     }
+}
+
+fn seed_observation_bytes(length: usize) -> Result<usize, TranscriptError> {
+    length
+        .div_ceil(16)
+        .checked_add(1)
+        .and_then(|chunks| chunks.checked_mul(16))
+        .ok_or(TranscriptError::LengthOverflow)
 }
 
 /// Checked work bounds shared by borrowers of the pinned transcript engine.
@@ -198,9 +202,12 @@ pub enum TranscriptError {
 }
 
 impl Transcript {
-    #[must_use]
-    pub const fn initial_observation_bytes() -> usize {
-        (INITIAL_DOMAIN.len().div_ceil(16) + 1) * 16
+    #[expect(
+        clippy::missing_errors_doc,
+        reason = "Initialization accounting is documented in crates/core/README.md."
+    )]
+    pub fn initial_observation_bytes() -> Result<usize, TranscriptError> {
+        seed_observation_bytes(INITIAL_DOMAIN.len())
     }
 
     #[expect(
@@ -208,9 +215,10 @@ impl Transcript {
         reason = "Initialization accounting is documented in crates/core/README.md."
     )]
     pub fn initial_allocation_bound() -> Result<usize, TranscriptError> {
+        let observed = Self::initial_observation_bytes()?;
         TranscriptAllocation {
-            pending_bytes: Some(Self::initial_observation_bytes()),
-            high_water_bytes: Self::initial_observation_bytes(),
+            pending_bytes: Some(observed),
+            high_water_bytes: observed,
         }
         .allocation_bound(0)
     }

@@ -37,7 +37,6 @@ fn expected_challenges(observations: &[u8]) -> [Field; 3] {
 }
 
 #[test]
-#[expect(clippy::unnecessary_wraps, reason = "Repository tests return Result.")]
 fn fresh_state_matches_the_domain_and_reverse_hash_extraction() -> TestResult {
     assert_eq!(
         Keccak256Hash.hash_slice(&[]),
@@ -47,8 +46,13 @@ fn fresh_state_matches_the_domain_and_reverse_hash_extraction() -> TestResult {
             0x27, 0x3b, 0x7b, 0xfa, 0xd8, 0x04, 0x5d, 0x85, 0xa4, 0x70,
         ]
     );
-    let expected = expected_challenges(&initial_observations());
+    let observed = initial_observations();
+    assert_eq!(Transcript::initial_observation_bytes()?, observed.len());
+    let allocation = Transcript::initial_allocation_bound()?;
+    assert_eq!(allocation, 224);
+    let expected = expected_challenges(&observed);
     let mut transcript = Transcript::fresh();
+    assert_eq!(allocation, transcript.allocation_bound(0)?);
     assert_eq!(CanSample::<Field>::sample(&mut transcript), expected[0]);
     assert_eq!(
         CanSample::<Field>::sample_array::<2>(&mut transcript),
@@ -57,23 +61,6 @@ fn fresh_state_matches_the_domain_and_reverse_hash_extraction() -> TestResult {
     assert_eq!(
         CanSample::<Field>::sample_array::<3>(&mut Transcript::fresh()),
         expected
-    );
-    Ok(())
-}
-
-#[test]
-fn initialization_projection_matches_the_actual_engine() -> TestResult {
-    let observed = initial_observations();
-    assert_eq!(Transcript::initial_observation_bytes(), observed.len());
-    assert_eq!(Transcript::initial_allocation_bound()?, 224);
-    let mut transcript = Transcript::fresh();
-    assert_eq!(
-        Transcript::initial_allocation_bound()?,
-        transcript.allocation_bound(0)?
-    );
-    assert_eq!(
-        CanSample::<Field>::sample_array::<3>(&mut transcript),
-        expected_challenges(&observed)
     );
     Ok(())
 }

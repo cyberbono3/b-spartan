@@ -11,7 +11,8 @@ impl Envelope {
         budget: &mut CodecBudget,
     ) -> Result<Vec<u8>, EnvelopeError> {
         let transcript = &self.allocation;
-        let context = self.prepare(request, transcript, budget)?;
+        let (context, stored) =
+            self.prepare(request, transcript, None, budget)?;
         let spartan = self.spartan.codec_storage()?;
         let prefix = prefix_length(&context, budget)?;
         let suffix = self.ring.encoded_len(
@@ -24,7 +25,7 @@ impl Envelope {
         request.check_memory(size(
             request.statement_storage()? as u128
                 + context.header.capacity() as u128
-                + self.storage()? as u128
+                + stored as u128
                 + transcript.allocation_bound(0)? as u128
                 + maximum as u128,
         )?)?;
