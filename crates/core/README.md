@@ -74,6 +74,13 @@ Initialization observes the fixed bytes `binary-spartan/fiat-shamir/core-1-s3-v1
 protocol and are not implemented here. Neither domain replaces the protocol, layout, basis,
 profile, statement or original-root context that protocol must subsequently bind.
 
+`Transcript::initial_observation_bytes()` returns the fixed initialization's 64 observation
+bytes. `Transcript::initial_allocation_bound()` projects its 224-byte engine-storage bound
+without constructing a transcript or exposing an allocation snapshot. Callers can check their
+current memory limits and charge initialization before calling `fresh()`. Initialization work
+uses `TranscriptWork::observe` on those 64 bytes. These queries allocate nothing and do not
+charge the caller's budget; `fresh()` itself remains an unbudgeted constructor.
+
 Core re-exports the selected `Keccak256Hash` primitive and `CryptographicHasher` trait for
 protocol's domain-separated circuit digest. This stateless primitive is independent of the
 mutable proof transcript; protocol owns its candidate circuit encoding and hash invocation.

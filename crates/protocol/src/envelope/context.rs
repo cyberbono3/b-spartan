@@ -122,6 +122,38 @@ impl<'a> Prepared<'a> {
 }
 
 impl EnvelopeRequest<'_> {
+    pub(super) fn start_transcript(
+        &self,
+        other_live: usize,
+        budget: &mut CodecBudget,
+    ) -> Result<Transcript, EnvelopeError> {
+        budget.charge(CodecResource::Work, 0)?;
+        let observed = Transcript::initial_observation_bytes();
+        let engine = Transcript::initial_allocation_bound()?;
+        bound(
+            engine,
+            self.ring
+                .max_transcript_bytes
+                .min(self.spartan.max_transcript_bytes),
+            Quantity::Transcript,
+        )?;
+        let work = size(TranscriptWork::observe(observed as u128)?)?;
+        bound(
+            work,
+            self.spartan.max_work_units.min(self.ring.max_work_units),
+            Quantity::Work,
+        )?;
+        self.check_memory(size(
+            self.statement_storage()? as u128
+                + other_live as u128
+                + engine as u128,
+        )?)?;
+        budget.charge(CodecResource::Bytes, observed)?;
+        budget.charge(CodecResource::Work, work)?;
+        budget.charge(CodecResource::Allocation, size(2 * engine as u128)?)?;
+        Ok(Transcript::fresh())
+    }
+
     fn observation_work(
         &self,
         frame: &TranscriptFrameSize,

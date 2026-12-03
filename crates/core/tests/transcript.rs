@@ -62,6 +62,23 @@ fn fresh_state_matches_the_domain_and_reverse_hash_extraction() -> TestResult {
 }
 
 #[test]
+fn initialization_projection_matches_the_actual_engine() -> TestResult {
+    let observed = initial_observations();
+    assert_eq!(Transcript::initial_observation_bytes(), observed.len());
+    assert_eq!(Transcript::initial_allocation_bound()?, 224);
+    let mut transcript = Transcript::fresh();
+    assert_eq!(
+        Transcript::initial_allocation_bound()?,
+        transcript.allocation_bound(0)?
+    );
+    assert_eq!(
+        CanSample::<Field>::sample_array::<3>(&mut transcript),
+        expected_challenges(&observed)
+    );
+    Ok(())
+}
+
+#[test]
 fn payload_and_label_boundaries_match_hand_derived_observations() -> TestResult
 {
     let payload = [0xa5; 33];

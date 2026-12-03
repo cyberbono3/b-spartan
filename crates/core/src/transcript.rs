@@ -12,6 +12,8 @@ use thiserror::Error;
 
 use crate::{BinaryField128, CodecBudget, CodecError, CodecResource};
 
+const INITIAL_DOMAIN: &[u8] = b"binary-spartan/fiat-shamir/core-1-s3-v1";
+
 /// One exclusively owned, provisional Fiat–Shamir engine shared by borrowed drivers.
 pub struct Transcript {
     engine:
@@ -197,6 +199,23 @@ pub enum TranscriptError {
 
 impl Transcript {
     #[must_use]
+    pub const fn initial_observation_bytes() -> usize {
+        (INITIAL_DOMAIN.len().div_ceil(16) + 1) * 16
+    }
+
+    #[expect(
+        clippy::missing_errors_doc,
+        reason = "Initialization accounting is documented in crates/core/README.md."
+    )]
+    pub fn initial_allocation_bound() -> Result<usize, TranscriptError> {
+        TranscriptAllocation {
+            pending_bytes: Some(Self::initial_observation_bytes()),
+            high_water_bytes: Self::initial_observation_bytes(),
+        }
+        .allocation_bound(0)
+    }
+
+    #[must_use]
     pub fn fresh() -> Self {
         let mut transcript = Self {
             engine: BinaryChallenger::from_hasher(Vec::new(), Keccak256Hash),
@@ -205,10 +224,7 @@ impl Transcript {
                 high_water_bytes: 0,
             },
         };
-        BinaryField128::observe_seed(
-            &mut transcript,
-            b"binary-spartan/fiat-shamir/core-1-s3-v1",
-        );
+        BinaryField128::observe_seed(&mut transcript, INITIAL_DOMAIN);
         transcript
     }
 
