@@ -5,6 +5,7 @@
 - Fixed aggregate verification to check and charge transcript initialization before allocating,
   including failed budgets and current memory/work limits, while preserving proof bytes and
   challenges.
+  [#52](https://github.com/cyberbono3/b-spartan/pull/52)
 
 - Added checked aggregate component byte verification through one shared transcript and budget,
   with caller-owned statement and resource limits. Normal runtime/profile admission remains closed.
