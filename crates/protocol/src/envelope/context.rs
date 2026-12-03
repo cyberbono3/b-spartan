@@ -37,14 +37,7 @@ impl<'a> Prepared<'a> {
         request.observation_work(&frame)?;
         let engine = request
             .transcript_allocation(transcript, frame.observed_bytes()?)?;
-        bound(
-            size(2 * length as u128 + 2)?,
-            request
-                .spartan
-                .max_work_units
-                .min(request.ring.max_work_units),
-            Quantity::Work,
-        )?;
+        request.check_work(size(2 * length as u128 + 2)?)?;
         let capacity = size(2 * length as u128)?;
         request.check_memory(size(
             request.statement_storage()? as u128
@@ -98,9 +91,7 @@ impl<'a> Prepared<'a> {
                 + self.request.ring.frames.max_frame_capacity_bytes as u128,
         )?)?;
         let observation = self.request.observation_work(&frame)?;
-        budget.charge(CodecResource::Bytes, observed)?;
-        budget.charge(CodecResource::Work, observation)?;
-        budget.charge(CodecResource::Allocation, size(2 * engine as u128)?)?;
+        charge_observation(observed, observation, engine, budget)?;
         transcript.append_message_budgeted(
             &TranscriptLabel::from(CONTEXT_LABEL),
             &self.header,
@@ -122,6 +113,26 @@ impl<'a> Prepared<'a> {
 }
 
 impl EnvelopeRequest<'_> {
+    pub(super) fn start_transcript(
+        &self,
+        other_live: usize,
+        budget: &mut CodecBudget,
+    ) -> Result<Transcript, EnvelopeError> {
+        budget.charge(CodecResource::Work, 0)?;
+        let observed = Transcript::initial_observation_bytes()?;
+        let engine = Transcript::initial_allocation_bound()?;
+        self.check_transcript(engine)?;
+        let work = size(TranscriptWork::observe(observed as u128)?)?;
+        self.check_work(work)?;
+        self.check_memory(size(
+            self.statement_storage()? as u128
+                + other_live as u128
+                + engine as u128,
+        )?)?;
+        charge_observation(observed, work, engine, budget)?;
+        Ok(Transcript::fresh())
+    }
+
     fn observation_work(
         &self,
         frame: &TranscriptFrameSize,
@@ -129,11 +140,7 @@ impl EnvelopeRequest<'_> {
         let observation =
             size(TranscriptWork::observe(frame.observed_bytes()? as u128)?)?;
         let work = size(observation as u128 + 2 * frame.frame_bytes() as u128)?;
-        bound(
-            work,
-            self.spartan.max_work_units.min(self.ring.max_work_units),
-            Quantity::Work,
-        )?;
+        self.check_work(work)?;
         Ok(observation)
     }
 
@@ -143,15 +150,39 @@ impl EnvelopeRequest<'_> {
         observed: usize,
     ) -> Result<usize, EnvelopeError> {
         let engine = transcript.allocation_bound(observed)?;
+        self.check_transcript(engine)?;
+        Ok(engine)
+    }
+
+    fn check_transcript(&self, engine: usize) -> Result<(), EnvelopeError> {
         bound(
             engine,
             self.ring
                 .max_transcript_bytes
                 .min(self.spartan.max_transcript_bytes),
             Quantity::Transcript,
-        )?;
-        Ok(engine)
+        )
     }
+
+    fn check_work(&self, work: usize) -> Result<(), EnvelopeError> {
+        bound(
+            work,
+            self.spartan.max_work_units.min(self.ring.max_work_units),
+            Quantity::Work,
+        )
+    }
+}
+
+fn charge_observation(
+    observed: usize,
+    work: usize,
+    engine: usize,
+    budget: &mut CodecBudget,
+) -> Result<(), EnvelopeError> {
+    budget.charge(CodecResource::Bytes, observed)?;
+    budget.charge(CodecResource::Work, work)?;
+    budget.charge(CodecResource::Allocation, size(2 * engine as u128)?)?;
+    Ok(())
 }
 
 fn check_frame(

@@ -15,10 +15,15 @@ impl Envelope {
         request: &EnvelopeRequest<'_>,
         budget: &mut CodecBudget,
     ) -> Result<Transcript, EnvelopeError> {
-        let mut transcript = Transcript::fresh();
-        let context =
-            self.prepare(request, &transcript.allocation_snapshot(), budget)?;
+        budget.charge(CodecResource::Work, 0)?;
         let stored = self.storage()?;
+        let mut transcript = request.start_transcript(stored, budget)?;
+        let (context, stored) = self.prepare(
+            request,
+            &transcript.allocation_snapshot(),
+            Some(stored),
+            budget,
+        )?;
         context.bind(self.root, stored, &mut transcript, budget)?;
         let other = size(
             self.ring.component_storage()? as u128
@@ -62,8 +67,9 @@ impl Envelope {
         &self,
         request: &'a EnvelopeRequest<'a>,
         transcript: &TranscriptAllocation,
+        stored: Option<usize>,
         budget: &mut CodecBudget,
-    ) -> Result<Prepared<'a>, EnvelopeError> {
+    ) -> Result<(Prepared<'a>, usize), EnvelopeError> {
         budget.charge(CodecResource::Work, 0)?;
         let other = size(
             self.ring.component_storage()? as u128
@@ -85,7 +91,8 @@ impl Envelope {
             },
             budget,
         )?;
-        Prepared::new(request, transcript, self.storage()?, budget)
+        let stored = stored.map_or_else(|| self.storage(), Ok)?;
+        Ok((Prepared::new(request, transcript, stored, budget)?, stored))
     }
 }
 
@@ -449,6 +456,168 @@ fn projected_context_work_rejects_before_header_allocation() -> TestResult {
 }
 
 #[test]
+fn transcript_initialization_respects_shared_budgets() -> TestResult {
+    let case = Case::new(0)?;
+    let statement = case.statement(&case.public, IDENTITY)?;
+    let request = case.request(&statement, 0)?;
+    for (resource, requested) in [
+        (CodecResource::Bytes, 64),
+        (CodecResource::Work, 2048),
+        (CodecResource::Allocation, 448),
+    ] {
+        let mut limits = CodecLimits {
+            bytes: 64,
+            allocation: 448,
+            work: 2048,
+        };
+        match resource {
+            CodecResource::Bytes => limits.bytes = 0,
+            CodecResource::Allocation => limits.allocation = 0,
+            CodecResource::Work => limits.work = 0,
+        }
+        let mut shared = CodecBudget::new(limits);
+        assert!(matches!(
+            verify_envelope_bytes(&[], &request, &mut shared),
+            Err(EnvelopeError::Codec(CodecError::ResourceLimit {
+                resource: actual, requested: amount, remaining: 0,
+            })) if actual == resource && amount == requested
+        ));
+        assert!(matches!(
+            verify_envelope_bytes(&[], &request, &mut shared),
+            Err(EnvelopeError::Codec(CodecError::Failed))
+        ));
+    }
+    Ok(())
+}
+
+#[test]
+fn transcript_initialization_respects_current_limits() -> TestResult {
+    let case = Case::new(0)?;
+    let statement = case.statement(&case.public, IDENTITY)?;
+    let mut limits = spartan_limits(case.elements)?;
+    limits.max_transcript_bytes = 223;
+    let mut shared = CodecBudget::new(CodecLimits {
+        bytes: 0,
+        allocation: 0,
+        work: 0,
+    });
+    let request = EnvelopeRequest {
+        spartan: &limits,
+        ..case.request(&statement, 0)?
+    };
+    assert!(matches!(
+        verify_envelope_bytes(&[], &request, &mut shared),
+        Err(EnvelopeError::Limit {
+            quantity: Quantity::Transcript,
+            actual: 224,
+            limit: 223,
+        })
+    ));
+    limits.max_transcript_bytes = 224;
+    limits.max_work_units = 2047;
+    let request = EnvelopeRequest {
+        spartan: &limits,
+        ..case.request(&statement, 0)?
+    };
+    assert!(matches!(
+        verify_envelope_bytes(&[], &request, &mut shared),
+        Err(EnvelopeError::Limit {
+            quantity: Quantity::Work,
+            actual: 2048,
+            limit: 2047,
+        })
+    ));
+    shared.charge(CodecResource::Work, 0)?;
+    Ok(())
+}
+
+#[test]
+fn transcript_initialization_accounts_for_live_and_retained_owners()
+-> TestResult {
+    let case = Case::new(0)?;
+    let statement = case.statement(&case.public, IDENTITY)?;
+    let request = case.request(&statement, 0)?;
+    let input = [0; 9];
+    let expected = request.caller.live_bytes
+        + request.statement_storage()?
+        + input.len()
+        + 224;
+    let mut limits = spartan_limits(case.elements)?;
+    limits.max_peak_bytes = expected - 1;
+    let mut shared = CodecBudget::new(CodecLimits {
+        bytes: 0,
+        allocation: 0,
+        work: 0,
+    });
+    let limited = EnvelopeRequest {
+        spartan: &limits,
+        ..case.request(&statement, 0)?
+    };
+    assert!(matches!(
+        verify_envelope_bytes(&input, &limited, &mut shared),
+        Err(EnvelopeError::Limit {
+            quantity: Quantity::Peak, actual, limit,
+        }) if actual == expected && limit == expected - 1
+    ));
+    limits.max_peak_bytes = expected;
+    limits.max_retained_bytes = expected - 1;
+    let limited = EnvelopeRequest {
+        spartan: &limits,
+        ..case.request(&statement, 0)?
+    };
+    assert!(matches!(
+        verify_envelope_bytes(&input, &limited, &mut shared),
+        Err(EnvelopeError::Limit {
+            quantity: Quantity::Retained, actual, limit,
+        }) if actual == expected && limit == expected - 1
+    ));
+    let invalid = EnvelopeRequest {
+        caller: CallerMemory {
+            live_bytes: 0,
+            retained_bytes: 1,
+        },
+        ..request
+    };
+    assert!(matches!(
+        verify_envelope_bytes(&[], &invalid, &mut shared),
+        Err(EnvelopeError::CallerMemory)
+    ));
+    shared.charge(CodecResource::Work, 0)?;
+    Ok(())
+}
+
+#[test]
+fn transcript_initialization_charges_once_and_preserves_challenges()
+-> TestResult {
+    let case = Case::new(0)?;
+    let statement = case.statement(&case.public, IDENTITY)?;
+    let request = case.request(&statement, 0)?;
+    for resource in [
+        CodecResource::Bytes,
+        CodecResource::Allocation,
+        CodecResource::Work,
+    ] {
+        let mut shared = CodecBudget::new(CodecLimits {
+            bytes: 64,
+            allocation: 448,
+            work: 2048,
+        });
+        let mut transcript = request.start_transcript(0, &mut shared)?;
+        assert_eq!(
+            CanSample::<F>::sample_array::<4>(&mut transcript),
+            CanSample::<F>::sample_array::<4>(&mut Transcript::fresh())
+        );
+        assert!(matches!(
+            shared.charge(resource, 1),
+            Err(CodecError::ResourceLimit {
+                resource: actual, requested: 1, remaining: 0,
+            }) if actual == resource
+        ));
+    }
+    Ok(())
+}
+
+#[test]
 fn continuous_branches_match_typed_and_byte_verification() -> TestResult {
     for n in [0, 1, 8, 9, 16, 17] {
         let case = Case::new(n)?;
@@ -706,9 +875,10 @@ fn child_codecs_share_the_enclosing_byte_allowance() -> TestResult {
     let request = case.request(&statement, 0)?;
     let proven = case.prove(&statement, false)?;
     let envelope = &proven.envelope;
-    let context = envelope.prepare(
+    let (context, _) = envelope.prepare(
         &request,
         &proven.envelope.allocation,
+        None,
         &mut budget()?,
     )?;
     let stored = envelope.spartan.codec_storage()?;
@@ -803,6 +973,10 @@ fn current_limits_and_failed_budget_do_not_change_owned_proof() -> TestResult {
     ));
     assert!(matches!(
         envelope.encode(&request, &mut exhausted),
+        Err(EnvelopeError::Codec(CodecError::Failed))
+    ));
+    assert!(matches!(
+        envelope.verify(&request, &mut exhausted),
         Err(EnvelopeError::Codec(CodecError::Failed))
     ));
     assert_eq!(envelope.encode(&request, &mut budget()?)?, bytes);

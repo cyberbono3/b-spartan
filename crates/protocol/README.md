@@ -415,6 +415,14 @@ fixtures, coordinated large protocol vectors, workspace lifetime cases and full 
 integration remain pending. This component grammar supplies no B3 freeze, runtime-profile
 approval or composed-protocol/security acceptance.
 
+Aggregate verification checks the failed-budget latch, current transcript/work ceilings and
+live/retained memory before constructing its fresh transcript. This preflight includes the
+expected statement, complete input and external caller storage. Initialization charges 64
+observation bytes, 2048 work units and a conservative 448 allocation bytes before construction;
+its engine-storage bound is 224 bytes. These charges preserve the existing domain, proof bytes
+and challenges. A failed charge remains latched, and the owner-private typed verifier applies
+the same initialization preflight to its retained proof storage.
+
 Aggregate resource accounting retains one cumulative budget through expected-header encoding,
 prefix/suffix reads, transcript observation and nested verification. Byte charges for constructing
 and observing the header are additional real operations; the suffix is charged by its reader.

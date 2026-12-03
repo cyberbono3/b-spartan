@@ -11,7 +11,7 @@ impl Envelope {
         request: &EnvelopeRequest<'_>,
         budget: &mut CodecBudget,
     ) -> Result<(Self, Transcript), EnvelopeError> {
-        let mut transcript = Transcript::fresh();
+        let mut transcript = request.start_transcript(input.len(), budget)?;
         let context = Prepared::new(
             request,
             &transcript.allocation_snapshot(),

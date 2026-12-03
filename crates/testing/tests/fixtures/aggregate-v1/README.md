@@ -88,7 +88,7 @@ there is no fetching, automatic generation or missing-fixture skip.
 | `n09-order.bin` | 33,061 | `029ebbd12e2a9a27da064c4aed88678beda6eaa76e9f07f1fe83e4b022ce61fc` |
 
 Run `aggregate_fixtures` before `aggregate_negative`, both with
-`--no-default-features --locked`. Together they make exactly 74 public API calls:
+`--no-default-features --locked`. The original two tests make exactly 74 public API calls:
 
 | Category | Calls |
 | --- | ---: |
@@ -98,6 +98,12 @@ Run `aggregate_fixtures` before `aggregate_negative`, both with
 | Main zero-byte-budget negatives | 6 |
 | Alternative proofs substituted into the original n9 context | 4 |
 | Fresh valid recovery after each main case's mutations | 6 |
+
+The additional allocation-budget test makes four n9 calls: an accepted control,
+header-allocation rejection after transcript initialization consumes its allowance,
+rejection on the failed budget, and accepted recovery with a fresh budget. The
+current three-test suite therefore makes 78 calls; historical 74-call receipts
+retain their original scope.
 
 The terminal mutation adds tower one to the last terminal field after independent
 structural decoding confirms the same canonical widths. Direct branches reject root

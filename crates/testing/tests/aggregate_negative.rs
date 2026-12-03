@@ -42,6 +42,38 @@ fn portable_aggregate_mutations_and_recovery_use_the_dependency() -> TestResult
     Ok(())
 }
 
+#[test]
+fn initialization_and_header_share_the_allocation_budget() -> TestResult {
+    let fixtures = load()?;
+    let fixture = &fixtures[3];
+    assert_eq!(fixture.variables, 9);
+    assert_eq!(fixture.variant, Variant::Main);
+    let case = Case::new(9, Variant::Main)?;
+    let statement = case.statement()?;
+    let request = case.request(&statement);
+    verify_envelope_bytes(&fixture.bytes, &request, &mut budget())?;
+    let header_bytes = 68 + case.identity.len() + case.public.len();
+    let mut exhausted = CodecBudget::new(CodecLimits {
+        bytes: 256 << 20,
+        allocation: 448,
+        work: 1_000_000_000_000,
+    });
+    assert!(matches!(
+        verify_envelope_bytes(&fixture.bytes, &request, &mut exhausted),
+        Err(EnvelopeError::Codec(CodecError::ResourceLimit {
+            resource: CodecResource::Allocation,
+            requested,
+            remaining: 0,
+        })) if requested == header_bytes
+    ));
+    assert!(matches!(
+        verify_envelope_bytes(&fixture.bytes, &request, &mut exhausted),
+        Err(EnvelopeError::Codec(CodecError::Failed))
+    ));
+    verify_envelope_bytes(&fixture.bytes, &request, &mut budget())?;
+    Ok(())
+}
+
 fn verify(case: &Case, bytes: &[u8]) -> Result<(), EnvelopeError> {
     let statement = b_spartan::r1cs::Statement::new(
         &case.circuit,
