@@ -61,11 +61,27 @@ public Hasher XOF. Inputs and full expected outputs are explicit in the inline t
 counter halves, nondefault chaining values, lengths 0/1/63/64 and flags through `0x7f`.
 Normal tests use those fixed constants and the selected P3 API, without regenerating vectors.
 
+## Module ownership
+
+| File | Responsibility |
+| --- | --- |
+| `src/lib.rs` | Module map and the `run` / `Blake3Error` exports. |
+| `src/command.rs` | Argument parsing, command dispatch and output. |
+| `src/error.rs` | Typed command and component errors. |
+| `src/component/mod.rs` | Demonstration, compression program, batch generation and relation checks. |
+| `src/component/input.rs` | Validated context, message/output representation and P3 oracle. |
+| `src/component/resources.rs` | Shape limits, checked sizes and allocation/work accounting. |
+| `src/component/circuit.rs` | Wire layout, recipes and Boolean circuit construction. |
+| `src/component/circuit/witness.rs` | Assignment initialization, recipe execution and packing. |
+
+The component modules remain private. The witness module is nested under circuit so its gadget
+controls can inspect construction details without adding test-only production interfaces.
+
 ## Component controls
 
-All private circuit, arithmetic, witness, resource and command controls live inline with their
-owner in `src/compression.rs`. The former protocol test wrapper has been removed; no source is
-included from the examples directory. Run the owner directly:
+Private circuit, arithmetic, witness, resource and command controls live inline in their owning
+modules. The former protocol test wrapper has been removed; no source is included from the
+examples directory. Run the owner directly:
 
 ```sh
 cargo test -p b-spartan-blake3 --no-default-features --locked
