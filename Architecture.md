@@ -29,6 +29,11 @@ event diagnostics. Testing runs PCS component controls, independent frontend Boo
 checks and caller-policy controls. The composed proof, CLI and remaining APIs below
 are target designs. B1–B3 technical acceptance remains pending.
 
+The user-requested `b-spartan-blake3` application member owns the raw compression circuit,
+witness generation and witness-check command runner. The application's normal dependencies consume
+protocol/core and pinned P3 primitives; its controls live with the application rather than in
+the examples folder. The default proving command remains fail-closed pending the facade/profile.
+
 **Experimental and non-zero-knowledge.** Queries and terminal data expose
 witness-dependent information; private witness inputs are not guaranteed confidential.
 The 100-bit target is unapproved. There is no production, audit, knowledge-soundness or
@@ -95,6 +100,7 @@ b-spartan-tests (unpublished; development only)
 | `crates/protocol` / `b-spartan` | Facade, canonical R1CS, Spartan composition, ring adapter, workspace, aggregate proof and policy | Uses core and PCS contracts; native field/proof types remain hidden. |
 | `crates/cli` / `b-spartan-cli` | Arguments, input/output and demonstrations | Uses the facade; contains no cryptographic protocol logic. |
 | `crates/testing` / `b-spartan-tests` | Cross-crate integration, E2E, adversarial tests and whole-proof fixtures | Unpublished consumer of the three libraries; no application or development target depends back on it. |
+| `crates/blake3` / `b-spartan-blake3` | Raw compression circuit, witnesses and command runner | Unpublished application consuming protocol/core/P3. |
 
 This is one concrete PCS backend. There is no generic plugin framework, runtime backend
 selector, separate errors crate or extra facade crate. Keep crate-local errors with their

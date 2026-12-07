@@ -3,7 +3,8 @@
 Contributions can include bug reports, feature proposals, documentation, tests, and code changes.
 For larger changes, open an issue describing the problem and proposed approach before starting work.
 
-The project contains a four-member component workspace at an early stage of development.
+The project contains four component members and a BLAKE3 application member at an early stage
+of development.
 Core field, layout, packed claim, provisional transcript and bounded codec contracts are implemented;
 PCS has checked candidate geometry, fail-closed admission, native commitment/opening components
 and bounded component bytes. Protocol supplies ring, canonical Boolean frontend and fail-closed
@@ -29,7 +30,8 @@ Rust source components. Use that toolchain for development and validation.
 
 The virtual workspace configuration is in [Cargo.toml](Cargo.toml); its default member is
 the `b-spartan` protocol library. Testing owns the prover-gated `b1_fixturegen` maintenance
-binary; there is no application CLI. Use `cargo build --locked`
+binary; `b-spartan-blake3` supplies a library command runner for witness checks. The full proof
+CLI remains pending. Use `cargo build --locked`
 with the checked-in root lockfile. Core's public field contract is in
 [crates/core/src/field.rs](crates/core/src/field.rs); layout and claim contracts are documented in
 [crates/core/README.md](crates/core/README.md).

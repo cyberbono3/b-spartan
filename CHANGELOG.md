@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added `b-spartan-blake3` for the compression circuit, complete Boolean witnesses and
+  pinned Plonky3 output oracle, with a bounded witness-check command runner.
+  Full proving remains gated on the public facade and an approved runtime profile.
+  [#53](https://github.com/cyberbono3/b-spartan/pull/53)
+
 - Added checked aggregate component byte verification through one shared transcript and budget,
   with caller-owned statement and resource limits. Normal runtime/profile admission remains closed.
   [#49](https://github.com/cyberbono3/b-spartan/pull/49)
