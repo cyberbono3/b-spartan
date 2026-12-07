@@ -1,8 +1,7 @@
 use super::super::resources::{component_budget, component_limits};
 use super::*;
 
-pub(in crate::component) type TestResult<T = ()> =
-    Result<T, Box<dyn std::error::Error>>;
+pub(crate) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 pub(super) const REFERENCE_IV: [u32; 8] = [
     0x6a09_e667,
@@ -35,15 +34,15 @@ pub(super) const REFERENCE_HEX: [&str; 8] = [
     "3fd841ed3c4c172b509a6e0ed67e7205c9971147e1249b6ef4a2a50efea940666b365b9d53328bdd5fab157f0d3251499602ce2f5454177989e3219f56920e2b",
 ];
 
-pub(in crate::component) fn limits() -> ExampleLimits {
+pub(crate) fn limits() -> ExampleLimits {
     component_limits()
 }
 
-pub(in crate::component) fn budget() -> CodecBudget {
+pub(crate) fn budget() -> CodecBudget {
     component_budget()
 }
 
-pub(in crate::component) fn ascending() -> [u8; 64] {
+pub(super) fn ascending() -> [u8; 64] {
     let mut bytes = [0; 64];
     for (byte, value) in bytes.iter_mut().zip(0_u8..) {
         *byte = value;
@@ -51,9 +50,7 @@ pub(in crate::component) fn ascending() -> [u8; 64] {
     bytes
 }
 
-pub(in crate::component) fn reference_output(
-    index: usize,
-) -> TestResult<CompressionOutput> {
+fn reference_output(index: usize) -> TestResult<CompressionOutput> {
     let encoded = REFERENCE_HEX[index].as_bytes();
     assert_eq!(encoded.len(), 128);
     let mut bytes = [0; 64];
@@ -67,9 +64,7 @@ pub(in crate::component) fn reference_output(
     Ok(CompressionOutput(words))
 }
 
-pub(in crate::component) fn reference_case(
-    index: usize,
-) -> TestResult<AssignmentInput> {
+pub(super) fn reference_case(index: usize) -> TestResult<AssignmentInput> {
     let patterns = [[0; 64], ascending(), [255; 64]];
     let (cv, counter, length, flags, pattern) = [
         (REFERENCE_IV, 0, 64, 11, 0),
@@ -88,8 +83,6 @@ pub(in crate::component) fn reference_case(
     })
 }
 
-pub(in crate::component) fn inputs(
-    count: usize,
-) -> TestResult<Vec<AssignmentInput>> {
+pub(crate) fn inputs(count: usize) -> TestResult<Vec<AssignmentInput>> {
     (0..count).map(|index| reference_case(index % 8)).collect()
 }
