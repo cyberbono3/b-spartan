@@ -36,6 +36,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "b-spartan-blake3"
+version = "0.1.0"
+dependencies = [
+ "b-spartan",
+ "b-spartan-core",
+ "p3-blake3",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
 name = "b-spartan-core"
 version = "0.1.0"
 dependencies = [
@@ -518,6 +529,17 @@ dependencies = [
  "rand 0.10.4",
  "serde",
  "tracing",
+]
+
+[[package]]
+name = "p3-blake3"
+version = "0.8.0"
+source = "git+https://github.com/cyberbono3/Plonky3?rev=f09676cc247dca9ab257314ed89ae9284540a03f#f09676cc247dca9ab257314ed89ae9284540a03f"
+dependencies = [
+ "blake3",
+ "cpufeatures 0.3.1",
+ "p3-symmetric",
+ "p3-util",
 ]
 
 [[package]]
