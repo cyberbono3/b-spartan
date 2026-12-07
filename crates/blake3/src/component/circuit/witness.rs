@@ -7,7 +7,7 @@ use super::{Recipe, WireId, WordWires};
 use crate::error::Blake3Error;
 
 impl Recipe {
-    pub(in crate::component) fn execute(
+    pub(crate) fn execute(
         self,
         assignment: &mut Assignment,
         public: &[u8],
@@ -37,13 +37,13 @@ impl Recipe {
     }
 }
 
-pub(in crate::component) struct Assignment {
+pub(crate) struct Assignment {
     bits: Vec<u8>,
     initialized: Vec<u8>,
 }
 
 impl Assignment {
-    pub(in crate::component) fn new(
+    pub(crate) fn new(
         private_bits: usize,
         memory: &mut LiveInventory<'_>,
         budget: &mut CodecBudget,
@@ -66,7 +66,7 @@ impl Assignment {
         Ok(Self { bits, initialized })
     }
 
-    pub(in crate::component) fn reset(
+    pub(crate) fn reset(
         &mut self,
         block: &MessageBlock,
     ) -> Result<(), Blake3Error> {
@@ -125,7 +125,7 @@ impl Assignment {
         Ok(self.bits[slot])
     }
 
-    pub(in crate::component) fn read_word(
+    pub(crate) fn read_word(
         &self,
         word: &WordWires,
         public: &[u8],
@@ -204,7 +204,7 @@ impl Assignment {
         Ok(())
     }
 
-    pub(in crate::component) fn pack_into(
+    pub(crate) fn pack_into(
         &self,
         target: &mut Vec<u8>,
     ) -> Result<(), Blake3Error> {
