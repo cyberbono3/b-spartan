@@ -26,8 +26,8 @@ Native proof verification has a local component implementation; normal profile a
 Dependency compilation and field tests do not establish composed protocol correctness.
 
 The user-requested `crates/blake3` / `b-spartan-blake3` application owns the compression circuit,
-witness generation, command handling and private component tests. The root `blake3_prove` example
-is a thin entry point registered by protocol, whose development dependency consumes this crate.
+witness generation, command handling and private component tests. Its public command runner is
+available to application entry points.
 The application's normal dependencies run to protocol/core/P3, never testing. Defaults stay empty;
 its explicit witness-check mode supplies no proof or runtime-profile approval. The default proving
 command remains fail-closed until the aggregate facade and approved profile exist.

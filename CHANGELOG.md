@@ -2,10 +2,6 @@
 
 ## Unreleased
 
-- Added a thin `blake3_prove` example with explicit `--check-witness` and `--help` modes,
-  registered by protocol and backed by the compression crate. Full proving remains gated.
-  [#55](https://github.com/cyberbono3/b-spartan/pull/55)
-
 - Added `b-spartan-blake3` for the compression circuit, complete Boolean witnesses and
   pinned Plonky3 output oracle, with a bounded witness-check command runner.
   Full proving remains gated on the public facade and an approved runtime profile.

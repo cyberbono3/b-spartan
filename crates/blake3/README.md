@@ -2,9 +2,8 @@
 
 This unpublished application crate owns the raw BLAKE3 compression circuit, complete witness
 recipe, component controls and example command handling. It consumes the existing protocol/core
-contracts and pinned `p3-blake3::compress_raw_xof`. The root example contains only `main` and is
-explicitly registered by protocol. Protocol's development edge back to this crate is used only
-for that example; normal library dependencies remain `blake3 -> protocol -> pcs -> core`.
+contracts and pinned `p3-blake3::compress_raw_xof`. Normal library dependencies run
+`blake3 -> protocol -> pcs -> core`. Application entry points can call the public command runner.
 The crate has no dependency on testing and its default features are empty.
 
 The public surface is the command runner and its typed `Blake3Error`. Circuit, witness and
@@ -13,12 +12,9 @@ argument storage and the caller-owned output sink are outside that inventory. It
 summary after dropping the computation's buffers. Reported accounted peaks describe logical
 managed storage, not process RSS, and output errors propagate to the caller.
 
-## Running
+## Command runner
 
-```sh
-cargo run -p b-spartan --example blake3_prove --no-default-features --features prover --locked -- --help
-cargo run -p b-spartan --example blake3_prove --no-default-features --features prover --locked -- --check-witness
-```
+`run` accepts an iterator of command arguments and a caller-owned output sink.
 
 `--check-witness` constructs one shared circuit, computes all sixteen output words with P3,
 generates complete packed witnesses for the zero, ascending-byte and all-`ff` blocks, and checks
@@ -92,6 +88,6 @@ cargo test -p b-spartan-blake3 --no-default-features --locked
 cargo test -p b-spartan-blake3 --no-default-features --features prover --locked
 ```
 
-The `prover` feature forwards to protocol only when explicitly selected. The root example remains
-prover-gated, while the crate's witness/Boolean checks also run without proving features. Native
+The `prover` feature forwards to protocol only when explicitly selected. The crate's witness/Boolean
+checks also run without proving features. Native
 PCS fixture provenance and B1–B3 acceptance remain separate from these component checks.
