@@ -28,7 +28,7 @@ b-spartan-blake3.workspace = true
 name = "blake3_prove"
 path = "../../examples/blake3_prove.rs"
 required-features = ["prover"]
-test = false
+test = true
 
 [lints]
 workspace = true

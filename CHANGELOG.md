@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- [BREAKING] Moved the public `b_spartan_blake3::run` command runner into the
+  `blake3_prove` example. Library callers migrate to `check_default_witnesses(caller_scratch_bytes)`
+  and the read-only `WitnessReport`; the example owns arguments and output.
+  [#55](https://github.com/cyberbono3/b-spartan/pull/55)
+
 - Added `b-spartan-blake3` for the compression circuit, complete Boolean witnesses and
   pinned Plonky3 output oracle, with a bounded witness-check command runner.
   Full proving remains gated on the public facade and an approved runtime profile.

@@ -45,18 +45,43 @@ const IV: [u32; 8] = [
     0x5be0_cd19,
 ];
 
-pub(super) struct WitnessReport {
-    pub(super) batch_size: usize,
-    pub(super) rows: usize,
-    pub(super) accounted_peak_bytes: usize,
+/// Completed witness-check counts and accounted construction/generation peak.
+pub struct WitnessReport {
+    batch_size: usize,
+    rows: usize,
+    accounted_peak_bytes: usize,
 }
 
+impl WitnessReport {
+    /// Number of checked compression instances.
+    #[must_use]
+    pub const fn batch_size(&self) -> usize {
+        self.batch_size
+    }
+
+    /// Number of Boolean relation rows per instance.
+    #[must_use]
+    pub const fn rows(&self) -> usize {
+        self.rows
+    }
+
+    /// Accounted peak bytes during construction and witness generation.
+    #[must_use]
+    pub const fn accounted_peak_bytes(&self) -> usize {
+        self.accounted_peak_bytes
+    }
+}
+
+/// Checks the fixed compression batch, accounting for the caller's live scratch.
+///
+/// # Errors
+/// Returns resource, witness-generation or Boolean relation failures.
 #[tracing::instrument(skip_all)]
-pub(super) fn check_default_witnesses(
-    command_scratch_bytes: usize,
+pub fn check_default_witnesses(
+    caller_scratch_bytes: usize,
 ) -> Result<WitnessReport, Blake3Error> {
     let runner_scratch_bytes = total(&[
-        command_scratch_bytes,
+        caller_scratch_bytes,
         size_of::<CodecBudget>(),
         size_of::<[ExampleLimits; 2]>(),
         size_of::<CompressionContext>(),

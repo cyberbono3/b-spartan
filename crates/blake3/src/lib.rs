@@ -1,6 +1,5 @@
-mod command;
 mod component;
 mod error;
 
-pub use command::run;
+pub use component::{WitnessReport, check_default_witnesses};
 pub use error::Blake3Error;
