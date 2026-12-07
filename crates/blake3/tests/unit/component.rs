@@ -4,6 +4,33 @@ use b_spartan_core::{CodecError, CodecLimits};
 use super::input::fixtures::{TestResult, budget, inputs, limits};
 use super::*;
 
+#[test]
+fn default_witness_check_accounts_for_caller_scratch_and_recovers() -> TestResult
+{
+    let baseline = check_default_witnesses(0)?;
+    assert_eq!(baseline.batch_size(), 3);
+    assert_eq!(baseline.rows(), ROWS);
+    assert!(baseline.accounted_peak_bytes() > 0);
+    assert!(matches!(
+        check_default_witnesses(usize::MAX),
+        Err(Blake3Error::Overflow)
+    ));
+    let maximum = component_limits().max_live_bytes;
+    assert!(matches!(
+        check_default_witnesses(maximum),
+        Err(Blake3Error::LiveLimit { actual, limit })
+            if actual > maximum && limit == maximum
+    ));
+    let repeated = check_default_witnesses(64)?;
+    assert_eq!(repeated.batch_size(), baseline.batch_size());
+    assert_eq!(repeated.rows(), baseline.rows());
+    assert_eq!(
+        repeated.accounted_peak_bytes(),
+        baseline.accounted_peak_bytes() + 64
+    );
+    Ok(())
+}
+
 fn statement<'a>(
     program: &'a CompressionProgram,
     batch: &'a GeneratedBatch,

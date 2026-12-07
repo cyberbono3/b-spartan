@@ -1,20 +1,33 @@
 # BLAKE3 compression application
 
 This unpublished application crate owns the raw BLAKE3 compression circuit, complete witness
-recipe, component controls and example command handling. It consumes the existing protocol/core
+recipe, witness checker and component controls. It consumes the existing protocol/core
 contracts and pinned `p3-blake3::compress_raw_xof`. Normal library dependencies run
-`blake3 -> protocol -> pcs -> core`. Application entry points can call the public command runner.
+`blake3 -> protocol -> pcs -> core`. Application entry points can call the public witness checker.
 The crate has no dependency on testing and its default features are empty.
 
-The public surface is the command runner and its typed `Blake3Error`. Circuit, witness and
-recipe types remain private. The runner manages the fixed demonstration's buffers; command
-argument storage and the caller-owned output sink are outside that inventory. It writes the
-summary after dropping the computation's buffers. Reported accounted peaks describe logical
-managed storage, not process RSS, and output errors propagate to the caller.
+The public checker is
+`check_default_witnesses(caller_scratch_bytes: usize) -> Result<WitnessReport, Blake3Error>`.
+The report provides read-only `batch_size()`, `rows()` and `accounted_peak_bytes()` accessors.
+Circuit, witness and recipe types remain private. The checker manages the fixed demonstration's
+buffers and adds `caller_scratch_bytes` to its checked live-storage inventory. It returns the
+report after dropping the computation's buffers. Reported accounted peaks describe logical
+managed storage, not process RSS.
 
-## Command runner
+## Example command
 
-`run` accepts an iterator of command arguments and a caller-owned output sink.
+The root [`blake3_prove` example](../../examples/blake3_prove.rs) owns `main`, its private `run`
+function, argument parsing and output. Its runner accepts an iterator of command arguments and
+a caller-owned output sink. It supplies the size of its execution-mode value as caller scratch;
+argument storage and the output sink remain outside the component inventory. Output errors
+propagate to the caller.
+
+Run the example and its six command tests from the workspace root:
+
+```sh
+cargo run -p b-spartan --example blake3_prove --no-default-features --features prover --locked -- --check-witness
+cargo test -p b-spartan --example blake3_prove --no-default-features --features prover --locked
+```
 
 `--check-witness` constructs one shared circuit, computes all sixteen output words with P3,
 generates complete packed witnesses for the zero, ascending-byte and all-`ff` blocks, and checks
@@ -39,7 +52,9 @@ for batches 1, 2, 3, 5, 9 and 16, plus independent reference vectors, gadget con
 The component live-memory limit includes circuit, recipe, input, output and scratch storage;
 nested frontend operations receive the remaining allowance. Allocation and work charges use
 one cumulative `CodecBudget` per attempt. Callers account for other live owners and backing
-capacity beyond borrowed input/identity slice lengths in `external_live_bytes`.
+capacity through `caller_scratch_bytes`; the checker includes that value in its private
+`external_live_bytes` inventory. Internal relation calls also charge backing capacity beyond
+borrowed input/identity slice lengths.
 These counts cover named owners, backing buffers and explicit bounded scratch; they exclude
 allocator bookkeeping and compiler/ABI stack frames. The frontend owns its normalization and
 hash work checks, while local construction and generation charge their own work to the budget.
@@ -61,8 +76,8 @@ Normal tests use those fixed constants and the selected P3 API, without regenera
 
 | File | Responsibility |
 | --- | --- |
-| `src/lib.rs` | Module map and the `run` / `Blake3Error` exports. |
-| `src/command.rs` | Argument parsing, command dispatch and output. |
+| `src/lib.rs` | Module map and the checker, report and error exports. |
+| `../../examples/blake3_prove.rs` | Entry point, argument parsing, command dispatch, output and command tests. |
 | `src/error.rs` | Typed command and component errors. |
 | `src/component/mod.rs` | Demonstration, compression program, batch generation and relation checks. |
 | `src/component/input.rs` | Validated context, message/output representation and P3 oracle. |
@@ -75,12 +90,12 @@ controls can inspect construction details without adding test-only production in
 
 ## Component controls
 
-Private circuit, arithmetic, witness, resource and command controls live in `tests/unit/`.
-The files `command.rs`, `component.rs`, `input.rs`, `resources.rs` and `witness.rs` contain the
+Private circuit, arithmetic, witness and resource controls live in `tests/unit/`.
+The files `component.rs`, `input.rs`, `resources.rs` and `witness.rs` contain the
 corresponding tests; `fixtures.rs` holds shared reference inputs and test factories. Each file
 is declared as a `#[cfg(test)]` child of its owning source module through `#[path]`, preserving
 private access and existing test names. They compile as unit tests, with no additional Cargo
-integration target or production API.
+integration target. Command tests live inline in the example.
 Run the owner directly:
 
 ```sh

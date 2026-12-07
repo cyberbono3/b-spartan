@@ -30,8 +30,9 @@ Rust source components. Use that toolchain for development and validation.
 
 The virtual workspace configuration is in [Cargo.toml](Cargo.toml); its default member is
 the `b-spartan` protocol library. Testing owns the prover-gated `b1_fixturegen` maintenance
-binary; `b-spartan-blake3` supplies a library command runner for witness checks. The full proof
-CLI remains pending. Use `cargo build --locked`
+binary; `b-spartan-blake3` supplies the witness checker called by the
+[`blake3_prove` example](examples/blake3_prove.rs), which owns command handling and output.
+The full proof CLI remains pending. Use `cargo build --locked`
 with the checked-in root lockfile. Core's public field contract is in
 [crates/core/src/field.rs](crates/core/src/field.rs); layout and claim contracts are documented in
 [crates/core/README.md](crates/core/README.md).
