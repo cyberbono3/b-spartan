@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/pcs", "crates/protocol", "crates/testing"]
+members = ["crates/core", "crates/pcs", "crates/protocol", "crates/testing", "crates/blake3"]
 default-members = ["crates/protocol"]
 
 [workspace.package]
@@ -12,6 +12,7 @@ publish = false
 b-spartan-core = { path = "crates/core", version = "=0.1.0", default-features = false }
 b-spartan-pcs = { path = "crates/pcs", version = "=0.1.0", default-features = false }
 b-spartan = { path = "crates/protocol", version = "=0.1.0", default-features = false }
+b-spartan-blake3 = { path = "crates/blake3", version = "=0.1.0", default-features = false }
 p3-binary-field = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }
 p3-blake3 = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }
 p3-field = { git = "https://github.com/cyberbono3/Plonky3", rev = "f09676cc247dca9ab257314ed89ae9284540a03f", version = "=0.8.0", default-features = false }

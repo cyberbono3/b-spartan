@@ -11,7 +11,8 @@ This is non-zero-knowledge research. Commitments and proofs may expose witness-d
 small instances may reveal the entire witness. Make no production, audit, knowledge-soundness,
 end-to-end 100-bit security or quantum-security claims.
 
-The repository contains the S1–S4 four-member Rust 2024 component workspace, version 0.1.0.
+The repository contains the S1–S4 four component members plus a BLAKE3 application member,
+using Rust 2024 and version 0.1.0.
 Core supplies public tower-field bytes, checked layouts, packed claims, a provisional shared
 transcript, bounded codec/shared-budget primitives and component tests;
 PCS supplies checked candidate O2 geometry, event counts, fail-closed profile admission and
@@ -23,6 +24,13 @@ planned. PR1 circuit bytes/identity are a candidate component contract, not a B3
 Local proving features enable commitment and consuming arbitrary-point opening components.
 Native proof verification has a local component implementation; normal profile admission stays closed.
 Dependency compilation and field tests do not establish composed protocol correctness.
+
+The user-requested `crates/blake3` / `b-spartan-blake3` application owns the compression circuit,
+witness generation, command handling and private component tests. The root `blake3_prove` example
+is a thin entry point registered by protocol, whose development dependency consumes this crate.
+The application's normal dependencies run to protocol/core/P3, never testing. Defaults stay empty;
+its explicit witness-check mode supplies no proof or runtime-profile approval. The default proving
+command remains fail-closed until the aggregate facade and approved profile exist.
 
 Preserve these distinctions when describing decisions:
 

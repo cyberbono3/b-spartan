@@ -24,14 +24,25 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 name = "b-spartan"
 version = "0.1.0"
 dependencies = [
+ "b-spartan-blake3",
  "b-spartan-core",
  "b-spartan-pcs",
  "p3-binary-field",
- "p3-blake3",
  "p3-challenger",
  "p3-field",
  "p3-multilinear-util",
  "p3-sumcheck",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
+name = "b-spartan-blake3"
+version = "0.1.0"
+dependencies = [
+ "b-spartan",
+ "b-spartan-core",
+ "p3-blake3",
  "thiserror 2.0.18",
  "tracing",
 ]

@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- Added the BLAKE3 compression circuit and complete Boolean witness generator at
-  `examples/blake3_prove.rs`, with a pinned Plonky3 output oracle and frontend component tests.
-  Executable proving awaits the public facade and runtime profile acceptance.
+- Added `b-spartan-blake3` for the compression circuit, complete Boolean witnesses and
+  pinned Plonky3 output oracle, with a thin `blake3_prove` example entry point.
+  Its explicit `--check-witness` mode runs component checks; full proving remains gated.
   [#53](https://github.com/cyberbono3/b-spartan/pull/53)
 
 - Fixed aggregate verification to check and charge transcript initialization before allocating,

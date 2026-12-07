@@ -22,11 +22,13 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-p3-blake3.workspace = true
+b-spartan-blake3.workspace = true
 
-[[test]]
-name = "blake3_prove_components"
-path = "tests/blake3_prove_components.rs"
+[[example]]
+name = "blake3_prove"
+path = "../../examples/blake3_prove.rs"
+required-features = ["prover"]
+test = false
 
 [lints]
 workspace = true
