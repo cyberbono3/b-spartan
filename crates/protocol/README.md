@@ -1,5 +1,23 @@
 # Protocol components
 
+## BLAKE3 example
+
+The application crate [`b-spartan-blake3`](../blake3/README.md) owns the compression circuit,
+witness generation, command handling and component controls. The root
+[`blake3_prove`](../../examples/blake3_prove.rs) example is a thin `main` that delegates to it.
+Protocol registers this target explicitly and uses the application crate only as a development
+dependency. Its normal library dependency graph is unchanged; no application depends on testing.
+
+```sh
+cargo run -p b-spartan --example blake3_prove --no-default-features --features prover --locked -- --check-witness
+```
+
+The explicit `--check-witness` mode builds the shared circuit, calculates independent outputs,
+generates the three default witnesses and checks the real frontend relation. It reports component
+checks only. The default command returns a typed error because full proving still requires the
+public aggregate facade and accepted runtime profiles. No proof is generated or verified by this
+mode. Private unit tests run directly in `b-spartan-blake3` in both feature configurations.
+
 ## Caller policy
 
 `params` supplies PR2's caller-owned policy preflight and conditional accounting. Construct
