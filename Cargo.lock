@@ -27,6 +27,7 @@ dependencies = [
  "b-spartan-core",
  "b-spartan-pcs",
  "p3-binary-field",
+ "p3-blake3",
  "p3-challenger",
  "p3-field",
  "p3-multilinear-util",
@@ -518,6 +519,17 @@ dependencies = [
  "rand 0.10.4",
  "serde",
  "tracing",
+]
+
+[[package]]
+name = "p3-blake3"
+version = "0.8.0"
+source = "git+https://github.com/cyberbono3/Plonky3?rev=f09676cc247dca9ab257314ed89ae9284540a03f#f09676cc247dca9ab257314ed89ae9284540a03f"
+dependencies = [
+ "blake3",
+ "cpufeatures 0.3.1",
+ "p3-symmetric",
+ "p3-util",
 ]
 
 [[package]]

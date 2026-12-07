@@ -1,5 +1,54 @@
 # Protocol components
 
+## BLAKE3 example components
+
+[`examples/blake3_prove.rs`](../../examples/blake3_prove.rs) contains the shared Boolean circuit
+and witness generator for one raw BLAKE3 compression per assignment. The permanent
+`blake3_prove_components` integration target compiles this source with its inline tests in both
+feature modes. It uses `p3-blake3::compress_raw_xof` from the workspace's pinned Plonky3 revision
+as the independent output oracle. This development dependency enables no proving feature.
+
+Each assignment exposes the eight-word chaining value, 64-bit counter, 32-bit block length,
+32-bit flags and all sixteen output words as 896 public bits. The supplied 64-byte block and
+all intermediate bits and carries occupy 28,848 private bits. One immutable circuit has
+28,848 rows and 145,524 normalized nonzeros, shared across the ordered batch. Words use
+little-endian bytes and bits are LSB-first. Context validation requires length at most 64 and
+flags within `0x7f`; raw compression consumes all supplied bytes without padding or tree checks.
+
+The generator preserves caller-provided expected outputs, initializes every private wire once,
+and checks its result against those outputs. Component tests exercise the real frontend relation
+for batches 1, 2, 3, 5, 9 and 16, plus independent reference vectors, gadget controls and mutations.
+The example's live-memory limit includes circuit, recipe, input, output and scratch storage;
+nested frontend operations receive the remaining allowance. Allocation and work charges use
+one cumulative `CodecBudget` per attempt. Callers account for other live owners and backing
+capacity beyond borrowed input/identity slice lengths in `external_live_bytes`.
+These counts cover named owners, backing buffers and explicit bounded scratch; they exclude
+allocator bookkeeping and compiler/ABI stack frames. The frontend owns its normalization and
+hash work checks, while local construction and generation charge their own work to the budget.
+The oracle additionally reserves 192 `u32` words and 48 `usize` words of scratch. This conservative
+allowance covers its block/parameter/output arrays and the pinned scalar compressor's working
+vector, message/CV copies, expanded parameters, mapped parameters, result and schedule/index
+temporaries, including overlapping return construction. Context and supplied block storage are
+counted separately. This bound is tied to the selected scalar source and must be reviewed if
+that source changes.
+
+The eight frozen compression vectors were qualified separately with released `blake3 1.8.7`
+(registry checksum `6d9e454fc11f76977dc803893aff6304ed33d6a26efae8696573bea74baa27ae`)
+and an independent word-arithmetic model. The three full-block root cases also match the release's
+public Hasher XOF. Inputs and full expected outputs are explicit in the inline tests; they cover
+counter halves, nondefault chaining values, lengths 0/1/63/64 and flags through `0x7f`.
+Normal tests use those fixed constants and the selected P3 API, without regenerating vectors.
+
+```sh
+cargo test -p b-spartan --test blake3_prove_components --no-default-features --locked
+cargo test -p b-spartan --test blake3_prove_components --no-default-features --features prover --locked
+```
+
+There is currently no executable target or `main`: the public aggregate proving/typed verification
+facade and accepted runtime profiles remain prerequisites. Relation checks do not produce or
+verify proofs. Full proof runs, typed/byte verification and verifier-only application fixtures
+remain pending for all six batch geometries. This is experimental, non-zero-knowledge work.
+
 ## Caller policy
 
 `params` supplies PR2's caller-owned policy preflight and conditional accounting. Construct
