@@ -31,6 +31,9 @@ is a thin entry point registered by protocol, whose development dependency consu
 The application's normal dependencies run to protocol/core/P3, never testing. Defaults stay empty;
 its explicit witness-check mode supplies no proof or runtime-profile approval. The default proving
 command remains fail-closed until the aggregate facade and approved profile exist.
+The user-selected BLAKE3 test layout lives in `crates/blake3/tests/unit/`, loaded as
+`#[cfg(test)]` children of the original owner modules. This overrides inline test-body placement
+for this crate while preserving private access and avoiding production test hooks.
 
 Preserve these distinctions when describing decisions:
 

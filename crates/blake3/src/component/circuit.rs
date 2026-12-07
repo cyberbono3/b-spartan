@@ -335,23 +335,34 @@ impl<'a> Builder<'a> {
             *word = WordWires::private(index * 32)?;
         }
         let mut schedule: [usize; 16] = std::array::from_fn(|index| index);
-        for _ in 0..7 {
-            for (index, indices) in G_INDICES.into_iter().enumerate() {
-                self.mix(
-                    &mut state,
-                    indices,
-                    [
-                        &message[schedule[2 * index]],
-                        &message[schedule[2 * index + 1]],
-                    ],
-                )?;
-            }
+        self.compress_round(&mut state, &message, &schedule)?;
+        for _ in 1..7 {
             schedule = std::array::from_fn(|index| {
                 schedule[MESSAGE_PERMUTATION[index]]
             });
+            self.compress_round(&mut state, &message, &schedule)?;
         }
         self.output_rows(&state)?;
         Ok(state)
+    }
+
+    fn compress_round(
+        &mut self,
+        state: &mut [WordWires; 16],
+        message: &[WordWires; 16],
+        schedule: &[usize; 16],
+    ) -> Result<(), Blake3Error> {
+        for (index, indices) in G_INDICES.into_iter().enumerate() {
+            self.mix(
+                state,
+                indices,
+                [
+                    &message[schedule[2 * index]],
+                    &message[schedule[2 * index + 1]],
+                ],
+            )?;
+        }
+        Ok(())
     }
 
     fn output_rows(

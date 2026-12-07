@@ -57,7 +57,7 @@ that source changes.
 The eight frozen compression vectors were qualified separately with released `blake3 1.8.7`
 (registry checksum `6d9e454fc11f76977dc803893aff6304ed33d6a26efae8696573bea74baa27ae`)
 and an independent word-arithmetic model. The three full-block root cases also match the release's
-public Hasher XOF. Inputs and full expected outputs are explicit in the inline tests; they cover
+public Hasher XOF. Inputs and full expected outputs are explicit in `tests/unit/fixtures.rs`; they cover
 counter halves, nondefault chaining values, lengths 0/1/63/64 and flags through `0x7f`.
 Normal tests use those fixed constants and the selected P3 API, without regenerating vectors.
 
@@ -79,9 +79,13 @@ controls can inspect construction details without adding test-only production in
 
 ## Component controls
 
-Private circuit, arithmetic, witness, resource and command controls live inline in their owning
-modules. The former protocol test wrapper has been removed; no source is included from the
-examples directory. Run the owner directly:
+Private circuit, arithmetic, witness, resource and command controls live in `tests/unit/`.
+The files `command.rs`, `component.rs`, `input.rs`, `resources.rs` and `witness.rs` contain the
+corresponding tests; `fixtures.rs` holds shared reference inputs and test factories. Each file
+is declared as a `#[cfg(test)]` child of its owning source module through `#[path]`, preserving
+private access and existing test names. They compile as unit tests, with no additional Cargo
+integration target or production API. The former protocol test wrapper remains removed.
+Run the owner directly:
 
 ```sh
 cargo test -p b-spartan-blake3 --no-default-features --locked
