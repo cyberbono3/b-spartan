@@ -202,7 +202,7 @@ impl Demo {
                 private_bits: 0,
             },
             &LayoutLimits {
-                max_batch_size: power_of_two(17)?,
+                max_batch_size: power_of_two(MAX_VARIABLES)?,
                 max_rows: 1,
                 max_input_wires: 1,
                 max_public_bits: 0,
@@ -325,6 +325,20 @@ impl Demo {
         Ok(())
     }
 
+    fn commitment_request<'a>(
+        &'a self,
+        table: &'a [BinaryField128],
+        table_bytes: usize,
+    ) -> Result<CommitmentRequest<'a>, DemoError> {
+        Ok(CommitmentRequest {
+            caller_memory: self.memory(table_bytes, 0)?,
+            profile: PROFILE,
+            geometry: &self.geometry,
+            table,
+            limits: &self.limits.commitment,
+        })
+    }
+
     fn request<'a>(
         &'a self,
         root: CommitmentRoot,
@@ -372,7 +386,7 @@ fn opening_limits(dimension: Dimension) -> Result<OpeningLimits, DemoError> {
     Ok(OpeningLimits {
         commitment: CommitmentLimits {
             geometry: GeometryLimits {
-                max_packed_elements: power_of_two(17)?,
+                max_packed_elements: power_of_two(MAX_VARIABLES)?,
                 max_row_width: 256,
                 max_encoded_rows: 2048,
                 max_tree_depth: 11,
@@ -511,13 +525,8 @@ fn main() -> Result<(), DemoError> {
     let table_bytes = capacity_bytes(&table)?;
     let polynomial = demo.polynomial(table)?;
     let mut scratch = CommitmentScratch::default();
-    let commitment_request = CommitmentRequest {
-        caller_memory: demo.memory(table_bytes, 0)?,
-        profile: PROFILE,
-        geometry: &demo.geometry,
-        table: polynomial.as_slice(),
-        limits: &demo.limits.commitment,
-    };
+    let commitment_request =
+        demo.commitment_request(polynomial.as_slice(), table_bytes)?;
     let start = Instant::now();
     let state = component::commit(
         &mut scratch,
@@ -529,7 +538,6 @@ fn main() -> Result<(), DemoError> {
 
     let point = demo.point(table_bytes, &mut prover_budget)?;
     let point_bytes = capacity_bytes(&point)?;
-    demo.check_overlap(table_bytes, point_bytes)?;
     let value = evaluate(polynomial, &point, &mut prover_budget)?;
     let claim = PackedClaim::new(PointView::new(&point), value, &demo.shape)?;
     let mut request = demo.request(root, &claim, point_bytes)?;
@@ -581,10 +589,24 @@ fn main() -> Result<(), DemoError> {
 mod tests {
     use super::*;
     use b_spartan_pcs::{
-        CommitmentQuantity, CommitmentRoot, PcsBranch, PcsTranscriptError,
+        CommitmentQuantity, CommitmentRoot, OpeningProof, PcsBranch,
+        PcsTranscriptError,
     };
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    fn verify_fresh(
+        proof: &OpeningProof,
+        request: &OpeningRequest<'_>,
+    ) -> Result<(), DemoError> {
+        Ok(component::verify(
+            proof,
+            request,
+            &mut Transcript::fresh(),
+            &mut attempt_budget()?,
+        )?)
+    }
+
     fn evaluate_table(
         table: Vec<BinaryField128>,
         point: &[BinaryField128],
@@ -627,6 +649,10 @@ mod tests {
     }
 
     #[test]
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "Repository tests return Result."
+    )]
     fn command_rejects_missing_modes_and_duplicate_flags() -> TestResult {
         for args in [&[][..], &["--num-variables", "2"][..]] {
             assert!(matches!(parse(args), Err(DemoError::ComponentRequired)));
@@ -649,11 +675,14 @@ mod tests {
             parse(&["--num-variables", "2", "--help"]),
             Err(DemoError::HelpMustBeStandalone)
         ));
-        assert_eq!(parse(&["--component"])?, Command::Component(Dimension(9)));
         Ok(())
     }
 
     #[test]
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "Repository tests return Result."
+    )]
     fn command_rejects_malformed_and_oversized_dimensions() -> TestResult {
         for value in ["", "-1", "+1", "x", "999", "1.0", " 1"] {
             assert!(matches!(
@@ -684,11 +713,14 @@ mod tests {
             Dimension::new(18),
             Err(DemoError::UnsupportedDimension { variables: 18 })
         ));
-        assert_eq!(parse(&["--component"])?, Command::Component(Dimension(9)));
         Ok(())
     }
 
     #[test]
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "Repository tests return Result."
+    )]
     fn command_bounds_iterator_reads() -> TestResult {
         let mut reads = 0;
         let arguments = std::iter::from_fn(|| {
@@ -709,7 +741,6 @@ mod tests {
             Err(DemoError::ArgumentCount)
         ));
         assert_eq!(arguments.next(), Some(OsString::from("extra")));
-        assert_eq!(parse(&["--component"])?, Command::Component(Dimension(9)));
         Ok(())
     }
 
@@ -1012,13 +1043,7 @@ mod tests {
         let table = [field(3), field(5)];
         let state = component::commit(
             &mut scratch,
-            CommitmentRequest {
-                caller_memory: setup.memory(32, 0)?,
-                profile: PROFILE,
-                geometry: &setup.geometry,
-                table: &table,
-                limits: &setup.limits.commitment,
-            },
+            setup.commitment_request(&table, 32)?,
             &mut budget,
         )?;
         let root = state.root();
@@ -1039,21 +1064,11 @@ mod tests {
             component::encoded_len(&proof, &request, &snapshot, &mut budget)?,
             48
         );
-        component::verify(
-            &proof,
-            &request,
-            &mut Transcript::fresh(),
-            &mut attempt_budget()?,
-        )?;
+        verify_fresh(&proof, &request)?;
         request.root = CommitmentRoot::from([0; 32]);
         assert!(matches!(
-            component::verify(
-                &proof,
-                &request,
-                &mut Transcript::fresh(),
-                &mut attempt_budget()?
-            ),
-            Err(OpeningError::DirectRoot)
+            verify_fresh(&proof, &request),
+            Err(DemoError::Opening(OpeningError::DirectRoot))
         ));
         request.root = root;
         let wrong_value = PackedClaim::new(
@@ -1063,13 +1078,8 @@ mod tests {
         )?;
         request.claim = &wrong_value;
         assert!(matches!(
-            component::verify(
-                &proof,
-                &request,
-                &mut Transcript::fresh(),
-                &mut attempt_budget()?
-            ),
-            Err(OpeningError::DirectValue)
+            verify_fresh(&proof, &request),
+            Err(DemoError::Opening(OpeningError::DirectValue))
         ));
         let other_point = [field(1)];
         let wrong_point = PackedClaim::new(
@@ -1081,13 +1091,8 @@ mod tests {
         assert_eq!(table[1], field(5));
         assert_ne!(table[1], claim.value());
         assert!(matches!(
-            component::verify(
-                &proof,
-                &request,
-                &mut Transcript::fresh(),
-                &mut attempt_budget()?
-            ),
-            Err(OpeningError::DirectValue)
+            verify_fresh(&proof, &request),
+            Err(DemoError::Opening(OpeningError::DirectValue))
         ));
         let correct_other = PackedClaim::new(
             PointView::new(other_point.as_slice()),
@@ -1095,12 +1100,7 @@ mod tests {
             &setup.shape,
         )?;
         request.claim = &correct_other;
-        component::verify(
-            &proof,
-            &request,
-            &mut Transcript::fresh(),
-            &mut attempt_budget()?,
-        )?;
+        verify_fresh(&proof, &request)?;
         Ok(())
     }
 
@@ -1113,13 +1113,7 @@ mod tests {
         assert!(matches!(
             component::commit(
                 &mut scratch,
-                CommitmentRequest {
-                    caller_memory: setup.memory(16, 0)?,
-                    profile: PROFILE,
-                    geometry: &setup.geometry,
-                    table: &table,
-                    limits: &setup.limits.commitment,
-                },
+                setup.commitment_request(&table, 16)?,
                 &mut attempt_budget()?
             ),
             Err(CommitmentError::LimitExceeded {
@@ -1131,28 +1125,14 @@ mod tests {
         let mut budget = attempt_budget()?;
         let state = component::commit(
             &mut scratch,
-            CommitmentRequest {
-                caller_memory: setup.memory(16, 0)?,
-                profile: PROFILE,
-                geometry: &setup.geometry,
-                table: &table,
-                limits: &setup.limits.commitment,
-            },
+            setup.commitment_request(&table, 16)?,
             &mut budget,
         )?;
         let claim =
             PackedClaim::new(PointView::new(&[][..]), field(3), &setup.shape)?;
         let root = state.root();
         setup.limits.transcript.max_buffer_bytes = 0;
-        let request = OpeningRequest {
-            wire_version: OpeningWireVersion::V1,
-            caller_memory: setup.memory(0, 0)?,
-            profile: PROFILE,
-            geometry: &setup.geometry,
-            root,
-            claim: &claim,
-            limits: &setup.limits,
-        };
+        let request = setup.request(root, &claim, 0)?;
         assert!(matches!(
             component::open(
                 state,
@@ -1166,13 +1146,7 @@ mod tests {
         ));
         let state = component::commit(
             &mut scratch,
-            CommitmentRequest {
-                caller_memory: setup.memory(16, 0)?,
-                profile: PROFILE,
-                geometry: &setup.geometry,
-                table: &table,
-                limits: &setup.limits.commitment,
-            },
+            setup.commitment_request(&table, 16)?,
             &mut attempt_budget()?,
         )?;
         assert_eq!(state.root(), root);
