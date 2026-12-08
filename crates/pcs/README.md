@@ -13,6 +13,63 @@ geometry-dependent work or allocation in an application path. Unknown identifier
 `UnapprovedProfile`. Neither a large resource limit nor the `prover` feature changes
 admission. Mathematical component callers can inspect candidate schedules independently.
 
+## Component example
+
+Run the deterministic commit → open → verify demonstration with explicit component selection:
+
+```sh
+cargo run -p b-spartan-pcs --release --no-default-features --features prover --locked \
+    --example ligerito -- --component
+cargo run -p b-spartan-pcs --release --no-default-features --features prover --locked \
+    --example ligerito -- --component --num-variables 17
+```
+
+The example defaults to nine variables (512 field elements) and accepts dimensions 0 through 17.
+Use standalone `--help` for usage. Missing component selection, duplicate options, unknown arguments
+and invalid dimensions reject before setup. The upper bound is an example resource policy; the
+library's candidate range remains 0 through 28. No dependency pins or runtime admission rules change.
+
+The default uses two committed levels, folds `[1, 1]`, 160 distinct queries per level and a
+128-element terminal reveal. Dimensions 0–8 directly reveal the table without randomized PCS
+checks. Dimension 17 uses folds `[8, 1]` and reveals 256 elements. Verification receives the original
+root, independently held point/value and component proof after the input polynomial, retained
+commitment state, scratch and prover transcript have been dropped.
+
+The report gives the selected geometry, successful verification, separate commitment/opening/
+verification durations and exact V1 component proof bytes. Proof bytes exclude the separately
+supplied root, point/value and expected context. Timing excludes input generation, MLE evaluation,
+length inspection and output; one execution is not a benchmark. Computation, verification and
+output errors propagate to an unsuccessful process exit.
+
+This is experimental non-zero-knowledge component conformance. Revealed proof data may expose the
+entire input. It supplies no composed Boolean R1CS proof, runtime-profile approval, B1–B3 technical
+acceptance or security-level claim. The checked `PackedShape` is only a dimensional adapter for
+`PackedClaim`; the arbitrary field table is not a Boolean witness for that shape.
+
+Demo input version 1 hashes `domain || 0x00 || u64_le(index)` with core's Keccak-256, using ASCII
+domains `b-spartan/pcs-example/table/v1` and `b-spartan/pcs-example/point/v1`. The first 16 digest bytes
+are public little-endian tower coordinates. Table prefixes are independent of dimension. The
+MSB-order point is constructed after commitment: its first two coordinates are zero and one;
+later coordinates use their indexed point hash with bit 1 of byte 0 set. These deterministic
+points are demonstration inputs, not unpredictable challenges. The owned P3 polynomial is folded
+in place and dropped before opening.
+
+Finite limits cap geometry at 16 MiB modeled allocation and 2^20 work units; native operations at
+128 MiB peak, 64 MiB retained and 2^38 work units; transcript frames/buffers at 8/64 KiB; and each
+attempt's cumulative bytes/allocation/work at 16 MiB/512 MiB/2^38 units. Recursive transcripts allow
+16,384 draws; direct transcripts allow none. The prover shares one budget across setup, commitment,
+opening and length inspection. Verification starts an independent transcript and budget.
+
+Setup allocation is charged once through `CodecBudget::allocate`, including returned excess
+capacity and count work. Generation charges 256 structural units per table/point element;
+folding charges three units per eliminated pair (P−1 pairs). These are accounting weights, not
+instruction counts or time bounds. Current caller accounting includes actual table/point
+capacities and a fixed 16 KiB allowance for options, setup, stack metadata, hash buffers and stdio.
+While preparing the point and folding the polynomial, it also reserves the previously enforced
+64 MiB native retained ceiling. PCS calls account for their own state, proof, scratch and
+transcript storage. Dropping buffers refunds no cumulative allowance. These conventions do not
+bound process RSS, allocator metadata or every native allocation failure.
+
 ## Schedule and events
 
 | Packed variables | Commitments and folds | Revealed elements |
@@ -344,6 +401,32 @@ revision, dependency identities, expected root/point/value and each asset hash. 
 `opening-v1.sha256` anchors the reviewed manifest. Generation inputs are separate; tests never
 regenerate fixtures. The verifier suite checks all 291,315 frozen proper-prefix offsets, including
 every selected atomic/structural boundary and the bounded interior selections.
+
+The manifest's lock hash identifies the historical capture at
+`331e4d032e4fd7f4c5658040e541cd2651725a82`. It remains
+`85feddb03916d412a9b89f095a88b45c4f1eb74426f0f5ed2f5ad01e94cb6d26`; it is not replaced with
+the current workspace hash. The loader separately admits replay under that original lock or
+the qualified BLAKE3-crate lock
+`441c8c6badf642129cdde3eea459342b13320fb0241efcb189672cc40140e9b2` from
+[#54](https://github.com/cyberbono3/b-spartan/pull/54).
+That lock adds only the `b-spartan-blake3` and pinned `p3-blake3` package records. All 125
+pre-existing package records, including the 113 reachable from PCS, are unchanged.
+These counts document this specific compatibility review; the loader enforces exact
+lock identities and retains the native release/checksum checks. Other workspace lock changes
+require separate qualification and continue to reject. The fixture manifest, anchor, proof/cut
+bytes and generator's exact capture-lock checks are unchanged. Replay qualification supplies
+no feature-isolation, runtime-profile or B1–B3 acceptance claim.
+
+The loader also admits replay under the command-example lock
+`2036d324f1804432cdf0924a26d32ac78344a2251a93fe80a1cd81699b70d10f`.
+Relative to the qualified BLAKE3-crate lock, only the `b-spartan` package record changes:
+it adds the `b-spartan-blake3` example dev-dependency. All other 126 package records and
+all 113 records reachable from PCS remain identical. The isolated PCS verifier and prover
+feature graphs match both historical locks. The finite replay set preserves the exact capture
+identity, native checksums and frozen fixture bytes; replacing the capture field with either
+replay identity still rejects. The replay qualification ran the owner contracts, fixture,
+negative, opening and parser-stress controls with the current dependency policy. It does not
+approve a runtime profile or supply B1–B3 acceptance.
 
 ```sh
 cargo test -p b-spartan-pcs --release --no-default-features --locked \

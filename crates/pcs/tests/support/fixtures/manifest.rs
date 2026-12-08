@@ -32,6 +32,13 @@ pub(super) use super::fixture_outcome::Expected;
 
 type Records<'a> = super::fixture_format::Records<'a, FixtureError>;
 
+const CAPTURE_LOCK_SHA256: &str =
+    "85feddb03916d412a9b89f095a88b45c4f1eb74426f0f5ed2f5ad01e94cb6d26";
+const BLAKE3_REPLAY_LOCK_SHA256: &str =
+    "441c8c6badf642129cdde3eea459342b13320fb0241efcb189672cc40140e9b2";
+const COMMAND_REPLAY_LOCK_SHA256: &str =
+    "2036d324f1804432cdf0924a26d32ac78344a2251a93fe80a1cd81699b70d10f";
+
 impl Manifest {
     pub(super) fn parse(text: &str) -> Result<Self, FixtureError> {
         let mut records = Records::new(text)?;
@@ -73,14 +80,10 @@ fn header(records: &mut Records<'_>) -> Result<(), FixtureError> {
         hex::<20>(value)?;
     }
     hex::<32>(source[4])?;
-    let lock = records.next::<2>("lock")?;
-    if hex::<32>(lock[1])?
-        != digest(include_bytes!("../../../../../Cargo.lock"))
-    {
-        return Err(FixtureError::Record {
-            line: records.number,
-        });
-    }
+    lock_identity(
+        records,
+        digest(include_bytes!("../../../../../Cargo.lock")),
+    )?;
     records.fixed(["target", "aarch64-apple-darwin", "1.98.1"])?;
     let features = records.next::<3>("features")?;
     hex::<32>(features[1])?;
@@ -99,6 +102,24 @@ fn header(records: &mut Records<'_>) -> Result<(), FixtureError> {
         "https://github.com/cyberbono3/Plonky3",
         "f09676cc247dca9ab257314ed89ae9284540a03f",
     ])
+}
+
+fn lock_identity(
+    records: &mut Records<'_>,
+    replay_digest: [u8; 32],
+) -> Result<(), FixtureError> {
+    let lock = records.next::<2>("lock")?;
+    let captured = hex::<32>(CAPTURE_LOCK_SHA256)?;
+    let qualified = hex::<32>(BLAKE3_REPLAY_LOCK_SHA256)?;
+    let command = hex::<32>(COMMAND_REPLAY_LOCK_SHA256)?;
+    if hex::<32>(lock[1])? != captured
+        || ![captured, qualified, command].contains(&replay_digest)
+    {
+        return Err(FixtureError::Record {
+            line: records.number,
+        });
+    }
+    Ok(())
 }
 
 fn dependencies(records: &mut Records<'_>) -> Result<(), FixtureError> {
@@ -341,6 +362,93 @@ impl Cutset {
 mod tests {
     use super::*;
     use b_spartan_pcs::{OpeningError, OpeningPart};
+
+    #[test]
+    fn qualified_replay_preserves_the_original_capture_identity()
+    -> Result<(), FixtureError> {
+        let text = include_str!("../../fixtures/opening-v1/manifest.tsv");
+        let valid = Manifest::parse(text)?;
+        assert_eq!(valid.cases.len(), 59);
+        assert_eq!(valid.cuts.len(), 18);
+        for wrong in [
+            BLAKE3_REPLAY_LOCK_SHA256,
+            COMMAND_REPLAY_LOCK_SHA256,
+            &"00".repeat(32),
+        ] {
+            let altered = text.replacen(CAPTURE_LOCK_SHA256, wrong, 1);
+            assert!(matches!(
+                Manifest::parse(&altered),
+                Err(FixtureError::Record { line: 5 })
+            ));
+        }
+        assert_eq!(Manifest::parse(text)?.cases.len(), 59);
+        Ok(())
+    }
+
+    #[test]
+    fn only_the_capture_and_qualified_replay_locks_are_admitted()
+    -> Result<(), FixtureError> {
+        let text = format!("lock\t{CAPTURE_LOCK_SHA256}\n");
+        let current = digest(include_bytes!("../../../../../Cargo.lock"));
+        for replay in [
+            CAPTURE_LOCK_SHA256,
+            BLAKE3_REPLAY_LOCK_SHA256,
+            COMMAND_REPLAY_LOCK_SHA256,
+        ] {
+            let mut records = Records::new(&text)?;
+            let replay_digest = hex::<32>(replay)?;
+            lock_identity(&mut records, replay_digest)?;
+            records.finish()?;
+        }
+        assert!(matches!(
+            lock_identity(&mut Records::new(&text)?, [0; 32]),
+            Err(FixtureError::Record { line: 1 })
+        ));
+        assert!(matches!(
+            lock_identity(&mut Records::new("lock\t00FF\n")?, current),
+            Err(FixtureError::Hex)
+        ));
+        assert!(matches!(
+            lock_identity(&mut Records::new("unknown\tvalue\n")?, current),
+            Err(FixtureError::Record { line: 1 })
+        ));
+        lock_identity(&mut Records::new(&text)?, current)?;
+        Ok(())
+    }
+
+    #[test]
+    fn unqualified_dependency_and_workspace_lock_changes_reject()
+    -> Result<(), FixtureError> {
+        let text = format!("lock\t{CAPTURE_LOCK_SHA256}\n");
+        let lock = include_str!("../../../../../Cargo.lock");
+        lock_identity(&mut Records::new(&text)?, digest(lock.as_bytes()))?;
+        for (original, replacement) in [
+            (
+                "name = \"ligerito\"\nversion = \"0.8.0\"",
+                "name = \"ligerito\"\nversion = \"0.8.1\"",
+            ),
+            (
+                "2e14d2d13954c21a5152d4b2e35b8256f68b0064f332b2b327818fc74b166785",
+                "0000000000000000000000000000000000000000000000000000000000000000",
+            ),
+            (
+                "f09676cc247dca9ab257314ed89ae9284540a03f",
+                "0000000000000000000000000000000000000000",
+            ),
+            ("b-spartan-blake3", "unqualified-application"),
+        ] {
+            let altered = lock.replacen(original, replacement, 1);
+            assert_ne!(altered, lock);
+            assert!(matches!(
+                lock_identity(
+                    &mut Records::new(&text)?,
+                    digest(altered.as_bytes())
+                ),
+                Err(FixtureError::Record { line: 1 })
+            ));
+        }
+        Ok(())
+    }
 
     #[test]
     fn records_require_exact_canonical_columns_and_line_endings()

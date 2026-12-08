@@ -27,6 +27,12 @@ p3-multilinear-util.workspace = true
 sha2.workspace = true
 blake3.workspace = true
 
+[[example]]
+name = "ligerito"
+path = "examples/ligerito/src/main.rs"
+required-features = ["prover"]
+test = true
+
 [[test]]
 name = "params"
 path = "tests/params_public.rs"
