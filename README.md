@@ -28,8 +28,8 @@ elements and reduces that evaluation to a PCS opening. The verifier evaluates th
 matrices directly.
 
 The current code provides these reductions as components, including aggregate component byte
-verification. Application admission still rejects the unapproved profile. The BLAKE3 application
-provides a compression circuit, witness generation, and Boolean relation checks; full application
+verification. Application admission still rejects the unapproved profile. The BLAKE3 and SHA-256
+applications provide compression circuits, witness generation, and Boolean relation checks; full application
 proving remains TODO.
 
 ## Repository layout
@@ -41,9 +41,10 @@ proving remains TODO.
 | [crates/protocol](crates/protocol/README.md) | `b-spartan` | Boolean R1CS, policy, sumchecks, ring switching, and aggregate component verification. |
 | [crates/testing](crates/testing/README.md) | `b-spartan-tests` | Independent oracles, component controls, and verifier fixtures. |
 | [crates/blake3](crates/blake3/README.md) | `b-spartan-blake3` | BLAKE3 compression circuit and witness checker. |
+| [crates/sha256](crates/sha256/README.md) | `b-spartan-sha256` | Raw SHA-256 compression circuit and witness checker. |
 
-The protocol library is the default workspace member. The BLAKE3 application supplies a library
-command runner; standalone example targets and a separate application CLI are planned.
+The protocol library is the default workspace member. The hash applications supply library
+command runners; standalone hash examples and a separate application CLI are planned.
 
 ## Performance
 
@@ -65,10 +66,11 @@ Build the default protocol library:
 cargo build --locked
 ```
 
-Run the BLAKE3 application's component tests, including witness and Boolean relation checks:
+Run the hash applications' component tests, including witness and Boolean relation checks:
 
 ```sh
 cargo test -p b-spartan-blake3 --no-default-features --locked
+cargo test -p b-spartan-sha256 --no-default-features --locked
 ```
 
 These tests exercise the compression circuit, witness generation, resource checks, and command
@@ -117,6 +119,7 @@ separate required local lint, dependency-policy, feature-isolation, and measurem
 - [PCS contracts](crates/pcs/README.md) — native geometry, openings, codecs, and admission limits.
 - [Protocol components](crates/protocol/README.md) — frontend, policy, reductions, and verification.
 - [BLAKE3 application](crates/blake3/README.md) — compression relation and witness-check usage.
+- [SHA-256 application](crates/sha256/README.md) — raw compression, candidate constraint ledger and witness checks.
 - [Testing](crates/testing/README.md) — component controls, independent oracles, and fixtures.
 - [Contributing](CONTRIBUTING.md) and [changelog](CHANGELOG.md).
 

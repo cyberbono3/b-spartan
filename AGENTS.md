@@ -11,7 +11,7 @@ This is non-zero-knowledge research. Commitments and proofs may expose witness-d
 small instances may reveal the entire witness. Make no production, audit, knowledge-soundness,
 end-to-end 100-bit security or quantum-security claims.
 
-The repository contains the S1–S4 four component members plus a BLAKE3 application member,
+The repository contains the S1–S4 four component members plus BLAKE3 and SHA-256 application members,
 using Rust 2024 and version 0.1.0.
 Core supplies public tower-field bytes, checked layouts, packed claims, a provisional shared
 transcript, bounded codec/shared-budget primitives and component tests;
@@ -34,6 +34,14 @@ command remains fail-closed until the aggregate facade and approved profile exis
 The user-selected BLAKE3 test layout lives in `crates/blake3/tests/unit/`, loaded as
 `#[cfg(test)]` children of the original owner modules. This overrides inline test-body placement
 for this crate while preserving private access and avoiding production test hooks.
+
+The `crates/sha256` / `b-spartan-sha256` application owns an arbitrary-state raw SHA-256
+compression circuit, witness generation and a public component command runner. Its reviewed
+candidate has 30,464 rows; the paper's 30,376-row reproduction target remains unresolved.
+Incoming and expected outgoing states are public; the block and intermediates are private
+relation inputs, without a confidentiality guarantee. Unit tests remain inline with their
+owners. Defaults stay empty, the raw-compression oracle is a dev-dependency, and applications
+never depend on testing. Witness checks do not approve a runtime profile or enable full proving.
 
 Preserve these distinctions when describing decisions:
 

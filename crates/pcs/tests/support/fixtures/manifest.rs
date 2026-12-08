@@ -39,6 +39,14 @@ const BLAKE3_REPLAY_LOCK_SHA256: &str =
 const COMMAND_REPLAY_LOCK_SHA256: &str =
     "2036d324f1804432cdf0924a26d32ac78344a2251a93fe80a1cd81699b70d10f";
 
+const SHA256_REPLAY_LOCK_SHA256: &str =
+    "7d93524e67fc131c06457f9f34994dfe5830dd7c2c41ccdfac837943dfb22bc2";
+const SHA256_REPLAY_LOCK_DIGEST: [u8; 32] = [
+    0x7d, 0x93, 0x52, 0x4e, 0x67, 0xfc, 0x13, 0x1c, 0x06, 0x45, 0x7f, 0x9f,
+    0x34, 0x99, 0x4d, 0xfe, 0x58, 0x30, 0xdd, 0x7c, 0x2c, 0x41, 0xcc, 0xdf,
+    0xac, 0x83, 0x79, 0x43, 0xdf, 0xb2, 0x2b, 0xc2,
+];
+
 impl Manifest {
     pub(super) fn parse(text: &str) -> Result<Self, FixtureError> {
         let mut records = Records::new(text)?;
@@ -113,7 +121,8 @@ fn lock_identity(
     let qualified = hex::<32>(BLAKE3_REPLAY_LOCK_SHA256)?;
     let command = hex::<32>(COMMAND_REPLAY_LOCK_SHA256)?;
     if hex::<32>(lock[1])? != captured
-        || ![captured, qualified, command].contains(&replay_digest)
+        || ![captured, qualified, command, SHA256_REPLAY_LOCK_DIGEST]
+            .contains(&replay_digest)
     {
         return Err(FixtureError::Record {
             line: records.number,
@@ -373,6 +382,7 @@ mod tests {
         for wrong in [
             BLAKE3_REPLAY_LOCK_SHA256,
             COMMAND_REPLAY_LOCK_SHA256,
+            SHA256_REPLAY_LOCK_SHA256,
             &"00".repeat(32),
         ] {
             let altered = text.replacen(CAPTURE_LOCK_SHA256, wrong, 1);
@@ -394,6 +404,7 @@ mod tests {
             CAPTURE_LOCK_SHA256,
             BLAKE3_REPLAY_LOCK_SHA256,
             COMMAND_REPLAY_LOCK_SHA256,
+            SHA256_REPLAY_LOCK_SHA256,
         ] {
             let mut records = Records::new(&text)?;
             let replay_digest = hex::<32>(replay)?;
@@ -436,6 +447,7 @@ mod tests {
                 "0000000000000000000000000000000000000000",
             ),
             ("b-spartan-blake3", "unqualified-application"),
+            ("b-spartan-sha256", "unqualified-sha256-application"),
         ] {
             let altered = lock.replacen(original, replacement, 1);
             assert_ne!(altered, lock);

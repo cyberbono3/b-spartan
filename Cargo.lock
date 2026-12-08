@@ -79,6 +79,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "b-spartan-sha256"
+version = "0.1.0"
+dependencies = [
+ "b-spartan",
+ "b-spartan-core",
+ "sha2",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
 name = "b-spartan-tests"
 version = "0.1.0"
 dependencies = [

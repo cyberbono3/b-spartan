@@ -428,6 +428,15 @@ replay identity still rejects. The replay qualification ran the owner contracts,
 negative, opening and parser-stress controls with the current dependency policy. It does not
 approve a runtime profile or supply B1–B3 acceptance.
 
+The SHA-256 application lock is also qualified for replay:
+`7d93524e67fc131c06457f9f34994dfe5830dd7c2c41ccdfac837943dfb22bc2`.
+It adds only `b-spartan-sha256`; all 127 records in the BLAKE3-crate lock and all
+113 records reachable from PCS are unchanged. Isolated verifier/prover feature graphs
+match the capture, BLAKE3 and command-example graphs. Contracts, frozen verifier fixtures,
+negative controls, prover openings and the separate parser-stress lane pass under this
+lock. The original capture field, fixture bytes and generator checks remain unchanged;
+the new replay identity is rejected if substituted for the original capture identity.
+
 ```sh
 cargo test -p b-spartan-pcs --release --no-default-features --locked \
     --test contracts --test verifier_fixtures --test negative -- --test-threads=1
