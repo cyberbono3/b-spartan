@@ -28,9 +28,9 @@ elements and reduces that evaluation to a PCS opening. The verifier evaluates th
 matrices directly.
 
 The current code provides these reductions as components, including aggregate component byte
-verification. Application admission still rejects the unapproved profile. The BLAKE3 and SHA-256
-applications provide compression circuits, witness generation, and Boolean relation checks; full application
-proving remains TODO.
+verification. Application admission still rejects the unapproved profile. The BLAKE3, SHA-256 and
+Keccak applications provide hash circuits, witness generation, and Boolean relation checks; full
+application proving remains TODO.
 
 ## Repository layout
 
@@ -42,6 +42,7 @@ proving remains TODO.
 | [crates/testing](crates/testing/README.md) | `b-spartan-tests` | Independent oracles, component controls, and verifier fixtures. |
 | [crates/blake3](crates/blake3/README.md) | `b-spartan-blake3` | BLAKE3 compression circuit and witness checker. |
 | [crates/sha256](crates/sha256/README.md) | `b-spartan-sha256` | Raw SHA-256 compression circuit and witness checker. |
+| [crates/keccak](crates/keccak/README.md) | `b-spartan-keccak` | Three raw Keccak-f permutations per assignment and witness checker. |
 
 The protocol library is the default workspace member. The hash applications supply library
 command runners; standalone hash examples and a separate application CLI are planned.
@@ -71,9 +72,10 @@ Run the hash applications' component tests, including witness and Boolean relati
 ```sh
 cargo test -p b-spartan-blake3 --no-default-features --locked
 cargo test -p b-spartan-sha256 --no-default-features --locked
+cargo test -p b-spartan-keccak --no-default-features --locked
 ```
 
-These tests exercise the compression circuit, witness generation, resource checks, and command
+These tests exercise compression/permutation circuits, witness generation, resource checks, and command
 handling. They do not provide full application proving.
 
 **TODO —** Full application prove/verify commands require the public facade and an approved runtime
@@ -120,6 +122,7 @@ separate required local lint, dependency-policy, feature-isolation, and measurem
 - [Protocol components](crates/protocol/README.md) — frontend, policy, reductions, and verification.
 - [BLAKE3 application](crates/blake3/README.md) — compression relation and witness-check usage.
 - [SHA-256 application](crates/sha256/README.md) — raw compression, candidate constraint ledger and witness checks.
+- [Keccak application](crates/keccak/README.md) — raw triple permutations, candidate layout and witness checks.
 - [Testing](crates/testing/README.md) — component controls, independent oracles, and fixtures.
 - [Contributing](CONTRIBUTING.md) and [changelog](CHANGELOG.md).
 
@@ -156,6 +159,7 @@ functionality, measurements, or technical acceptance.
 | Native PCS commitment, opening, and verification | Implemented (component scope) |
 | Aggregate component byte verification | Implemented (component scope) |
 | BLAKE3 compression circuit and witness checker | Implemented (component scope) |
+| Keccak-f triple-permutation circuit and witness checker | Implemented (component scope) |
 | Cross-layer integration and conformance coverage | In progress |
 | Public application proving facade and reusable prover workspace | TODO |
 | Full application CLI and end-to-end proving examples | TODO |

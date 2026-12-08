@@ -46,6 +46,13 @@ const SHA256_REPLAY_LOCK_DIGEST: [u8; 32] = [
     0x34, 0x99, 0x4d, 0xfe, 0x58, 0x30, 0xdd, 0x7c, 0x2c, 0x41, 0xcc, 0xdf,
     0xac, 0x83, 0x79, 0x43, 0xdf, 0xb2, 0x2b, 0xc2,
 ];
+const KECCAK_REPLAY_LOCK_SHA256: &str =
+    "ebb49e5c086e2fdd1c78c07871e24c175ef2512d321a7bcb0093dea0d217cc04";
+const KECCAK_REPLAY_LOCK_DIGEST: [u8; 32] = [
+    0xeb, 0xb4, 0x9e, 0x5c, 0x08, 0x6e, 0x2f, 0xdd, 0x1c, 0x78, 0xc0, 0x78,
+    0x71, 0xe2, 0x4c, 0x17, 0x5e, 0xf2, 0x51, 0x2d, 0x32, 0x1a, 0x7b, 0xcb,
+    0x00, 0x93, 0xde, 0xa0, 0xd2, 0x17, 0xcc, 0x04,
+];
 
 impl Manifest {
     pub(super) fn parse(text: &str) -> Result<Self, FixtureError> {
@@ -121,8 +128,14 @@ fn lock_identity(
     let qualified = hex::<32>(BLAKE3_REPLAY_LOCK_SHA256)?;
     let command = hex::<32>(COMMAND_REPLAY_LOCK_SHA256)?;
     if hex::<32>(lock[1])? != captured
-        || ![captured, qualified, command, SHA256_REPLAY_LOCK_DIGEST]
-            .contains(&replay_digest)
+        || ![
+            captured,
+            qualified,
+            command,
+            SHA256_REPLAY_LOCK_DIGEST,
+            KECCAK_REPLAY_LOCK_DIGEST,
+        ]
+        .contains(&replay_digest)
     {
         return Err(FixtureError::Record {
             line: records.number,
@@ -383,6 +396,7 @@ mod tests {
             BLAKE3_REPLAY_LOCK_SHA256,
             COMMAND_REPLAY_LOCK_SHA256,
             SHA256_REPLAY_LOCK_SHA256,
+            KECCAK_REPLAY_LOCK_SHA256,
             &"00".repeat(32),
         ] {
             let altered = text.replacen(CAPTURE_LOCK_SHA256, wrong, 1);
@@ -405,6 +419,7 @@ mod tests {
             BLAKE3_REPLAY_LOCK_SHA256,
             COMMAND_REPLAY_LOCK_SHA256,
             SHA256_REPLAY_LOCK_SHA256,
+            KECCAK_REPLAY_LOCK_SHA256,
         ] {
             let mut records = Records::new(&text)?;
             let replay_digest = hex::<32>(replay)?;
@@ -448,6 +463,7 @@ mod tests {
             ),
             ("b-spartan-blake3", "unqualified-application"),
             ("b-spartan-sha256", "unqualified-sha256-application"),
+            ("b-spartan-keccak", "unqualified-keccak-application"),
         ] {
             let altered = lock.replacen(original, replacement, 1);
             assert_ne!(altered, lock);

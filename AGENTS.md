@@ -11,7 +11,7 @@ This is non-zero-knowledge research. Commitments and proofs may expose witness-d
 small instances may reveal the entire witness. Make no production, audit, knowledge-soundness,
 end-to-end 100-bit security or quantum-security claims.
 
-The repository contains the S1–S4 four component members plus BLAKE3 and SHA-256 application members,
+The repository contains the S1–S4 four component members plus BLAKE3, SHA-256 and Keccak application members,
 using Rust 2024 and version 0.1.0.
 Core supplies public tower-field bytes, checked layouts, packed claims, a provisional shared
 transcript, bounded codec/shared-budget primitives and component tests;
@@ -58,6 +58,16 @@ establish what exists; a requirement alone does not establish implementation or 
 Preserve exact source revisions, checksums and evidence scope. Updating agent guidance does not
 authorize dependency-pin changes or replacement of research evidence. Report direct policy
 conflicts without silently weakening either rule or inventing precedence.
+
+The user-requested `crates/keccak` / `b-spartan-keccak` application owns a raw
+Keccak-f[1600] circuit with three independent permutations per assignment. Its candidate has
+115,200 rows, 9,600 public endpoint bits and 110,400 private intermediate bits. The selected
+public-endpoint layout uses 84.23% of its private padded block; the paper's 92% layout remains
+an unresolved reproduction target. Defaults stay empty and raw permutation oracles are dev-only.
+All Keccak test logic, helpers, oracle adapters and fixtures live under `crates/keccak/tests/`;
+owner modules load private tests through `#[cfg(test)]` path declarations. This user-selected
+layout overrides inline test bodies for this crate without exposing production test hooks.
+Its public command runner performs explicit witness checks; default proving remains fail-closed.
 
 ## Readiness and pending technical acceptance
 
