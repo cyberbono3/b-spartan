@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a PCS-owned `ligerito` example with explicit component selection, bounded deterministic
+  inputs, timed commit/open/verify phases and exact component proof lengths. Runtime-profile
+  admission remains closed.
+
 - Added `b-spartan-blake3` for the compression circuit, complete Boolean witnesses and
   pinned Plonky3 output oracle, with a bounded witness-check command runner.
   Full proving remains gated on the public facade and an approved runtime profile.
