@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added a root README covering the project design, component workflows, research references,
+  and explicit work-in-progress status for application proving, performance, and runtime approval.
+
 - Added `b-spartan-blake3` for the compression circuit, complete Boolean witnesses and
   pinned Plonky3 output oracle, with a bounded witness-check command runner.
   Full proving remains gated on the public facade and an approved runtime profile.
