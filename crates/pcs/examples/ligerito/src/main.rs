@@ -5,17 +5,13 @@ use b_spartan_core::{PackedClaim, Transcript};
 use b_spartan_pcs::{CommitmentScratch, component};
 use p3_multilinear_util::point::PointView;
 
-#[path = "ligerito/src/command.rs"]
 mod command;
-#[path = "ligerito/src/error.rs"]
 mod error;
-#[path = "ligerito/src/report.rs"]
 mod report;
-#[path = "ligerito/src/setup.rs"]
 mod setup;
 
 #[cfg(test)]
-#[path = "ligerito/tests/support.rs"]
+#[path = "../tests/support.rs"]
 mod test_support;
 
 use command::{Command, write_help};

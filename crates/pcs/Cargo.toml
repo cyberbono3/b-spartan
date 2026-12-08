@@ -29,7 +29,7 @@ blake3.workspace = true
 
 [[example]]
 name = "ligerito"
-path = "examples/ligerito.rs"
+path = "examples/ligerito/src/main.rs"
 required-features = ["prover"]
 test = true
 
