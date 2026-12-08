@@ -102,9 +102,10 @@ a poisoned budget stays failed, and a new attempt uses a fresh budget.
 
 ## Component controls
 
-Inline owner tests cover emitted gadget rows, exhaustive small-width addition prefixes,
-32-bit arithmetic boundaries, actual frontend relations, deterministic matrix identity,
-shared batches of 1/2/3/5/9/16, public state/output mutations, intermediate mutations,
+Owner tests live in `tests/unit/`, loaded as `#[cfg(test)]` children of their original
+modules to preserve private access. They cover emitted gadget rows, exhaustive small-width
+addition prefixes, 32-bit arithmetic boundaries, actual frontend relations, deterministic
+matrix identity, shared batches of 1/2/3/5/9/16, public state/output mutations, intermediate mutations,
 feed-forward checks, limits and failure recovery. Public mutation tests retain packed
 bytes and construct a fresh witness view bound to the new statement, so rejection
 reaches the algebra rather than the frontend's witness-association check.

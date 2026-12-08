@@ -39,9 +39,12 @@ The `crates/sha256` / `b-spartan-sha256` application owns an arbitrary-state raw
 compression circuit, witness generation and a public component command runner. Its reviewed
 candidate has 30,464 rows; the paper's 30,376-row reproduction target remains unresolved.
 Incoming and expected outgoing states are public; the block and intermediates are private
-relation inputs, without a confidentiality guarantee. Unit tests remain inline with their
-owners. Defaults stay empty, the raw-compression oracle is a dev-dependency, and applications
-never depend on testing. Witness checks do not approve a runtime profile or enable full proving.
+relation inputs, without a confidentiality guarantee. The user-selected SHA-256 test layout lives
+in `crates/sha256/tests/unit/`, loaded as `#[cfg(test)]` children of the original owner modules.
+This overrides inline test-body placement for this crate while preserving private access and
+avoiding production test hooks. Defaults stay empty, the raw-compression oracle is a dev-dependency,
+and applications never depend on testing. Witness checks do not approve a runtime profile or
+enable full proving.
 
 Preserve these distinctions when describing decisions:
 
