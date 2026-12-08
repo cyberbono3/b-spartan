@@ -1,5 +1,5 @@
-use super::super::*;
-use super::TestResult;
+use super::*;
+use crate::test_support::TestResult;
 
 fn parse(arguments: &[&str]) -> Result<Command, DemoError> {
     Command::parse(arguments.iter().map(OsString::from))

@@ -1,5 +1,8 @@
-use super::super::*;
-use super::TestResult;
+use std::io;
+
+use super::*;
+use crate::command::{Dimension, write_help};
+use crate::test_support::TestResult;
 
 #[test]
 fn help_and_verified_report_propagate_output_errors() -> TestResult {
@@ -15,7 +18,7 @@ fn help_and_verified_report_propagate_output_errors() -> TestResult {
         opening: Duration::ZERO,
         verification: Duration::ZERO,
         proof_bytes: 123,
-        caller_bytes: STRUCTURAL_BYTES,
+        caller_bytes: setup.memory(0, 0)?.live_bytes,
     };
     let mut output = Vec::new();
     report.write(&mut output)?;

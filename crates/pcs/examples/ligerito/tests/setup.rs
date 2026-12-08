@@ -1,10 +1,12 @@
-use super::super::*;
-use super::TestResult;
+use super::*;
+use crate::test_support::TestResult;
 
+use b_spartan_core::{CodecError, Transcript};
 use b_spartan_pcs::{
-    CommitmentQuantity, CommitmentRoot, OpeningProof, PcsBranch,
-    PcsTranscriptError,
+    CommitmentError, CommitmentQuantity, CommitmentScratch, OpeningError,
+    OpeningProof, PcsBranch, PcsTranscriptError, component,
 };
+use p3_multilinear_util::point::PointView;
 
 fn verify_fresh(
     proof: &OpeningProof,
