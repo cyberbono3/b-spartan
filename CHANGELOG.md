@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added `b-spartan-sha256` with a raw SHA-256 compression circuit, bounded Boolean
+  witness generation and an explicit witness-check command runner. Its candidate uses
+  30,464 constraints per compression; the paper's 30,376 count remains unreproduced.
+  Full proving remains gated on the public facade and an approved runtime profile.
+  [#58](https://github.com/cyberbono3/b-spartan/pull/58)
+
 - Added a PCS-owned `ligerito` example with explicit component selection, bounded deterministic
   inputs, timed commit/open/verify phases and exact component proof lengths. Runtime-profile
   admission remains closed.
