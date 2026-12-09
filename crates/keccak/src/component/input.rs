@@ -1,6 +1,8 @@
 use super::PUBLIC_BITS;
 use crate::error::KeccakError;
 
+type StateBytes = [u8; 200];
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct IncomingState(pub(super) [u64; 25]);
 
@@ -16,8 +18,8 @@ pub(super) struct PermutationCase {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct PackedTriple(pub(super) [PermutationCase; 3]);
 
-impl From<[u8; 200]> for IncomingState {
-    fn from(value: [u8; 200]) -> Self {
+impl From<StateBytes> for IncomingState {
+    fn from(value: StateBytes) -> Self {
         Self(std::array::from_fn(|index| {
             let start = index * 8;
             u64::from_le_bytes(std::array::from_fn(|byte| value[start + byte]))
@@ -29,7 +31,7 @@ impl TryFrom<&[u8]> for IncomingState {
     type Error = KeccakError;
 
     fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
-        let bytes = <[u8; 200]>::try_from(value).map_err(|_| {
+        let bytes = StateBytes::try_from(value).map_err(|_| {
             KeccakError::StateLength {
                 actual: value.len(),
             }
@@ -38,8 +40,8 @@ impl TryFrom<&[u8]> for IncomingState {
     }
 }
 
-impl From<[u8; 200]> for ExpectedState {
-    fn from(value: [u8; 200]) -> Self {
+impl From<StateBytes> for ExpectedState {
+    fn from(value: StateBytes) -> Self {
         Self(IncomingState::from(value).0)
     }
 }
@@ -48,7 +50,7 @@ impl TryFrom<&[u8]> for ExpectedState {
     type Error = KeccakError;
 
     fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
-        let bytes = <[u8; 200]>::try_from(value).map_err(|_| {
+        let bytes = StateBytes::try_from(value).map_err(|_| {
             KeccakError::StateLength {
                 actual: value.len(),
             }
@@ -57,7 +59,7 @@ impl TryFrom<&[u8]> for ExpectedState {
     }
 }
 
-impl From<&ExpectedState> for [u8; 200] {
+impl From<&ExpectedState> for StateBytes {
     fn from(value: &ExpectedState) -> Self {
         std::array::from_fn(|index| value.0[index / 8].to_le_bytes()[index % 8])
     }
