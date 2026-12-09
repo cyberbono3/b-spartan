@@ -11,7 +11,7 @@ This is non-zero-knowledge research. Commitments and proofs may expose witness-d
 small instances may reveal the entire witness. Make no production, audit, knowledge-soundness,
 end-to-end 100-bit security or quantum-security claims.
 
-The repository contains the S1–S4 four component members plus BLAKE3, SHA-256 and Keccak application members,
+The repository contains the S1–S4 four component members plus one hash application member,
 using Rust 2024 and version 0.1.0.
 Core supplies public tower-field bytes, checked layouts, packed claims, a provisional shared
 transcript, bounded codec/shared-budget primitives and component tests;
@@ -25,26 +25,31 @@ Local proving features enable commitment and consuming arbitrary-point opening c
 Native proof verification has a local component implementation; normal profile admission stays closed.
 Dependency compilation and field tests do not establish composed protocol correctness.
 
-The user-requested `crates/blake3` / `b-spartan-blake3` application owns the compression circuit,
-witness generation, command handling and private component tests. Its public command runner is
-available to application entry points.
-The application's normal dependencies run to protocol/core/P3, never testing. Defaults stay empty;
-its explicit witness-check mode supplies no proof or runtime-profile approval. The default proving
-command remains fail-closed until the aggregate facade and approved profile exist.
-The user-selected BLAKE3 test layout lives in `crates/blake3/tests/unit/`, loaded as
-`#[cfg(test)]` children of the original owner modules. This overrides inline test-body placement
-for this crate while preserving private access and avoiding production test hooks.
+The user-selected `crates/hashes` / `b-spartan-hashes` application owns separate `blake3`,
+`sha256` and `keccak` modules. Each module owns its circuit, witness generation, public command
+runner, algorithm-specific errors and private component tests. Shared resource accounting,
+argument parsing, relation-check setup and raw-row storage remain private application helpers.
+Keep algorithm policy and witness state local; add no generic hash/proof backend framework.
+The application's normal dependencies run to protocol/core/P3, never testing. All three algorithm
+modules are available without feature flags. Defaults stay empty; `prover` explicitly forwards
+facade proving. The combined package includes the pinned P3 BLAKE3 normal dependency; raw SHA-256
+and Keccak oracle adapters remain test-only. Explicit witness checks supply no proof or
+runtime-profile approval. Default proving remains fail-closed until the aggregate facade and
+approved profile exist.
 
-The `crates/sha256` / `b-spartan-sha256` application owns an arbitrary-state raw SHA-256
-compression circuit, witness generation and a public component command runner. Its reviewed
+The BLAKE3 module owns the raw compression circuit. Its user-selected test layout lives in
+`crates/hashes/tests/blake3/unit/`, loaded as `#[cfg(test)]` children of the owning algorithm
+modules. This overrides inline test-body placement for BLAKE3 tests while preserving private
+access and avoiding production test hooks.
+
+The SHA-256 module owns an arbitrary-state raw compression circuit. Its reviewed
 candidate has 30,464 rows; the paper's 30,376-row reproduction target remains unresolved.
 Incoming and expected outgoing states are public; the block and intermediates are private
 relation inputs, without a confidentiality guarantee. The user-selected SHA-256 test layout lives
-in `crates/sha256/tests/unit/`, loaded as `#[cfg(test)]` children of the original owner modules.
-This overrides inline test-body placement for this crate while preserving private access and
-avoiding production test hooks. Defaults stay empty, the raw-compression oracle is a dev-dependency,
-and applications never depend on testing. Witness checks do not approve a runtime profile or
-enable full proving.
+in `crates/hashes/tests/sha256/unit/`, loaded as `#[cfg(test)]` children of the owning algorithm
+modules; data fixtures stay under `tests/sha256/fixtures/`. This overrides inline test-body
+placement for SHA-256 tests while preserving private access and avoiding production test hooks.
+Witness checks do not approve a runtime profile or enable full proving.
 
 Preserve these distinctions when describing decisions:
 
@@ -59,15 +64,25 @@ Preserve exact source revisions, checksums and evidence scope. Updating agent gu
 authorize dependency-pin changes or replacement of research evidence. Report direct policy
 conflicts without silently weakening either rule or inventing precedence.
 
-The user-requested `crates/keccak` / `b-spartan-keccak` application owns a raw
-Keccak-f[1600] circuit with three independent permutations per assignment. Its candidate has
+The Keccak module owns a raw Keccak-f[1600] circuit with three independent permutations per
+assignment. Its candidate has
 115,200 rows, 9,600 public endpoint bits and 110,400 private intermediate bits. The selected
 public-endpoint layout uses 84.23% of its private padded block; the paper's 92% layout remains
 an unresolved reproduction target. Defaults stay empty and raw permutation oracles are dev-only.
-All Keccak test logic, helpers, oracle adapters and fixtures live under `crates/keccak/tests/`;
-owner modules load private tests through `#[cfg(test)]` path declarations. This user-selected
-layout overrides inline test bodies for this crate without exposing production test hooks.
+All Keccak-specific test logic, helpers, oracle adapters and fixtures live under
+`crates/hashes/tests/keccak/`; owner modules load private tests through `#[cfg(test)]` path
+declarations. This user-selected
+layout overrides inline test bodies for Keccak tests without exposing production test hooks.
+
+Algorithm-neutral test support lives under `crates/hashes/tests/support/`, loaded only through
+`#[cfg(test)]`. Public command contracts belong to `crates/hashes/tests/public_api.rs`; shared
+parser invariants remain with the parser. SHA-256 fixture adapters live under
+`crates/hashes/tests/sha256/support/`, mounted privately beneath the input owner. Keep algorithm
+oracles, endian conversions, fixture integrity checks and resource policies with their owners.
 Its public command runner performs explicit witness checks; default proving remains fail-closed.
+New shared-helper invariant tests use the general owner-inline test rule. Move private storage
+tests with their shared owner rather than exposing fields or production mutation hooks to sibling
+algorithm modules. Public runner-path controls belong in `crates/hashes/tests/public_api.rs`.
 
 ## Readiness and pending technical acceptance
 
@@ -103,15 +118,16 @@ acceptance limits; neither ownership reconciliation nor S2 acceptance closes B1.
 
 ## Planned architecture and dependency reuse
 
-The planned workspace has five members:
+The workspace has five members; a separate CLI remains planned:
 
 | Member / package | Responsibility |
 | --- | --- |
 | `core` / `b-spartan-core` | Field, layout, claim, transcript and bounded byte contracts. |
 | `pcs` / `b-spartan-pcs` | Local native-compatible opening driver, adapter, profile, codec, retained state and scratch. |
 | `protocol` / `b-spartan` | Facade, Boolean R1CS, composition, policy and prover workspace. |
-| `cli` / `b-spartan-cli` | Thin facade consumer for arguments, I/O and presentation. |
 | `testing` / `b-spartan-tests` | Unpublished integration, E2E, negative and verifier fixtures. |
+| `hashes` / `b-spartan-hashes` | BLAKE3/SHA-256 compression and Keccak permutation components, witnesses and command runners. |
+| `cli` / `b-spartan-cli` (planned) | Thin facade consumer for arguments, I/O and presentation. |
 
 - Library dependencies run `protocol -> pcs -> core`, with `protocol -> core`. The CLI calls the
   facade. Core owns no R1CS, PCS implementation, whole proof, backend or CLI dependency. PCS never

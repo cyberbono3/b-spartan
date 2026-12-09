@@ -29,10 +29,15 @@ event diagnostics. Testing runs PCS component controls, independent frontend Boo
 checks and caller-policy controls. The composed proof, CLI and remaining APIs below
 are target designs. B1–B3 technical acceptance remains pending.
 
-The user-requested `b-spartan-blake3` application member owns the raw compression circuit,
-witness generation and witness-check command runner. The application's normal dependencies consume
-protocol/core and pinned P3 primitives; its controls live with the application rather than in
-the examples folder. The default proving command remains fail-closed pending the facade/profile.
+The `b-spartan-hashes` application member owns separate BLAKE3 and SHA-256 raw compression
+modules and a Keccak-f triple-permutation module. Each retains its circuit, witness state, input
+representation and public witness-check runner. Private concrete helpers share resource accounting,
+argument parsing, relation-check setup and raw-row storage. The application's normal dependencies
+consume protocol/core and pinned P3 primitives; its controls stay with their application owners.
+All algorithm modules are always available; default features remain empty and `prover` forwards
+facade proving. Combining the package also combines its normal dependency closure, including
+pinned P3 BLAKE3. SHA-256 and Keccak oracle adapters remain test-only. Default proving remains
+fail-closed pending the facade/profile.
 
 **Experimental and non-zero-knowledge.** Queries and terminal data expose
 witness-dependent information; private witness inputs are not guaranteed confidential.
@@ -91,6 +96,11 @@ b-spartan-tests (unpublished; development only)
   +--> b-spartan
   +--> b-spartan-pcs
   `--> b-spartan-core
+
+b-spartan-hashes (unpublished application)
+  +--> b-spartan
+  +--> b-spartan-core
+  `--> P3 BLAKE3
 ```
 
 | Directory / package | Responsibility | Boundary |
@@ -100,7 +110,7 @@ b-spartan-tests (unpublished; development only)
 | `crates/protocol` / `b-spartan` | Facade, canonical R1CS, Spartan composition, ring adapter, workspace, aggregate proof and policy | Uses core and PCS contracts; native field/proof types remain hidden. |
 | `crates/cli` / `b-spartan-cli` | Arguments, input/output and demonstrations | Uses the facade; contains no cryptographic protocol logic. |
 | `crates/testing` / `b-spartan-tests` | Cross-crate integration, E2E, adversarial tests and whole-proof fixtures | Unpublished consumer of the three libraries; no application or development target depends back on it. |
-| `crates/blake3` / `b-spartan-blake3` | Raw compression circuit, witnesses and command runner | Unpublished application consuming protocol/core/P3. |
+| `crates/hashes` / `b-spartan-hashes` | Separate BLAKE3, SHA-256 and Keccak circuits, witnesses and command runners; private shared application helpers | Unpublished application consuming protocol/core/P3; never depends on testing. |
 
 This is one concrete PCS backend. There is no generic plugin framework, runtime backend
 selector, separate errors crate or extra facade crate. Keep crate-local errors with their
@@ -143,6 +153,19 @@ crates/
     params.rs                   verifier policy, limits and composed error ledger
     wire.rs                     top-level bounded encoding/decoding
   cli/src/main.rs               thin application
+  hashes/
+    src/lib.rs                  public algorithm modules; private shared helpers
+    src/blake3/                 compression circuit, inputs, witnesses and runner
+    src/sha256/                 raw compression circuit, inputs, witnesses and runner
+    src/keccak/                 triple-permutation circuit, inputs, witnesses and runner
+    src/resource.rs             bounded resource accounting
+    src/command.rs              bounded argument parsing
+    src/batch.rs                borrowed relation-check setup
+    src/rows.rs                 bounded raw matrix storage
+    tests/blake3/unit/          BLAKE3 owner-private tests
+    tests/sha256/               SHA-256 owner-private tests and data fixtures
+    tests/keccak/               Keccak owner-private tests, oracles, fixtures and tools
+    tests/public_api.rs         external command-runner and error paths
   testing/
     src/lib.rs                  minimal target; no production helper API
     tests/common/               independent cases, oracles, fixtures and mutations
@@ -163,6 +186,11 @@ inline unit tests for private invariants. PCS benchmark sources live in `crates/
 protocol benchmarks and examples remain in root `benches/` and `examples/`. Each target is
 registered by its owning PCS/protocol member. The virtual root has no Cargo targets.
 See [Spec §4.1](.codex/Spec.md#41-crate-boundaries-modules-and-public-api).
+
+The hash application's algorithm tests retain their selected external layouts and are loaded as
+private `#[cfg(test)]` children of their owning modules. Shared-helper invariants use owner-inline
+tests. The public API is `b_spartan_hashes::{blake3,sha256,keccak}`; each module exports `run` and
+its existing algorithm error type. No compatibility package, unified CLI or new proof API is added.
 
 ## 3. Domain model and trusted context
 
