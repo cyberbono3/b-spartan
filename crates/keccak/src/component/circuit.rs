@@ -18,6 +18,8 @@ use super::{
 };
 use crate::error::KeccakError;
 
+const MATRIX_IDS: [MatrixId; 3] = [MatrixId::A, MatrixId::B, MatrixId::C];
+
 #[derive(Clone, Copy, Debug)]
 struct Coordinate {
     slot: usize,
@@ -118,7 +120,7 @@ impl RowTerms {
         })
     }
 
-    fn matrices(&self) -> [&[usize]; 3] {
+    fn matrices(&self) -> [&[usize]; MATRIX_IDS.len()] {
         [&self.a, &self.b, &self.c[..self.c_len]]
     }
 }
@@ -182,7 +184,7 @@ pub(super) struct BuiltCircuit {
 }
 
 struct Builder<'a> {
-    matrices: [RawMatrix; 3],
+    matrices: [RawMatrix; MATRIX_IDS.len()],
     rows: usize,
     memory: LiveInventory<'a>,
     budget: &'a mut CodecBudget,
@@ -196,8 +198,11 @@ impl<'a> Builder<'a> {
         budget.charge(CodecResource::Work, 0)?;
         limits.check_construction()?;
         let work = checked(
-            total(&[CANONICAL_NONZEROS, checked(ROWS.checked_mul(3))?])?
-                .checked_mul(64),
+            total(&[
+                CANONICAL_NONZEROS,
+                checked(ROWS.checked_mul(MATRIX_IDS.len()))?,
+            ])?
+            .checked_mul(64),
         )?;
         budget.charge(CodecResource::Work, work)?;
         let mut memory = LiveInventory::new(
@@ -206,7 +211,7 @@ impl<'a> Builder<'a> {
                 size_of::<Self>(),
                 size_of::<RowTerms>(),
                 bytes::<usize>(128)?,
-                size_of::<[Vec<&[SparseEntry]>; 3]>(),
+                size_of::<[Vec<&[SparseEntry]>; MATRIX_IDS.len()]>(),
                 size_of::<CircuitInput<'_>>(),
                 size_of::<FrontendLimits>(),
             ])?,
@@ -240,7 +245,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
-    fn emit(&mut self) -> Result<(), KeccakError> {
+    fn emit(mut self) -> Result<Self, KeccakError> {
         for slot in 0..3 {
             for round in 0..24 {
                 for bit in 0..1600 {
@@ -250,7 +255,7 @@ impl<'a> Builder<'a> {
                 }
             }
         }
-        Ok(())
+        Ok(self)
     }
 
     fn check_counts(&self) -> Result<(), KeccakError> {
@@ -260,19 +265,10 @@ impl<'a> Builder<'a> {
                 private_bits: PRIVATE_BITS,
             });
         }
-        for ((matrix, id), expected) in self
-            .matrices
-            .iter()
-            .zip([MatrixId::A, MatrixId::B, MatrixId::C])
-            .zip(RAW_ENTRIES)
+        for ((matrix, id), expected) in
+            self.matrices.iter().zip(MATRIX_IDS).zip(RAW_ENTRIES)
         {
-            if matrix.entries.len() != expected {
-                return Err(KeccakError::MatrixCount {
-                    matrix: id,
-                    actual: matrix.entries.len(),
-                    expected,
-                });
-            }
+            check_matrix_count(id, matrix.entries.len(), expected)?;
         }
         Ok(())
     }
@@ -286,7 +282,9 @@ impl<'a> Builder<'a> {
         ];
         let borrowed = total(&[
             bytes::<SparseEntry>(CANONICAL_NONZEROS)?,
-            bytes::<&[SparseEntry]>(checked(ROWS.checked_mul(3))?)?,
+            bytes::<&[SparseEntry]>(checked(
+                ROWS.checked_mul(MATRIX_IDS.len()),
+            )?)?,
         ])?;
         let external = checked(self.memory.live.checked_sub(borrowed))?;
         let limits = self.memory.limits.frontend(external)?;
@@ -311,25 +309,34 @@ impl<'a> Builder<'a> {
     }
 }
 
+fn check_matrix_count(
+    matrix: MatrixId,
+    actual: usize,
+    expected: usize,
+) -> Result<(), KeccakError> {
+    if actual != expected {
+        return Err(KeccakError::MatrixCount {
+            matrix,
+            actual,
+            expected,
+        });
+    }
+    Ok(())
+}
+
 fn check_normalized_counts(
     circuit: &Circuit,
     budget: &mut CodecBudget,
 ) -> Result<(), KeccakError> {
-    budget.charge(CodecResource::Work, checked(ROWS.checked_mul(3))?)?;
-    for (matrix, expected) in [MatrixId::A, MatrixId::B, MatrixId::C]
-        .into_iter()
-        .zip(RAW_ENTRIES)
-    {
+    budget.charge(
+        CodecResource::Work,
+        checked(ROWS.checked_mul(MATRIX_IDS.len()))?,
+    )?;
+    for (matrix, expected) in MATRIX_IDS.into_iter().zip(RAW_ENTRIES) {
         let actual = (0..ROWS).try_fold(0_usize, |count, row| {
             checked(count.checked_add(circuit.row(matrix, row)?.len()))
         })?;
-        if actual != expected {
-            return Err(KeccakError::MatrixCount {
-                matrix,
-                actual,
-                expected,
-            });
-        }
+        check_matrix_count(matrix, actual, expected)?;
     }
     Ok(())
 }
@@ -339,9 +346,7 @@ pub(super) fn build(
     limits: &ComponentLimits,
     budget: &mut CodecBudget,
 ) -> Result<BuiltCircuit, KeccakError> {
-    let mut builder = Builder::new(limits, budget)?;
-    builder.emit()?;
-    builder.finish()
+    Builder::new(limits, budget)?.emit()?.finish()
 }
 
 #[cfg(test)]

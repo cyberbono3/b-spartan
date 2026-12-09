@@ -241,6 +241,28 @@ fn builder_rejects_incomplete_counts_and_overfull_rows() -> TestResult {
 }
 
 #[test]
+fn builder_transitions_reject_unemitted_and_overfull_rows() -> TestResult {
+    let limits = component_limits();
+    let mut budget = component_budget();
+    let incomplete = Builder::new(&limits, &mut budget)?;
+    assert!(matches!(
+        incomplete.finish(),
+        Err(KeccakError::CircuitShape {
+            rows: 0,
+            private_bits: PRIVATE_BITS,
+        })
+    ));
+    let mut overfull = Builder::new(&limits, &mut budget)?;
+    overfull.rows = ROWS;
+    assert!(matches!(
+        overfull.emit(),
+        Err(KeccakError::Capacity { required, capacity: ROWS })
+            if required == ROWS + 1
+    ));
+    Ok(())
+}
+
+#[test]
 fn raw_rows_reject_invalid_columns_capacity_and_offsets() -> TestResult {
     let mut matrix = RawMatrix {
         entries: Vec::with_capacity(1),
