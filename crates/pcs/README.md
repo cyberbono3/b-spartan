@@ -89,9 +89,34 @@ Reports include the original commitment. The native recursive counter excludes i
 For recursive branches, `K` is the total number of folded variables. Counts are one initial
 coefficient, K product rounds, L query events, L-1 row batches and L-1 beta glues. Final rows
 are checked individually. The conditional field numerator is `1 + 2K + 160(L-1)`; direct
-reveal has no randomized PCS events. These counts require reconciliation against the actual
-native calls. The value 361 at dimension 28 does not resolve the historical conservative
-521 allowance, establish theorem premises or approve a security bound.
+reveal has no randomized PCS events.
+
+The `160(L-1)` contribution separates into `159(L-1)` for powers-of-alpha row batching
+and `L-1` for fresh-beta gluing. It counts nonfinal transitions. The terminal level checks
+each authenticated row and the residual inner product without another batch or glue. These
+counts follow `PcsEventCounts` in [params](src/params.rs) and the recursive verifier in
+[opening](src/opening.rs); interpreting them as soundness terms requires accepted premises.
+
+Let `n = n_p`. The selected schedules give the following conditional numerators over `2^128`.
+The proximity column is the sum of `encoded_rows * fold_variables` over queried levels;
+protocol diagnostics report it separately from the PCS field numerator.
+
+| Packed variables | Query events | Product rounds | PCS field numerator | Candidate proximity numerator |
+| --- | ---: | ---: | ---: | ---: |
+| 0–8 | 0 | 0 | 0 | 0 |
+| 9–16 | 2 | `n-7` | `2*n+147` | `1024*(n-8)+512` |
+| 17–24 | 2 | `n-8` | `2*n+145` | `2^(n-3)+1024*(n-16)` |
+| 25–28 | 3 | `n-8` | `2*n+305` | `2^(n-3)+2^(n-11)+1024*(n-24)` |
+
+For `n=28`, the field numerator is `1+40+318+2=361` and the proximity numerator is
+`33,689,600`. The historical conservative `521` allowance has a different accounting scope;
+these current counts do not replace its evidence or establish theorem applicability. Query
+events, commitment binding, hash assumptions and Fiat–Shamir losses remain separate obligations.
+
+Direct reveal reconstructs the original native root and checks the claimed evaluation. Its
+zero randomized PCS counts do not remove root-binding assumptions or the enclosing protocol's
+sumcheck, ring and hash/Fiat–Shamir obligations. None of these diagnostics approves a runtime
+profile or supplies a complete security certificate.
 
 ## Geometry resource model
 

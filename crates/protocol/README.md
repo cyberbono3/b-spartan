@@ -11,9 +11,9 @@ Even a request above 128 bits can be represented; it never gains approval from f
 `preflight` borrows the expected `Statement`, derives candidate PCS geometry from its checked
 shape, rechecks current frontend and geometry limits, and returns an `ExpectedContext`.
 This context exposes diagnostic resources and separate residual, outer, rho, inner, ring and
-PCS field numerators. Tensor proximity and query events remain separate. Candidate fixing,
-theorem applicability, adaptive composition, hash budgets and Fiat–Shamir losses are still
-unresolved; neither these counters nor successful preflight establish a security bound.
+PCS field numerators. Tensor proximity and query events remain separate. Final acceptance of
+candidate fixing, theorem applicability, adaptive composition, hash budgets and Fiat–Shamir
+losses remains pending; neither these counters nor successful preflight establish a security bound.
 
 `VerifierPolicy::validate_context` compares typed untrusted echoes with the caller's circuit
 digest, original and padded dimensions, layout/basis identifiers, ordered public inputs,
@@ -26,6 +26,43 @@ These echoes define no whole-proof wire format and freeze no B3 transcript gramm
 The recognized draft PCS profile currently rejects every application call. A separate final
 application rejection remains even if PCS admission later changes: positive application
 mapping requires matching B1–B3 technical acceptance and a separately reviewed implementation.
+
+### Conditional accounting
+
+`ConditionalLedger` in [params/ledger.rs](src/params/ledger.rs) reports the following values
+from the caller's checked shape and candidate PCS geometry. Let `D=d_t+d_x` and `n_p=log2(P)`.
+
+| Field | Diagnostic value |
+| --- | --- |
+| `residual` | `D` |
+| `outer` | `3*D` |
+| `rho` | `2` |
+| `inner` | `2*d_y` |
+| `ring` | `2*n_p+7` |
+| `pcs` | Selected branch's conditional PCS field numerator |
+| `field_total` | Sum of the six preceding integer numerators |
+| `tensor_proximity` | Separate integer numerator `sum(encoded_rows * fold_variables)` |
+| `query_events` | Number of queried committed levels, with 160 distinct rows at each level |
+
+`field_total` stores the integer numerator, not a probability or certified security level.
+Field and candidate proximity numerators have the conditional denominator `2^128`.
+The field total excludes `tensor_proximity`, query-test errors, candidate/binding failures,
+hash losses and Fiat–Shamir losses. `query_events` counts levels rather than individual rows,
+sampler draws or hash calls. See the [PCS schedule](../pcs/README.md#schedule-and-events)
+for direct and recursive branch accounting, including the small recursive branch's second
+committed level.
+
+Shape limits are coupled: `P=B*H/128` and `N=2*H` imply `d_y=n_p-d_t+8`. The enclosing
+residual/outer/rho/inner/ring numerator is therefore `2*d_t+4*d_x+4*n_p+25`. A cap on `P`
+alone does not bound the row dimension or select a complete supported shape/resource envelope.
+
+Security acceptance requires a precise property and model, justified coupled limits, applicable
+candidate/composition arguments, final source/byte contracts, and an independently reconstructed
+complete numerical certificate. Global adversarial budgets must cover preprocessing, restarts
+and abandoned attempts as well as accepted proofs. Account for SHA256 row prehashing, BLAKE3
+commitments and shared circuit/Fiat–Shamir Keccak at their actual interfaces. Per-call resource
+limits and an honest execution trace do not establish those global budgets. Explicit adoption
+of a supported proposal and the separate runtime-profile review remain required.
 
 ### Policy resource accounting
 
