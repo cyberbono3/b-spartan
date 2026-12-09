@@ -1,14 +1,8 @@
 use b_spartan_core::{CodecError, CodecResource};
 
 use super::super::PermutationProgram;
-type TestResult = Result<(), Box<dyn std::error::Error>>;
-fn budget() -> CodecBudget {
-    component_budget()
-}
-fn limits() -> ComponentLimits {
-    component_limits()
-}
 use super::*;
+use crate::test_support::TestResult;
 
 #[test]
 fn overflow_capacity_and_failed_budget_are_structured() -> TestResult {
@@ -34,18 +28,18 @@ fn overflow_capacity_and_failed_budget_are_structured() -> TestResult {
         work: 4_000_000_000,
     });
     assert!(matches!(
-        PermutationProgram::build(&limits(), &mut shared),
+        PermutationProgram::build(&component_limits(), &mut shared),
         Err(KeccakError::Codec(CodecError::ResourceLimit {
             resource: CodecResource::Allocation,
             ..
         }))
     ));
     assert!(matches!(
-        PermutationProgram::build(&limits(), &mut shared),
+        PermutationProgram::build(&component_limits(), &mut shared),
         Err(KeccakError::Codec(CodecError::Failed))
     ));
-    PermutationProgram::build(&limits(), &mut budget())?;
-    let mut caps = limits();
+    PermutationProgram::build(&component_limits(), &mut component_budget())?;
+    let mut caps = component_limits();
     caps.external_live_bytes = usize::MAX;
     assert!(matches!(
         LiveInventory::new(&caps, 1),
@@ -76,7 +70,7 @@ fn construction_preflight_rejects_each_limit_before_allocation() -> TestResult {
         ),
     ];
     for (change, expected) in cases {
-        let mut caps = limits();
+        let mut caps = component_limits();
         change(&mut caps);
         let mut budget = CodecBudget::new(CodecLimits {
             bytes: 0,
@@ -89,13 +83,13 @@ fn construction_preflight_rejects_each_limit_before_allocation() -> TestResult {
                 if quantity == expected
         ));
     }
-    limits().check_construction()?;
+    component_limits().check_construction()?;
     Ok(())
 }
 
 #[test]
 fn live_inventory_and_allocation_boundaries_are_exact() -> TestResult {
-    let mut caps = limits();
+    let mut caps = component_limits();
     caps.max_live_bytes = 32;
     caps.external_live_bytes = 8;
     let mut memory = LiveInventory::new(&caps, 8)?;
@@ -147,7 +141,7 @@ fn live_inventory_and_allocation_boundaries_are_exact() -> TestResult {
 
 #[test]
 fn padded_batch_limits_are_independent_of_original_count() -> TestResult {
-    let mut caps = limits();
+    let mut caps = component_limits();
     caps.frontend.layout.max_batch_size = 5;
     assert!(matches!(
         caps.check_shape(5),

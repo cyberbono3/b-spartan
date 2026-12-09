@@ -1,7 +1,7 @@
 use super::*;
 use crate::component::resources::{component_budget, component_limits};
-
-type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+use crate::test_support::TestResult;
+use crate::test_support::circuit::assert_canonical_circuit;
 
 const REFERENCE_ROTATIONS: [[u32; 5]; 5] = [
     [0, 1, 62, 28, 27],
@@ -167,48 +167,14 @@ fn chi_rows_bind_output_and_iota_for_every_boolean_input() -> TestResult {
     Ok(())
 }
 
-fn check_matrix(
-    circuit: &Circuit,
-    matrix: MatrixId,
-    expected: usize,
-) -> TestResult {
-    let mut entries = 0;
-    for row in 0..ROWS {
-        let columns = circuit.row(matrix, row)?;
-        entries += columns.len();
-        assert!(columns.windows(2).all(|pair| pair[0] < pair[1]));
-        for &column in columns {
-            if column != 0 {
-                let slot = if column < PRIVATE_START {
-                    (column - 1) / 3200
-                } else {
-                    (column - PRIVATE_START) / 36_800
-                };
-                assert_eq!(slot, row / 38_400);
-            }
-        }
-    }
-    assert_eq!(entries, expected);
-    Ok(())
-}
-
 #[test]
 fn complete_emission_has_canonical_counts_and_disjoint_slots() -> TestResult {
     let limits = component_limits();
     let mut budget = component_budget();
     let built = build(&limits, &mut budget)?;
-    assert_eq!(built.circuit.dimensions().rows, ROWS);
-    assert_eq!(built.circuit.dimensions().public_bits, PUBLIC_BITS);
-    assert_eq!(built.circuit.dimensions().private_bits, PRIVATE_BITS);
-    assert_eq!(built.circuit.nonzeros(), CANONICAL_NONZEROS);
+    assert_canonical_circuit(&built.circuit)?;
     assert_eq!(built.circuit.encoded_len(&limits.frontend)?, 35_022_900);
     assert!(built.peak_bytes >= 107_833_440);
-    for (matrix, expected) in [MatrixId::A, MatrixId::B, MatrixId::C]
-        .into_iter()
-        .zip(RAW_ENTRIES)
-    {
-        check_matrix(&built.circuit, matrix, expected)?;
-    }
     Ok(())
 }
 

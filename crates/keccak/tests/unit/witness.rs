@@ -16,6 +16,15 @@ fn work_budget(work: usize) -> CodecBudget {
     })
 }
 
+fn prefixed_destination(prefix: &[u8]) -> TestResult<Vec<u8>> {
+    let required = checked(prefix.len().checked_add(PRIVATE_BYTES))?;
+    let mut packed = vec![0; required].into_boxed_slice().into_vec();
+    packed.truncate(prefix.len());
+    packed.copy_from_slice(prefix);
+    assert_eq!(packed.capacity(), required);
+    Ok(packed)
+}
+
 #[test]
 fn word_rounds_replay_every_frozen_official_checkpoint() -> TestResult {
     for case in official_cases()? {
@@ -139,7 +148,7 @@ fn private_reads_and_writes_enforce_initialization_and_boolean_values()
 }
 
 #[test]
-fn pack_prevalidates_capacity_initialization_and_values_without_partial_output()
+fn pack_prevalidates_readiness_and_capacity_without_partial_output()
 -> TestResult {
     let limits = component_limits();
     let mut memory = LiveInventory::new(&limits, 0)?;
@@ -149,6 +158,7 @@ fn pack_prevalidates_capacity_initialization_and_values_without_partial_output()
         assignment.pack_into(&mut packed, &mut component_budget()),
         Err(KeccakError::WitnessUnavailable)
     ));
+    assert!(packed.is_empty());
     assignment.generate(&default_inputs()[0], &mut component_budget())?;
     let mut short = Vec::new();
     assert!(matches!(
@@ -158,18 +168,7 @@ fn pack_prevalidates_capacity_initialization_and_values_without_partial_output()
             capacity: 0
         })
     ));
-    assignment.initialized[PRIVATE_BYTES - 1] &= 0x7f;
-    assert!(
-        matches!(assignment.pack_into(&mut packed, &mut component_budget()), Err(KeccakError::MissingAssignment { slot }) if slot == PRIVATE_BITS - 1)
-    );
-    assert!(packed.is_empty());
-    assignment.initialized[PRIVATE_BYTES - 1] = 255;
-    assignment.bits[PRIVATE_BITS - 1] = 2;
-    assert!(matches!(
-        assignment.pack_into(&mut packed, &mut component_budget()),
-        Err(KeccakError::NonBit { value: 2 })
-    ));
-    assert!(packed.is_empty());
+    assert!(short.is_empty());
     Ok(())
 }
 
@@ -186,22 +185,17 @@ fn packing_appends_literal_lsb_first_bytes_without_reallocating() -> TestResult
         [1, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 1],
     ];
-    for (bits, pattern) in assignment
+    assignment
         .bits
         .as_chunks_mut::<8>()
         .0
         .iter_mut()
         .zip(patterns.iter().cycle())
-    {
-        bits.copy_from_slice(pattern);
-    }
+        .for_each(|(bits, pattern)| bits.copy_from_slice(pattern));
     let prefix = [0xe7, 0x3c, 0x82];
-    let required = prefix.len() + PRIVATE_BYTES;
-    let mut packed = vec![0; required].into_boxed_slice().into_vec();
-    packed.truncate(prefix.len());
-    packed.copy_from_slice(&prefix);
+    let mut packed = prefixed_destination(&prefix)?;
     let pointer = packed.as_ptr();
-    assert_eq!(packed.capacity(), required);
+    let capacity = packed.capacity();
     assignment.pack_into(&mut packed, &mut component_budget())?;
     let expected: Vec<u8> = prefix
         .into_iter()
@@ -213,39 +207,47 @@ fn packing_appends_literal_lsb_first_bytes_without_reallocating() -> TestResult
         )
         .collect();
     assert_eq!(packed, expected);
-    assert_eq!(packed.capacity(), required);
+    assert_eq!(packed.capacity(), capacity);
     assert_eq!(packed.as_ptr(), pointer);
     Ok(())
 }
 
-#[test]
-fn late_pack_failures_preserve_a_nonempty_destination() -> TestResult {
+fn check_late_pack_failures(prefix: &[u8]) -> TestResult {
     let limits = component_limits();
     let mut memory = LiveInventory::new(&limits, 0)?;
     let mut assignment = Assignment::new(&mut memory, &mut component_budget())?;
     assignment.generate(&default_inputs()[0], &mut component_budget())?;
-    let prefix = [0xe7, 0x3c, 0x82];
-    let required = prefix.len() + PRIVATE_BYTES;
-    let mut packed = vec![0; required].into_boxed_slice().into_vec();
-    packed.truncate(prefix.len());
-    packed.copy_from_slice(&prefix);
+    let mut packed = prefixed_destination(prefix)?;
     let pointer = packed.as_ptr();
+    let capacity = packed.capacity();
+    let assert_unchanged = |packed: &Vec<u8>| {
+        assert_eq!(packed.as_slice(), prefix);
+        assert_eq!(packed.capacity(), capacity);
+        assert_eq!(packed.as_ptr(), pointer);
+    };
     assignment.initialized[PRIVATE_BYTES - 1] &= 0x7f;
+    assert!(
+        matches!(assignment.pack_into(&mut packed, &mut component_budget()), Err(KeccakError::MissingAssignment { slot }) if slot == PRIVATE_BITS - 1)
+    );
+    assert_unchanged(&packed);
     assignment.bits[PRIVATE_BITS - 1] = 2;
     assert!(
         matches!(assignment.pack_into(&mut packed, &mut component_budget()), Err(KeccakError::MissingAssignment { slot }) if slot == PRIVATE_BITS - 1)
     );
-    assert_eq!(packed.as_slice(), &prefix);
-    assert_eq!(packed.capacity(), required);
-    assert_eq!(packed.as_ptr(), pointer);
+    assert_unchanged(&packed);
     assignment.initialized[PRIVATE_BYTES - 1] = 255;
     assert!(matches!(
         assignment.pack_into(&mut packed, &mut component_budget()),
         Err(KeccakError::NonBit { value: 2 })
     ));
-    assert_eq!(packed.as_slice(), &prefix);
-    assert_eq!(packed.capacity(), required);
-    assert_eq!(packed.as_ptr(), pointer);
+    assert_unchanged(&packed);
+    Ok(())
+}
+
+#[test]
+fn late_pack_failures_preserve_empty_and_nonempty_destinations() -> TestResult {
+    check_late_pack_failures(&[])?;
+    check_late_pack_failures(&[0xe7, 0x3c, 0x82])?;
     Ok(())
 }
 

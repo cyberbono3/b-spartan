@@ -1,3 +1,4 @@
+pub(crate) mod circuit;
 pub(crate) mod fixtures;
 pub(crate) mod oracle;
 

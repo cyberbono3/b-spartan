@@ -1,9 +1,9 @@
 use super::*;
+use crate::test_support::TestResult;
+use crate::test_support::circuit::assert_canonical_circuit;
 use b_spartan::r1cs::{FrontendError, FrontendQuantity, MatrixId};
 use b_spartan_core::{CodecError, CodecLimits};
 use sha2::{Digest, Sha256};
-
-type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 fn inputs(count: usize) -> Vec<PackedTriple> {
     default_inputs().into_iter().cycle().take(count).collect()
@@ -48,37 +48,25 @@ fn zero_assignment_residual(
     Ok((products[0] & products[1]) ^ products[2])
 }
 
+#[cfg(target_pointer_width = "64")]
+fn assert_program_storage(program: &PermutationProgram) -> TestResult {
+    assert_eq!(program.circuit.storage_bytes()?, 35_023_088);
+    assert_eq!(program.storage_bytes()?, 35_023_096);
+    assert_eq!(program.build_peak_bytes, 107_835_392);
+    Ok(())
+}
+
 #[test]
 fn exact_ledger_and_canonical_rows() -> TestResult {
     let (program, batch) = accepted(1)?;
     #[cfg(target_pointer_width = "64")]
     {
-        assert_eq!(program.circuit.storage_bytes()?, 35_023_088);
-        assert_eq!(program.storage_bytes()?, 35_023_096);
-        assert_eq!(program.build_peak_bytes, 107_835_392);
+        assert_program_storage(&program)?;
         assert_eq!(batch.generation_peak_bytes, 35_184_200);
     }
     assert_eq!(batch.batch_size, 1);
     assert_eq!(zero_assignment_residual(&program.circuit, 0, 1)?, 1);
-    let dims = program.circuit.dimensions();
-    assert_eq!(
-        (dims.rows, dims.public_bits, dims.private_bits),
-        (115_200, 9_600, 110_400)
-    );
-    let mut counts = [0; 3];
-    for (matrix, count) in [MatrixId::A, MatrixId::B, MatrixId::C]
-        .into_iter()
-        .zip(&mut counts)
-    {
-        for row in 0..ROWS {
-            let columns = program.circuit.row(matrix, row)?;
-            assert!(columns.windows(2).all(|pair| pair[0] < pair[1]));
-            assert!(columns.iter().all(|column| *column < INPUT_COLUMNS));
-            *count += columns.len();
-        }
-    }
-    assert_eq!(counts, RAW_ENTRIES);
-    assert_eq!(program.circuit.nonzeros(), CANONICAL_NONZEROS);
+    assert_canonical_circuit(&program.circuit)?;
     assert_eq!(
         program.circuit.encoded_len(&component_limits().frontend)?,
         35_022_900
@@ -394,9 +382,7 @@ fn maximum_batch_consumes_the_exact_shared_work_allowance() -> TestResult {
         let batch = program.generate(&cases, &limits, &mut budget)?;
         #[cfg(target_pointer_width = "64")]
         {
-            assert_eq!(program.circuit.storage_bytes()?, 35_023_088);
-            assert_eq!(program.storage_bytes()?, 35_023_096);
-            assert_eq!(program.build_peak_bytes, 107_835_392);
+            assert_program_storage(&program)?;
             assert_eq!(batch.generation_peak_bytes, 35_553_200);
         }
         let result = program.check_relation(

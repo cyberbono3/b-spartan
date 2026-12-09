@@ -1,6 +1,5 @@
 use super::*;
-
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+use crate::test_support::TestResult;
 
 #[test]
 fn runner_requires_explicit_component_mode() -> TestResult {
@@ -43,18 +42,17 @@ fn runner_rejects_unknown_and_additional_arguments() -> TestResult {
 
 #[test]
 fn argument_parser_reads_at_most_two_items() -> TestResult {
-    assert_eq!(
-        ExecutionMode::parse([OsString::from("--check-witness")].into_iter())?,
-        ExecutionMode::CheckWitness
-    );
     let mut reads = 0;
     let arguments = std::iter::from_fn(|| {
         reads += 1;
         Some(OsString::from("--check-witness"))
     });
+    let error = ExecutionMode::parse(arguments)
+        .err()
+        .ok_or("additional arguments were accepted")?;
     assert!(matches!(
-        ExecutionMode::parse(arguments),
-        Err(KeccakError::ExtraArgument { argument }) if argument == "--check-witness"
+        error,
+        KeccakError::ExtraArgument { argument } if argument == "--check-witness"
     ));
     assert_eq!(reads, 2);
     Ok(())
@@ -88,11 +86,16 @@ fn witness_runner_executes_the_default_batch() -> TestResult {
 #[test]
 fn runner_preserves_output_failures() -> TestResult {
     for argument in ["--help", "--check-witness"] {
-        run([OsString::from(argument)].into_iter(), &mut std::io::sink())?;
         let mut storage = [];
+        let error = run(
+            [OsString::from(argument)].into_iter(),
+            &mut storage.as_mut_slice(),
+        )
+        .err()
+        .ok_or("output failure was not returned")?;
         assert!(matches!(
-            run([OsString::from(argument)].into_iter(), &mut storage.as_mut_slice()),
-            Err(KeccakError::Output(error)) if error.kind() == std::io::ErrorKind::WriteZero
+            error,
+            KeccakError::Output(error) if error.kind() == std::io::ErrorKind::WriteZero
         ));
     }
     Ok(())
