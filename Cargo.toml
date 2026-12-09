@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/pcs", "crates/protocol", "crates/testing", "crates/blake3", "crates/sha256"]
+members = ["crates/core", "crates/pcs", "crates/protocol", "crates/testing", "crates/blake3", "crates/sha256", "crates/keccak"]
 default-members = ["crates/protocol"]
 
 [workspace.package]

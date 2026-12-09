@@ -61,6 +61,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "b-spartan-keccak"
+version = "0.1.0"
+dependencies = [
+ "b-spartan",
+ "b-spartan-core",
+ "p3-keccak",
+ "p3-symmetric",
+ "sha2",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
 name = "b-spartan-pcs"
 version = "0.1.0"
 dependencies = [

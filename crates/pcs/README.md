@@ -437,6 +437,17 @@ negative controls, prover openings and the separate parser-stress lane pass unde
 lock. The original capture field, fixture bytes and generator checks remain unchanged;
 the new replay identity is rejected if substituted for the original capture identity.
 
+The Keccak application lock is also qualified for replay:
+`ebb49e5c086e2fdd1c78c07871e24c175ef2512d321a7bcb0093dea0d217cc04`.
+It adds only `b-spartan-keccak`; all 128 prior package records and all 113 records
+reachable from PCS remain unchanged. The isolated PCS verifier/prover feature graphs
+match the qualified SHA-256 graphs exactly. Contracts, frozen verifier fixtures, negative
+controls, prover openings and the separate parser-stress lane pass under this lock.
+The original capture field, fixture bytes and generator checks remain unchanged.
+Substituting the new replay identity into the capture field or changing the Keccak package
+record to an unqualified identity still rejects. This qualification supplies no runtime-profile
+approval or B1–B3 acceptance.
+
 ```sh
 cargo test -p b-spartan-pcs --release --no-default-features --locked \
     --test contracts --test verifier_fixtures --test negative -- --test-threads=1
