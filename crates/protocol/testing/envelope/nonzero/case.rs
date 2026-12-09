@@ -84,18 +84,7 @@ impl FixedCase {
         statement: &'a Statement<'a>,
         extra: usize,
     ) -> TestResult<EnvelopeRequest<'a>> {
-        let live = size(EXTERNAL_BYTES as u128 + extra as u128)?;
-        Ok(EnvelopeRequest {
-            version: EnvelopeVersion::Pr5ComponentV1,
-            statement,
-            spartan: &self.spartan,
-            ring: &self.ring,
-            profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
-            caller: CallerMemory {
-                live_bytes: live,
-                retained_bytes: live,
-            },
-        })
+        envelope_request(statement, &self.spartan, &self.ring, extra)
     }
 
     pub(super) fn witness<'a>(

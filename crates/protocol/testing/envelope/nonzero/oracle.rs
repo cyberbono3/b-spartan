@@ -161,20 +161,13 @@ impl Oracle {
             });
             mle(&values, batch)
         });
-        InnerOracle {
-            k,
-            z,
-            x: core::array::from_fn(|column| z[column]),
-            w: core::array::from_fn(|column| z[column + 128]),
-        }
+        InnerOracle { k, z }
     }
 }
 
 pub(super) struct InnerOracle {
     k: [F; 256],
     z: [F; 256],
-    x: [F; 128],
-    w: [F; 128],
 }
 
 impl InnerOracle {
@@ -215,8 +208,8 @@ impl InnerOracle {
         assert_eq!(point.len(), 8);
         [
             mle(&self.k, point),
-            mle(&self.x, &point[1..]),
-            mle(&self.w, &point[1..]),
+            mle(&self.z[..128], &point[1..]),
+            mle(&self.z[128..], &point[1..]),
         ]
     }
 }

@@ -3,7 +3,7 @@ use p3_field::Field;
 
 use super::super::*;
 use super::evidence::{Evidence, Record};
-use super::messages::{Snapshot, Trace};
+use super::messages::{MutationTarget, Snapshot, Trace};
 use super::oracle::{Oracle, evaluate, interpolate};
 
 pub(super) struct Accepted {
@@ -88,11 +88,10 @@ fn with_external<'a>(
     })
 }
 
-fn check_claims(
+fn check_handoff_identity(
     envelope: &Envelope,
     snapshot: &Snapshot,
     trace: &Trace,
-    evidence: &mut Evidence,
 ) -> TestResult {
     assert_eq!(snapshot.root, envelope.root);
     let stages = envelope
@@ -101,9 +100,20 @@ fn check_claims(
         .ok_or(EnvelopeError::Claim)?;
     assert_eq!(trace.outer.point, stages.outer());
     assert_eq!(trace.inner, stages.inner());
+    assert_eq!(envelope.claim.point().len(), 9);
     assert_eq!(envelope.claim.point()[..2], trace.outer.point[..2]);
     assert_eq!(envelope.claim.point()[2..], trace.inner[1..]);
     assert_eq!(envelope.claim.value(), snapshot.witness);
+    Ok(())
+}
+
+fn check_claims(
+    envelope: &Envelope,
+    snapshot: &Snapshot,
+    trace: &Trace,
+    evidence: &mut Evidence,
+) -> TestResult {
+    check_handoff_identity(envelope, snapshot, trace)?;
     let oracle = Oracle::new();
     assert_eq!(oracle.witness(envelope.claim.point()), snapshot.witness);
     assert_eq!(envelope.ring.outgoing_point().into_slice().len(), 2);
@@ -113,7 +123,7 @@ fn check_claims(
     );
     let prefix = trace.outer.point[..2]
         .iter()
-        .take_while(|&&value| value == F::ZERO || value == F::ONE)
+        .take_while(|&&value| [F::ZERO, F::ONE].contains(&value))
         .count();
     evidence.counts(Record::Shape, &[prefix, 2 - prefix, 4, 16, 0])?;
     evidence.fields(Record::Handoff, envelope.claim.point())?;
@@ -170,7 +180,8 @@ fn check_outer(
         )?;
     }
     let (round, coefficient) = cubic.ok_or(EnvelopeError::Claim)?;
-    let (index, sample) = proof.nonzero_sample()?;
+    let (location, sample) = proof.nonzero_sample()?;
+    let index = MutationTarget::Outer(location).field_index();
     evidence.counts(Record::Nonvacuity, &[round, index])?;
     evidence.fields(Record::Nonvacuity, &[coefficient, sample])?;
     let tau = trace.outer.tau;
@@ -256,10 +267,7 @@ pub(super) fn recover(
     verify_envelope_bytes(&accepted.bytes, request, &mut budget()?)?;
     let (decoded, mut transcript) =
         Envelope::decode_and_verify(&accepted.bytes, request, &mut budget()?)?;
-    assert_eq!(decoded.root, accepted.snapshot.root);
-    assert_eq!(decoded.claim.value(), accepted.snapshot.witness);
-    assert_eq!(decoded.claim.point()[..2], accepted.trace.outer.point[..2]);
-    assert_eq!(decoded.claim.point()[2..], accepted.trace.inner[1..]);
+    check_handoff_identity(&decoded, &accepted.snapshot, &accepted.trace)?;
     assert_eq!(
         core::array::from_fn::<F, 4, _>(|_| transcript.sample()),
         accepted.continuation

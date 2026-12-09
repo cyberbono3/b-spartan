@@ -152,6 +152,26 @@ fn budget() -> TestResult<CodecBudget> {
     }))
 }
 
+fn envelope_request<'a>(
+    statement: &'a Statement<'a>,
+    spartan: &'a SpartanLimits,
+    ring: &'a RingLimits,
+    extra: usize,
+) -> TestResult<EnvelopeRequest<'a>> {
+    let live = size(EXTERNAL_BYTES as u128 + extra as u128)?;
+    Ok(EnvelopeRequest {
+        version: EnvelopeVersion::Pr5ComponentV1,
+        statement,
+        spartan,
+        ring,
+        profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
+        caller: CallerMemory {
+            live_bytes: live,
+            retained_bytes: live,
+        },
+    })
+}
+
 fn layout(elements: usize) -> TestResult<LayoutLimits> {
     Ok(LayoutLimits {
         max_batch_size: elements,
@@ -269,18 +289,7 @@ impl Case {
         statement: &'a Statement<'a>,
         extra: usize,
     ) -> TestResult<EnvelopeRequest<'a>> {
-        let live = size(EXTERNAL_BYTES as u128 + extra as u128)?;
-        Ok(EnvelopeRequest {
-            version: EnvelopeVersion::Pr5ComponentV1,
-            statement,
-            spartan: &self.spartan,
-            ring: &self.ring,
-            profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
-            caller: CallerMemory {
-                live_bytes: live,
-                retained_bytes: live,
-            },
-        })
+        envelope_request(statement, &self.spartan, &self.ring, extra)
     }
 
     fn bits(&self, zero: bool) -> TestResult<Vec<u8>> {

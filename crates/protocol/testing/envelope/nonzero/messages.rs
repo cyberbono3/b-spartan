@@ -5,6 +5,44 @@ use super::super::*;
 
 type Rounds = GenericDegreeProof<F, F>;
 
+#[derive(Clone, Copy)]
+pub(super) struct OuterSample {
+    index: usize,
+}
+
+impl OuterSample {
+    fn new(round: usize, slot: usize) -> Result<Self, EnvelopeError> {
+        bound(round, 3, Quantity::Capacity)?;
+        bound(slot, 2, Quantity::Capacity)?;
+        Ok(Self {
+            index: size(1 + 3 * round as u128 + slot as u128)?,
+        })
+    }
+
+    pub(super) const fn round(self) -> usize {
+        (self.index - 1) / 3
+    }
+
+    pub(super) const fn slot(self) -> usize {
+        (self.index - 1) % 3
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum MutationTarget {
+    Outer(OuterSample),
+    Witness,
+}
+
+impl MutationTarget {
+    pub(super) const fn field_index(self) -> usize {
+        match self {
+            Self::Outer(sample) => sample.index,
+            Self::Witness => 33,
+        }
+    }
+}
+
 pub(super) struct Snapshot {
     pub(super) root: CommitmentRoot,
     pub(super) outer: Rounds,
@@ -189,10 +227,10 @@ impl Snapshot {
     pub(super) fn mutate(
         &self,
         input: &[u8],
-        index: usize,
+        target: MutationTarget,
         value: F,
     ) -> TestResult<Vec<u8>> {
-        bound(index, 33, Quantity::Capacity)?;
+        let index = target.field_index();
         let begin = size(self.start as u128 + 16 * index as u128)?;
         let end = size(begin as u128 + 16)?;
         let count = u64::try_from(input.len())?;
@@ -210,11 +248,11 @@ impl Snapshot {
         Ok(output)
     }
 
-    pub(super) fn nonzero_sample(&self) -> TestResult<(usize, F)> {
+    pub(super) fn nonzero_sample(&self) -> TestResult<(OuterSample, F)> {
         for (round, values) in self.outer.round_polys.iter().enumerate() {
             for (slot, &value) in values.iter().enumerate() {
                 if value != F::ZERO {
-                    return Ok((1 + 3 * round + slot, value));
+                    return Ok((OuterSample::new(round, slot)?, value));
                 }
             }
         }
@@ -242,4 +280,113 @@ fn read_rounds(
         round_polys,
         pow_witnesses: Vec::new(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use p3_field::Field;
+
+    use super::super::case::FixedCase;
+    use super::*;
+
+    #[test]
+    fn mutation_targets_have_fixed_field_indices() -> TestResult {
+        let indices = [[1, 2, 3], [4, 5, 6], [7, 8, 9], [10, 11, 12]];
+        for (round, values) in indices.into_iter().enumerate() {
+            for (slot, index) in values.into_iter().enumerate() {
+                let sample = OuterSample::new(round, slot)?;
+                assert_eq!(sample.round(), round);
+                assert_eq!(sample.slot(), slot);
+                assert_eq!(MutationTarget::Outer(sample).field_index(), index);
+            }
+        }
+        assert_eq!(MutationTarget::Witness.field_index(), 33);
+        Ok(())
+    }
+
+    #[test]
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "Repository tests retain a Result-returning signature."
+    )]
+    fn invalid_outer_sample_coordinates_reject() -> TestResult {
+        for (round, slot, actual, limit) in [
+            (4, 0, 4, 3),
+            (0, 3, 3, 2),
+            (usize::MAX, 0, usize::MAX, 3),
+            (0, usize::MAX, usize::MAX, 2),
+        ] {
+            assert!(matches!(
+                OuterSample::new(round, slot),
+                Err(EnvelopeError::Limit {
+                    quantity: Quantity::Capacity,
+                    actual: rejected,
+                    limit: maximum,
+                }) if rejected == actual && maximum == limit
+            ));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn mutation_ranges_reject_truncated_input() -> TestResult {
+        let mut shared = budget()?;
+        let case = FixedCase::new(&mut shared)?;
+        let statement = case.statement(&mut shared)?;
+        let request = case.request(&statement, 0)?;
+        let proven = case.prove(&statement, &mut shared)?;
+        let bytes = proven.envelope.encode(&request, &mut budget()?)?;
+        drop(proven);
+        verify_envelope_bytes(&bytes, &request, &mut budget()?)?;
+        let snapshot = Snapshot::read(&bytes, &request)?;
+        for (target, relative_end) in [
+            (MutationTarget::Outer(OuterSample::new(0, 0)?), 32_u128),
+            (MutationTarget::Outer(OuterSample::new(3, 2)?), 208),
+            (MutationTarget::Witness, 544),
+        ] {
+            let end = size(snapshot.start as u128 + relative_end)?;
+            let length = end.checked_sub(1).ok_or(EnvelopeError::Overflow)?;
+            let input = bytes.get(..length).ok_or(EnvelopeError::Claim)?;
+            assert!(matches!(
+                snapshot.mutate(input, target, F::ONE),
+                Err(error) if matches!(
+                    error.downcast_ref::<CodecError>(),
+                    Some(CodecError::Truncated { needed, remaining })
+                        if *needed == end && *remaining == length
+                )
+            ));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn sample_selection_requires_a_nonzero_outer_sample() -> TestResult {
+        let mut shared = budget()?;
+        let case = FixedCase::new(&mut shared)?;
+        let statement = case.statement(&mut shared)?;
+        let request = case.request(&statement, 0)?;
+        let proven = case.prove(&statement, &mut shared)?;
+        let bytes = proven.envelope.encode(&request, &mut budget()?)?;
+        drop(proven);
+        verify_envelope_bytes(&bytes, &request, &mut budget()?)?;
+        let mut snapshot = Snapshot::read(&bytes, &request)?;
+        for samples in &mut snapshot.outer.round_polys {
+            samples.fill(F::ZERO);
+        }
+        assert!(matches!(
+            snapshot.nonzero_sample(),
+            Err(error) if matches!(
+                error.downcast_ref::<EnvelopeError>(),
+                Some(EnvelopeError::Claim)
+            )
+        ));
+        snapshot.outer.round_polys[3][2] = F::ONE;
+        let (sample, value) = snapshot.nonzero_sample()?;
+        assert_eq!((sample.round(), sample.slot(), value), (3, 2, F::ONE));
+        let earlier = F::interpolation_node(7);
+        snapshot.outer.round_polys[0][1] = earlier;
+        let (sample, value) = snapshot.nonzero_sample()?;
+        assert_eq!((sample.round(), sample.slot(), value), (0, 1, earlier));
+        Ok(())
+    }
 }

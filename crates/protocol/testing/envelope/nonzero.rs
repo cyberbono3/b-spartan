@@ -12,6 +12,7 @@ mod oracle;
 use super::*;
 use case::FixedCase;
 use evidence::{Case as DiagnosticCase, Evidence, Record};
+use messages::{MutationTarget, OuterSample};
 use oracle::{Oracle, equality, interpolate};
 use p3_field::Field;
 
@@ -77,13 +78,14 @@ fn spai_001_outer_mutation_and_recovery() -> TestResult {
     let request = case.request(&statement, 0)?;
     let accepted = checks::accept(produced, &request, &mut evidence)?;
     checks::rounds(&accepted, &mut evidence)?;
-    let (index, value) = accepted.snapshot.nonzero_sample()?;
-    let changed =
-        accepted
-            .snapshot
-            .mutate(&accepted.bytes, index, value + F::ONE)?;
+    let (sample, value) = accepted.snapshot.nonzero_sample()?;
+    let changed = accepted.snapshot.mutate(
+        &accepted.bytes,
+        MutationTarget::Outer(sample),
+        value + F::ONE,
+    )?;
     let snapshot = messages::Snapshot::read(&changed, &request)?;
-    predict_outer_rejection(&snapshot, &request, index, &mut evidence)?;
+    predict_outer_rejection(&snapshot, &request, sample, &mut evidence)?;
     assert!(matches!(
         verify_envelope_bytes(&changed, &request, &mut budget()?),
         Err(EnvelopeError::Spartan(SpartanError::TerminalClaim {
@@ -100,7 +102,7 @@ fn spai_001_outer_mutation_and_recovery() -> TestResult {
 fn predict_outer_rejection(
     snapshot: &messages::Snapshot,
     request: &EnvelopeRequest<'_>,
-    index: usize,
+    sample: OuterSample,
     evidence: &mut Evidence,
 ) -> TestResult {
     let trace = snapshot.outer_trace(request)?;
@@ -115,13 +117,16 @@ fn predict_outer_rejection(
     let expected = equality(&trace.tau, &trace.point) * (a * b + c);
     assert_ne!(running, expected);
     assert_eq!(trace.terminal, running);
-    let round = (index - 1) / 3;
-    let slot = (index - 1) % 3;
+    let round = sample.round();
+    let slot = sample.slot();
     let node = F::interpolation_node(if slot == 0 { 0 } else { slot + 1 });
     let honest =
         Oracle::new().outer_partial(&trace.tau, &trace.point[..round], node);
     assert_ne!(snapshot.outer.round_polys[round][slot], honest);
-    evidence.counts(Record::Mutation, &[index, round, slot])?;
+    evidence.counts(
+        Record::Mutation,
+        &[MutationTarget::Outer(sample).field_index(), round, slot],
+    )?;
     evidence.fields(Record::OuterPoint, &trace.point)?;
     evidence.fields(Record::Prediction, &[running, expected, honest])?;
     Ok(())
@@ -138,10 +143,11 @@ fn spai_001_witness_mutation_and_recovery() -> TestResult {
     let accepted = checks::accept(produced, &request, &mut evidence)?;
     checks::rounds(&accepted, &mut evidence)?;
     let value = accepted.snapshot.witness;
-    let changed =
-        accepted
-            .snapshot
-            .mutate(&accepted.bytes, 33, value + F::ONE)?;
+    let changed = accepted.snapshot.mutate(
+        &accepted.bytes,
+        MutationTarget::Witness,
+        value + F::ONE,
+    )?;
     let snapshot = messages::Snapshot::read(&changed, &request)?;
     let trace = snapshot.trace(&request)?;
     assert_eq!(trace.outer.tau, accepted.trace.outer.tau);
@@ -168,7 +174,8 @@ fn spai_001_witness_mutation_and_recovery() -> TestResult {
             stage: SpartanStage::Inner
         }))
     ));
-    evidence.counts(Record::Mutation, &[33])?;
+    evidence
+        .counts(Record::Mutation, &[MutationTarget::Witness.field_index()])?;
     evidence.fields(Record::Mutation, &[value, value + F::ONE, F::ONE])?;
     evidence.terminal_rejection(SpartanStage::Inner)?;
     checks::recover(&accepted, &request, &mut evidence)?;
