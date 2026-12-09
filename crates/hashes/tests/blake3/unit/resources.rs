@@ -6,26 +6,8 @@ use super::super::input::fixtures::{TestResult, budget, limits};
 use super::*;
 
 #[test]
-fn overflow_capacity_and_failed_budget_are_structured() -> TestResult {
-    assert!(matches!(
-        checked(None).map_err(Blake3Error::from),
-        Err(Blake3Error::Overflow)
-    ));
-    assert!(matches!(
-        bytes::<u64>(usize::MAX).map_err(Blake3Error::from),
-        Err(Blake3Error::Overflow)
-    ));
-    assert!(matches!(
-        total(&[usize::MAX, 1]).map_err(Blake3Error::from),
-        Err(Blake3Error::Overflow)
-    ));
-    assert!(matches!(
-        push(&mut Vec::<u8>::new(), 0).map_err(Blake3Error::from),
-        Err(Blake3Error::Capacity {
-            required: 1,
-            capacity: 0
-        })
-    ));
+fn builder_preserves_failed_budget_and_recovers_with_fresh_budget() -> TestResult
+{
     let mut shared = CodecBudget::new(CodecLimits {
         bytes: 0,
         allocation: 0,
@@ -43,18 +25,12 @@ fn overflow_capacity_and_failed_budget_are_structured() -> TestResult {
         Err(Blake3Error::Codec(CodecError::Failed))
     ));
     CompressionProgram::build(&limits(), &mut budget())?;
-    let mut caps = limits();
-    caps.external_live_bytes = usize::MAX;
-    assert!(matches!(
-        LiveInventory::new(&caps, 1).map_err(Blake3Error::from),
-        Err(Blake3Error::Overflow)
-    ));
     Ok(())
 }
 
 #[test]
+#[expect(clippy::unnecessary_wraps, reason = "Repository tests return Result.")]
 fn shared_resource_errors_preserve_public_variants() -> TestResult {
-    assert_eq!(checked(Some(7))?, 7);
     assert!(matches!(
         Blake3Error::from(ResourceError::Overflow),
         Blake3Error::Overflow

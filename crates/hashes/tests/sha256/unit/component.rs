@@ -1,4 +1,9 @@
-use b_spartan::r1cs::{FrontendError, FrontendQuantity, MatrixId};
+use crate::test_support::frontend::{
+    AssignmentBits, CheckError, check_rows, same_circuit_rows,
+};
+use b_spartan::r1cs::{
+    CircuitDimensions, FrontendError, FrontendQuantity, MatrixId,
+};
 use b_spartan::r1cs::{FrontendLimits, Statement, WitnessBatch};
 use b_spartan_core::{CodecError, CodecLimits};
 
@@ -35,19 +40,22 @@ fn statement<'a>(
     )
 }
 
-fn dense_assignment(batch: &GeneratedBatch, instance: usize) -> Vec<u8> {
-    let mut assignment = vec![0; INPUT_COLUMNS];
-    assignment[0] = 1;
-    assignment[1..PRIVATE_START].copy_from_slice(
+fn dense_assignment(
+    batch: &GeneratedBatch,
+    instance: usize,
+) -> Result<Vec<u8>, CheckError> {
+    AssignmentBits::new(
+        CircuitDimensions {
+            rows: ROWS,
+            public_bits: PUBLIC_BITS,
+            private_bits: PRIVATE_BITS,
+        },
         &batch.public_bits
             [instance * PUBLIC_BITS..(instance + 1) * PUBLIC_BITS],
-    );
-    let private = &batch.private_bytes
-        [instance * PRIVATE_BYTES..(instance + 1) * PRIVATE_BYTES];
-    for (slot, target) in assignment[PRIVATE_START..].iter_mut().enumerate() {
-        *target = (private[slot / 8] >> (slot % 8)) & 1;
-    }
-    assignment
+        &batch.private_bytes
+            [instance * PRIVATE_BYTES..(instance + 1) * PRIVATE_BYTES],
+    )
+    .map(|bits| bits.expanded())
 }
 
 fn is_live_limit<T>(result: &Result<T, Sha256Error>) -> bool {
@@ -69,19 +77,7 @@ fn circuit_shape_nonzeros_and_identity_are_deterministic() -> TestResult {
     assert_eq!(dimensions.rows, 30_464);
     assert_eq!(dimensions.public_bits, 512);
     assert_eq!(dimensions.private_bits, 30_720);
-    let mut counts = [0; 3];
-    for (count, matrix) in
-        counts
-            .iter_mut()
-            .zip([MatrixId::A, MatrixId::B, MatrixId::C])
-    {
-        for row in 0..dimensions.rows {
-            let entries = first.circuit.row(matrix, row)?;
-            assert_eq!(entries, second.circuit.row(matrix, row)?);
-            assert!(entries.windows(2).all(|pair| pair[0] < pair[1]));
-            *count += entries.len();
-        }
-    }
+    let counts = same_circuit_rows(&first.circuit, &second.circuit)?;
     assert_eq!(counts, [72_561, 51_538, 115_081]);
     assert_eq!(first.circuit.nonzeros(), 239_180);
     assert_eq!(first.circuit.digest(), second.circuit.digest());
@@ -268,41 +264,12 @@ fn independently_expanded_dense_rows_agree_with_sparse_evaluation() -> TestResul
     let program = CompressionProgram::build(&limits, &mut budget())?;
     let generated = program.generate(&inputs(2), &limits, &mut budget())?;
     program.check_relation(&generated, b"dense", &limits, &mut budget())?;
-    let mut dense = vec![0; INPUT_COLUMNS];
     for instance in 0..2 {
-        let assignment = dense_assignment(&generated, instance);
-        for row in (0..128)
+        let assignment = dense_assignment(&generated, instance)?;
+        let rows = (0..128)
             .chain((128..ROWS - 256).step_by(307))
-            .chain((ROWS - 256..ROWS).step_by(31))
-        {
-            let mut products = [0; 3];
-            for (value, matrix) in
-                products
-                    .iter_mut()
-                    .zip([MatrixId::A, MatrixId::B, MatrixId::C])
-            {
-                dense.fill(0);
-                let columns = program.circuit.row(matrix, row)?;
-                for &column in columns {
-                    dense[column] ^= 1;
-                }
-                *value = dense
-                    .iter()
-                    .zip(&assignment)
-                    .fold(0, |sum, (coefficient, bit)| {
-                        sum ^ (coefficient & bit)
-                    });
-                let sparse = columns
-                    .iter()
-                    .fold(0, |sum, &column| sum ^ assignment[column]);
-                assert_eq!(*value, sparse);
-            }
-            assert_eq!(
-                (products[0] & products[1]) ^ products[2],
-                0,
-                "row {row}"
-            );
-        }
+            .chain((ROWS - 256..ROWS).step_by(31));
+        check_rows(&program.circuit, &assignment, instance, rows)?;
     }
     Ok(())
 }
@@ -501,12 +468,20 @@ fn feed_forward_binds_original_state_independently_of_round_checks()
     let limits = limits();
     let program = CompressionProgram::build(&limits, &mut budget())?;
     let generated = program.generate(&inputs(1), &limits, &mut budget())?;
-    let mut assignment = dense_assignment(&generated, 0);
+    let mut assignment = dense_assignment(&generated, 0)?;
+    check_feed_forward_state_bits(&program, &mut assignment)?;
+    Ok(())
+}
+
+fn check_feed_forward_state_bits(
+    program: &CompressionProgram,
+    assignment: &mut [u8],
+) -> Result<(), FrontendError> {
     for bit in 0..256 {
         let row = ROWS - 256 + bit;
-        assert!(row_satisfied(&program, &assignment, row)?);
+        assert!(row_satisfied(program, assignment, row)?);
         assignment[1 + bit] ^= 1;
-        assert!(!row_satisfied(&program, &assignment, row)?);
+        assert!(!row_satisfied(program, assignment, row)?);
         assignment[1 + bit] ^= 1;
     }
     Ok(())
@@ -597,7 +572,7 @@ fn independent_schedule_and_round_checkpoints_match_real_witnesses()
 -> TestResult {
     let limits = limits();
     let program = CompressionProgram::build(&limits, &mut budget())?;
-    let cases = input::tests::reference_cases()?;
+    let cases = input::fixtures::reference_cases()?;
     let mixed_inputs: Vec<_> = cases.iter().map(|case| case.input).collect();
     assert!(
         mixed_inputs

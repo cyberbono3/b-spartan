@@ -79,17 +79,20 @@ controls can inspect construction details without adding test-only production in
 
 ## Component controls
 
-Private circuit, arithmetic, witness, resource and command controls live in `tests/blake3/unit/`.
-The files `command.rs`, `component.rs`, `input.rs`, `resources.rs` and `witness.rs` contain the
+Private circuit, arithmetic, witness and resource controls live in `tests/blake3/unit/`.
+The files `component.rs`, `input.rs`, `resources.rs` and `witness.rs` contain the
 corresponding tests; `fixtures.rs` holds shared reference inputs and test factories. Each file
 is declared as a `#[cfg(test)]` child of its owning source module through `#[path]`, preserving
-private access. They compile as unit tests; separate `tests/public_api.rs` controls exercise the
-package's public runner paths without exposing component internals. Shared-helper invariant tests
-stay with the shared owner. Run the algorithm's unit controls directly:
+private access. They compile as unit tests; `tests/public_api.rs` owns public command scenarios.
+Test-only hex and independent frontend helpers live under `tests/support/`; local fixtures retain
+word ordering and independent reference outputs. Shared production helper invariants stay with
+the shared owner. Run the algorithm's unit and public command controls directly:
 
 ```sh
 cargo test -p b-spartan-hashes --no-default-features --locked --lib blake3::
 cargo test -p b-spartan-hashes --no-default-features --features prover --locked --lib blake3::
+cargo test -p b-spartan-hashes --no-default-features --locked --test public_api blake3_
+cargo test -p b-spartan-hashes --no-default-features --features prover --locked --test public_api blake3_
 ```
 
 The `prover` feature forwards to protocol only when explicitly selected. The crate's witness/Boolean

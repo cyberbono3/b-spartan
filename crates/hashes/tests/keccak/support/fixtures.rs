@@ -1,6 +1,7 @@
 use sha2::{Digest, Sha256};
 
 use super::TestResult;
+use crate::test_support::hex::HexBytes;
 
 const VECTORS: &str = include_str!("../fixtures/permutations-v1.tsv");
 const OFFICIAL: &str =
@@ -17,20 +18,9 @@ pub(in crate::keccak) struct OfficialCase {
     pub(in crate::keccak) expected: [u64; 25],
 }
 
-fn hex<const N: usize>(text: &str) -> TestResult<[u8; N]> {
-    assert_eq!(text.len(), N * 2);
-    let mut value = [0; N];
-    for (byte, digits) in
-        value.iter_mut().zip(text.as_bytes().as_chunks::<2>().0)
-    {
-        *byte = u8::from_str_radix(std::str::from_utf8(digits)?, 16)?;
-    }
-    Ok(value)
-}
-
 fn check_digest(text: &str, expected: &str) -> TestResult {
     let digest: [u8; 32] = Sha256::digest(text.as_bytes()).into();
-    assert_eq!(digest, hex::<32>(expected)?);
+    assert_eq!(digest, <[u8; 32]>::from(HexBytes::try_from(expected)?));
     Ok(())
 }
 
@@ -44,8 +34,8 @@ pub(in crate::keccak) fn reference_cases() -> TestResult<Vec<RawCase>> {
         let columns: Vec<_> = line.split('\t').collect();
         assert_eq!(columns.len(), 3);
         cases.push(RawCase {
-            input: hex(columns[1])?,
-            expected: hex(columns[2])?,
+            input: HexBytes::try_from(columns[1])?.into(),
+            expected: HexBytes::try_from(columns[2])?.into(),
         });
     }
     assert_eq!(cases.len(), 8);

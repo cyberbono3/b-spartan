@@ -1,5 +1,6 @@
 use super::super::resources::{component_budget, component_limits};
 use super::*;
+use crate::test_support::hex::HexBytes;
 
 pub(in crate::blake3) type TestResult<T = ()> =
     Result<T, Box<dyn std::error::Error>>;
@@ -52,12 +53,7 @@ pub(super) fn ascending() -> [u8; 64] {
 }
 
 fn reference_output(index: usize) -> TestResult<CompressionOutput> {
-    let encoded = REFERENCE_HEX[index].as_bytes();
-    assert_eq!(encoded.len(), 128);
-    let mut bytes = [0; 64];
-    for (byte, digits) in bytes.iter_mut().zip(encoded.as_chunks::<2>().0) {
-        *byte = u8::from_str_radix(std::str::from_utf8(digits)?, 16)?;
-    }
+    let bytes: [u8; 64] = HexBytes::try_from(REFERENCE_HEX[index])?.into();
     let mut words = [0; 16];
     for (word, bytes) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
         *word = u32::from_le_bytes(*bytes);

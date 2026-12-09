@@ -1,4 +1,7 @@
-use b_spartan::r1cs::{FrontendError, FrontendQuantity, MatrixId};
+use crate::test_support::frontend::{
+    AssignmentBits, CheckError, check_rows, same_circuit_rows,
+};
+use b_spartan::r1cs::{CircuitDimensions, FrontendError, FrontendQuantity};
 use b_spartan::r1cs::{FrontendLimits, Statement, WitnessBatch};
 use b_spartan_core::{CodecError, CodecLimits};
 
@@ -25,19 +28,22 @@ fn statement<'a>(
     )
 }
 
-fn dense_assignment(batch: &GeneratedBatch, instance: usize) -> Vec<u8> {
-    let mut assignment = vec![0; INPUT_COLUMNS];
-    assignment[0] = 1;
-    assignment[1..PRIVATE_START].copy_from_slice(
+fn dense_assignment(
+    batch: &GeneratedBatch,
+    instance: usize,
+) -> Result<Vec<u8>, CheckError> {
+    AssignmentBits::new(
+        CircuitDimensions {
+            rows: ROWS,
+            public_bits: PUBLIC_BITS,
+            private_bits: PRIVATE_BITS,
+        },
         &batch.public_bits
             [instance * PUBLIC_BITS..(instance + 1) * PUBLIC_BITS],
-    );
-    let private = &batch.private_bytes
-        [instance * PRIVATE_BYTES..(instance + 1) * PRIVATE_BYTES];
-    for (slot, target) in assignment[PRIVATE_START..].iter_mut().enumerate() {
-        *target = (private[slot / 8] >> (slot % 8)) & 1;
-    }
-    assignment
+        &batch.private_bytes
+            [instance * PRIVATE_BYTES..(instance + 1) * PRIVATE_BYTES],
+    )
+    .map(|bits| bits.expanded())
 }
 
 fn is_live_limit<T>(result: &Result<T, Blake3Error>) -> bool {
@@ -59,19 +65,7 @@ fn circuit_shape_nonzeros_and_identity_are_deterministic() -> TestResult {
     assert_eq!(dimensions.rows, 28_848);
     assert_eq!(dimensions.public_bits, 896);
     assert_eq!(dimensions.private_bits, 28_848);
-    let mut counts = [0; 3];
-    for (count, matrix) in
-        counts
-            .iter_mut()
-            .zip([MatrixId::A, MatrixId::B, MatrixId::C])
-    {
-        for row in 0..dimensions.rows {
-            let entries = first.circuit.row(matrix, row)?;
-            assert_eq!(entries, second.circuit.row(matrix, row)?);
-            assert!(entries.windows(2).all(|pair| pair[0] < pair[1]));
-            *count += entries.len();
-        }
-    }
+    let counts = same_circuit_rows(&first.circuit, &second.circuit)?;
     assert_eq!(counts, [86_100, 38_928, 20_496]);
     assert_eq!(first.circuit.nonzeros(), 145_524);
     assert_eq!(first.circuit.digest(), second.circuit.digest());
@@ -246,41 +240,12 @@ fn independently_expanded_dense_rows_agree_with_sparse_evaluation() -> TestResul
     let program = CompressionProgram::build(&limits, &mut budget())?;
     let generated = program.generate(&inputs(2)?, &limits, &mut budget())?;
     program.check_relation(&generated, b"dense", &limits, &mut budget())?;
-    let mut dense = vec![0; INPUT_COLUMNS];
     for instance in 0..2 {
-        let assignment = dense_assignment(&generated, instance);
-        for row in (0..128)
+        let assignment = dense_assignment(&generated, instance)?;
+        let rows = (0..128)
             .chain((128..ROWS - 512).step_by(307))
-            .chain((ROWS - 512..ROWS).step_by(31))
-        {
-            let mut products = [0; 3];
-            for (value, matrix) in
-                products
-                    .iter_mut()
-                    .zip([MatrixId::A, MatrixId::B, MatrixId::C])
-            {
-                dense.fill(0);
-                let columns = program.circuit.row(matrix, row)?;
-                for &column in columns {
-                    dense[column] ^= 1;
-                }
-                *value = dense
-                    .iter()
-                    .zip(&assignment)
-                    .fold(0, |sum, (coefficient, bit)| {
-                        sum ^ (coefficient & bit)
-                    });
-                let sparse = columns
-                    .iter()
-                    .fold(0, |sum, &column| sum ^ assignment[column]);
-                assert_eq!(*value, sparse);
-            }
-            assert_eq!(
-                (products[0] & products[1]) ^ products[2],
-                0,
-                "row {row}"
-            );
-        }
+            .chain((ROWS - 512..ROWS).step_by(31));
+        check_rows(&program.circuit, &assignment, instance, rows)?;
     }
     Ok(())
 }

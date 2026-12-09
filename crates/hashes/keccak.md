@@ -132,9 +132,11 @@ inputs regenerates the full trace; no claims or per-call witness state are cache
 
 ## Component controls
 
-All Keccak test bodies, helpers, oracle adapters, fixtures and maintenance tools live under
+All Keccak-specific test bodies, helpers, oracle adapters, fixtures and maintenance tools live under
 `tests/keccak/`. Unit files are loaded as `#[cfg(test)]` children of their algorithm owner modules
-to preserve private access without production hooks.
+to preserve private access without production hooks. Test-only hex decoding lives under
+`tests/support/`; fixture integrity, lane ordering and independent permutation oracles remain
+Keccak-owned. Public command scenarios live in `tests/public_api.rs`.
 
 Controls cover the complete canonical ledger, all 1,600 affine unit inputs, chi/iota
 truth tables, byte/bit order, frozen arbitrary-state vectors and intermediate checkpoints.
@@ -151,6 +153,8 @@ fetch nor regenerate expected values.
 ```sh
 cargo test -p b-spartan-hashes --no-default-features --locked --lib keccak::
 cargo test -p b-spartan-hashes --no-default-features --features prover --locked --lib keccak::
+cargo test -p b-spartan-hashes --no-default-features --locked --test public_api keccak_
+cargo test -p b-spartan-hashes --no-default-features --features prover --locked --test public_api keccak_
 ```
 
 Component checks do not establish proof production, runtime/profile approval, B1–B3

@@ -69,10 +69,16 @@ assignment. Its candidate has
 115,200 rows, 9,600 public endpoint bits and 110,400 private intermediate bits. The selected
 public-endpoint layout uses 84.23% of its private padded block; the paper's 92% layout remains
 an unresolved reproduction target. Defaults stay empty and raw permutation oracles are dev-only.
-All Keccak test logic, helpers, oracle adapters and fixtures live under
+All Keccak-specific test logic, helpers, oracle adapters and fixtures live under
 `crates/hashes/tests/keccak/`; owner modules load private tests through `#[cfg(test)]` path
 declarations. This user-selected
 layout overrides inline test bodies for Keccak tests without exposing production test hooks.
+
+Algorithm-neutral test support lives under `crates/hashes/tests/support/`, loaded only through
+`#[cfg(test)]`. Public command contracts belong to `crates/hashes/tests/public_api.rs`; shared
+parser invariants remain with the parser. SHA-256 fixture adapters live under
+`crates/hashes/tests/sha256/support/`, mounted privately beneath the input owner. Keep algorithm
+oracles, endian conversions, fixture integrity checks and resource policies with their owners.
 Its public command runner performs explicit witness checks; default proving remains fail-closed.
 New shared-helper invariant tests use the general owner-inline test rule. Move private storage
 tests with their shared owner rather than exposing fields or production mutation hooks to sibling

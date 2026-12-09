@@ -6,26 +6,8 @@ use super::*;
 use crate::keccak::test_support::TestResult;
 
 #[test]
-fn overflow_capacity_and_failed_budget_are_structured() -> TestResult {
-    assert!(matches!(
-        checked(None).map_err(KeccakError::from),
-        Err(KeccakError::Overflow)
-    ));
-    assert!(matches!(
-        bytes::<u64>(usize::MAX).map_err(KeccakError::from),
-        Err(KeccakError::Overflow)
-    ));
-    assert!(matches!(
-        total(&[usize::MAX, 1]).map_err(KeccakError::from),
-        Err(KeccakError::Overflow)
-    ));
-    assert!(matches!(
-        push(&mut Vec::<u8>::new(), 0).map_err(KeccakError::from),
-        Err(KeccakError::Capacity {
-            required: 1,
-            capacity: 0
-        })
-    ));
+fn builder_preserves_failed_budget_and_recovers_with_fresh_budget() -> TestResult
+{
     let mut shared = CodecBudget::new(CodecLimits {
         bytes: 0,
         allocation: 0,
@@ -43,12 +25,6 @@ fn overflow_capacity_and_failed_budget_are_structured() -> TestResult {
         Err(KeccakError::Codec(CodecError::Failed))
     ));
     PermutationProgram::build(&component_limits(), &mut component_budget())?;
-    let mut caps = component_limits();
-    caps.external_live_bytes = usize::MAX;
-    assert!(matches!(
-        LiveInventory::new(&caps, 1).map_err(KeccakError::from),
-        Err(KeccakError::Overflow)
-    ));
     Ok(())
 }
 
@@ -164,8 +140,8 @@ fn padded_batch_limits_are_independent_of_original_count() -> TestResult {
 }
 
 #[test]
+#[expect(clippy::unnecessary_wraps, reason = "Repository tests return Result.")]
 fn shared_resource_errors_preserve_public_variants() -> TestResult {
-    assert_eq!(checked(Some(7))?, 7);
     assert!(matches!(
         KeccakError::from(ResourceError::Overflow),
         KeccakError::Overflow

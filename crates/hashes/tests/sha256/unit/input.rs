@@ -1,68 +1,6 @@
+use super::fixtures::{TestResult, reference_cases};
 use super::*;
 use sha2::{Digest, Sha256};
-
-pub(in crate::sha256::component) type TestResult<T = ()> =
-    Result<T, Box<dyn std::error::Error>>;
-
-const FIXTURES: &str = include_str!("../fixtures/compression-v1.tsv");
-const FIXTURE_HASH: &str =
-    "ad31e704fa590b509656550df5ffedee0057cddcee85f67ddd20792724820e57";
-
-pub(in crate::sha256::component) struct ReferenceCase {
-    pub(in crate::sha256::component) input: AssignmentInput,
-    pub(in crate::sha256::component) schedule: [u32; 3],
-    pub(in crate::sha256::component) rounds: [[u32; 8]; 3],
-}
-
-fn parse_hex<const N: usize>(text: &str) -> TestResult<[u8; N]> {
-    assert_eq!(text.len(), N * 2);
-    let mut bytes = [0; N];
-    for (byte, digits) in
-        bytes.iter_mut().zip(text.as_bytes().as_chunks::<2>().0)
-    {
-        *byte = u8::from_str_radix(std::str::from_utf8(digits)?, 16)?;
-    }
-    Ok(bytes)
-}
-
-fn parse_case(line: &str) -> TestResult<ReferenceCase> {
-    let columns: Vec<_> = line.split('\t').collect();
-    assert_eq!(columns.len(), 8);
-    let schedule = parse_hex::<12>(columns[4])?;
-    let mut rounds = [[0; 8]; 3];
-    for (round, column) in rounds.iter_mut().zip(&columns[5..]) {
-        *round = IncomingState::from(parse_hex::<32>(column)?).0;
-    }
-    Ok(ReferenceCase {
-        input: AssignmentInput {
-            incoming: parse_hex::<32>(columns[1])?.into(),
-            block: MessageBlock(parse_hex::<64>(columns[2])?),
-            expected: parse_hex::<32>(columns[3])?.into(),
-        },
-        schedule: std::array::from_fn(|index| {
-            let start = index * 4;
-            u32::from_be_bytes([
-                schedule[start],
-                schedule[start + 1],
-                schedule[start + 2],
-                schedule[start + 3],
-            ])
-        }),
-        rounds,
-    })
-}
-
-pub(in crate::sha256::component) fn reference_cases()
--> TestResult<Vec<ReferenceCase>> {
-    assert_eq!(FIXTURES.len(), 7_915);
-    let expected = parse_hex::<32>(FIXTURE_HASH)?;
-    let actual: [u8; 32] = Sha256::digest(FIXTURES.as_bytes()).into();
-    assert_eq!(actual, expected);
-    let cases: Vec<_> =
-        FIXTURES.lines().map(parse_case).collect::<Result<_, _>>()?;
-    assert_eq!(cases.len(), 16);
-    Ok(cases)
-}
 
 #[test]
 fn frozen_vectors_match_pinned_arbitrary_state_compression() -> TestResult {

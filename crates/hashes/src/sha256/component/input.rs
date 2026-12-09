@@ -162,5 +162,9 @@ pub(super) fn default_inputs() -> [AssignmentInput; 3] {
 }
 
 #[cfg(test)]
+#[path = "../../../tests/sha256/support/fixtures.rs"]
+pub(super) mod fixtures;
+
+#[cfg(test)]
 #[path = "../../../tests/sha256/unit/input.rs"]
-pub(super) mod tests;
+mod tests;

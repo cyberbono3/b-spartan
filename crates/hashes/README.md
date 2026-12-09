@@ -55,11 +55,18 @@ witness readiness and resource policy. Shared helpers are concrete private imple
 there is no interchangeable backend or generic hash lifecycle interface. Errors remain beside
 their owning contracts and map to the existing public algorithm error variants.
 
-Original algorithm controls live under `tests/blake3/unit/`, `tests/sha256/unit/` and
+Private algorithm controls live under `tests/blake3/unit/`, `tests/sha256/unit/` and
 `tests/keccak/unit/`, loaded as private `#[cfg(test)]` children of their owning modules. SHA-256
-data fixtures remain under `tests/sha256/fixtures/`; Keccak support, fixtures and maintenance tools
-remain together under `tests/keccak/`. Shared-helper invariant tests belong to their shared owner.
-The external `tests/public_api.rs` target checks public runner and error paths.
+fixture adapters live under `tests/sha256/support/`, mounted beneath the input owner; data fixtures
+remain under `tests/sha256/fixtures/`. Keccak-specific support, fixtures and maintenance tools
+remain together under `tests/keccak/`. Test-only `tests/support/` owns checked hex decoding,
+assignment expansion and independent frontend row checks. Algorithms retain their oracle adapters,
+fixture integrity checks, byte order, row selections and resource policies. Shared production
+helper invariants stay with their owner.
+
+The external `tests/public_api.rs` target owns public command scenarios, including witness runs,
+argument rejection and output-error source preservation. Shared parser invariants remain private
+unit controls. No test helper becomes a production API.
 
 Run the package's complete component controls in both feature modes:
 

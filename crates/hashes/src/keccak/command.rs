@@ -49,7 +49,3 @@ impl WitnessReport {
         Ok(())
     }
 }
-
-#[cfg(test)]
-#[path = "../../tests/keccak/unit/command.rs"]
-mod tests;
