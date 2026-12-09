@@ -36,17 +36,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "b-spartan-blake3"
-version = "0.1.0"
-dependencies = [
- "b-spartan",
- "b-spartan-core",
- "p3-blake3",
- "thiserror 2.0.18",
- "tracing",
-]
-
-[[package]]
 name = "b-spartan-core"
 version = "0.1.0"
 dependencies = [
@@ -61,11 +50,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "b-spartan-keccak"
+name = "b-spartan-hashes"
 version = "0.1.0"
 dependencies = [
  "b-spartan",
  "b-spartan-core",
+ "p3-blake3",
  "p3-keccak",
  "p3-symmetric",
  "sha2",
@@ -89,17 +79,6 @@ dependencies = [
  "p3-symmetric",
  "sha2",
  "thiserror 2.0.18",
-]
-
-[[package]]
-name = "b-spartan-sha256"
-version = "0.1.0"
-dependencies = [
- "b-spartan",
- "b-spartan-core",
- "sha2",
- "thiserror 2.0.18",
- "tracing",
 ]
 
 [[package]]

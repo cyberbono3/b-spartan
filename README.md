@@ -29,8 +29,8 @@ matrices directly.
 
 The current code provides these reductions as components, including aggregate component byte
 verification. Application admission still rejects the unapproved profile. The BLAKE3, SHA-256 and
-Keccak applications provide hash circuits, witness generation, and Boolean relation checks; full
-application proving remains TODO.
+Keccak modules in `b-spartan-hashes` provide circuits, witness generation, and Boolean relation
+checks; full application proving remains TODO.
 
 ## Repository layout
 
@@ -40,11 +40,9 @@ application proving remains TODO.
 | [crates/pcs](crates/pcs/README.md) | `b-spartan-pcs` | Native commitment, retained state, openings, and verification. |
 | [crates/protocol](crates/protocol/README.md) | `b-spartan` | Boolean R1CS, policy, sumchecks, ring switching, and aggregate component verification. |
 | [crates/testing](crates/testing/README.md) | `b-spartan-tests` | Independent oracles, component controls, and verifier fixtures. |
-| [crates/blake3](crates/blake3/README.md) | `b-spartan-blake3` | BLAKE3 compression circuit and witness checker. |
-| [crates/sha256](crates/sha256/README.md) | `b-spartan-sha256` | Raw SHA-256 compression circuit and witness checker. |
-| [crates/keccak](crates/keccak/README.md) | `b-spartan-keccak` | Three raw Keccak-f permutations per assignment and witness checker. |
+| [crates/hashes](crates/hashes/README.md) | `b-spartan-hashes` | Separate BLAKE3/SHA-256 compression and Keccak-f triple-permutation modules with witness checkers. |
 
-The protocol library is the default workspace member. The hash applications supply library
+The protocol library is the default workspace member. The hash application supplies library
 command runners; standalone hash examples and a separate application CLI are planned.
 
 ## Performance
@@ -67,12 +65,10 @@ Build the default protocol library:
 cargo build --locked
 ```
 
-Run the hash applications' component tests, including witness and Boolean relation checks:
+Run the hash application's component tests, including witness and Boolean relation checks:
 
 ```sh
-cargo test -p b-spartan-blake3 --no-default-features --locked
-cargo test -p b-spartan-sha256 --no-default-features --locked
-cargo test -p b-spartan-keccak --no-default-features --locked
+cargo test -p b-spartan-hashes --no-default-features --locked
 ```
 
 These tests exercise compression/permutation circuits, witness generation, resource checks, and command
@@ -85,7 +81,7 @@ profile.
 
 **TODO — Standalone BLAKE3 and PCS example commands.**
 
-The [BLAKE3 application guide](crates/blake3/README.md) documents the library runner's explicit
+The [BLAKE3 module guide](crates/hashes/blake3.md) documents the library runner's explicit
 `--check-witness` mode. It checks raw compression witnesses and Boolean relations without generating
 or verifying a proof. Default proving returns `ProvingUnavailable`.
 
@@ -120,9 +116,10 @@ separate required local lint, dependency-policy, feature-isolation, and measurem
 - [Core contracts](crates/core/README.md) — field bytes, layout, transcript, and resource budgets.
 - [PCS contracts](crates/pcs/README.md) — native geometry, openings, codecs, and admission limits.
 - [Protocol components](crates/protocol/README.md) — frontend, policy, reductions, and verification.
-- [BLAKE3 application](crates/blake3/README.md) — compression relation and witness-check usage.
-- [SHA-256 application](crates/sha256/README.md) — raw compression, candidate constraint ledger and witness checks.
-- [Keccak application](crates/keccak/README.md) — raw triple permutations, candidate layout and witness checks.
+- [Hash application](crates/hashes/README.md) — public modules, migration and shared ownership.
+- [BLAKE3 module](crates/hashes/blake3.md) — compression relation and witness-check usage.
+- [SHA-256 module](crates/hashes/sha256.md) — raw compression, constraint ledger and witness checks.
+- [Keccak module](crates/hashes/keccak.md) — triple permutations, layout and witness checks.
 - [Testing](crates/testing/README.md) — component controls, independent oracles, and fixtures.
 - [Contributing](CONTRIBUTING.md) and [changelog](CHANGELOG.md).
 

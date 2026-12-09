@@ -53,6 +53,13 @@ const KECCAK_REPLAY_LOCK_DIGEST: [u8; 32] = [
     0x71, 0xe2, 0x4c, 0x17, 0x5e, 0xf2, 0x51, 0x2d, 0x32, 0x1a, 0x7b, 0xcb,
     0x00, 0x93, 0xde, 0xa0, 0xd2, 0x17, 0xcc, 0x04,
 ];
+const HASHES_REPLAY_LOCK_SHA256: &str =
+    "c44c54e10a4dff4588cd883a77eede522f9e1de188f4d1a09775338ca03a6753";
+const HASHES_REPLAY_LOCK_DIGEST: [u8; 32] = [
+    0xc4, 0x4c, 0x54, 0xe1, 0x0a, 0x4d, 0xff, 0x45, 0x88, 0xcd, 0x88, 0x3a,
+    0x77, 0xee, 0xde, 0x52, 0x2f, 0x9e, 0x1d, 0xe1, 0x88, 0xf4, 0xd1, 0xa0,
+    0x97, 0x75, 0x33, 0x8c, 0xa0, 0x3a, 0x67, 0x53,
+];
 
 impl Manifest {
     pub(super) fn parse(text: &str) -> Result<Self, FixtureError> {
@@ -134,6 +141,7 @@ fn lock_identity(
             command,
             SHA256_REPLAY_LOCK_DIGEST,
             KECCAK_REPLAY_LOCK_DIGEST,
+            HASHES_REPLAY_LOCK_DIGEST,
         ]
         .contains(&replay_digest)
     {
@@ -397,6 +405,7 @@ mod tests {
             COMMAND_REPLAY_LOCK_SHA256,
             SHA256_REPLAY_LOCK_SHA256,
             KECCAK_REPLAY_LOCK_SHA256,
+            HASHES_REPLAY_LOCK_SHA256,
             &"00".repeat(32),
         ] {
             let altered = text.replacen(CAPTURE_LOCK_SHA256, wrong, 1);
@@ -420,6 +429,7 @@ mod tests {
             COMMAND_REPLAY_LOCK_SHA256,
             SHA256_REPLAY_LOCK_SHA256,
             KECCAK_REPLAY_LOCK_SHA256,
+            HASHES_REPLAY_LOCK_SHA256,
         ] {
             let mut records = Records::new(&text)?;
             let replay_digest = hex::<32>(replay)?;
@@ -461,9 +471,13 @@ mod tests {
                 "f09676cc247dca9ab257314ed89ae9284540a03f",
                 "0000000000000000000000000000000000000000",
             ),
-            ("b-spartan-blake3", "unqualified-application"),
-            ("b-spartan-sha256", "unqualified-sha256-application"),
-            ("b-spartan-keccak", "unqualified-keccak-application"),
+            ("b-spartan-hashes", "unqualified-hashes-application"),
+            // The qualified application closure requires core and excludes testing.
+            ("\"b-spartan-core\",\n \"p3-blake3\"", "\"p3-blake3\""),
+            (
+                "\"p3-blake3\",\n \"p3-keccak\"",
+                "\"b-spartan-tests\",\n \"p3-blake3\",\n \"p3-keccak\"",
+            ),
         ] {
             let altered = lock.replacen(original, replacement, 1);
             assert_ne!(altered, lock);

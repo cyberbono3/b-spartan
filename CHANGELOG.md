@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- [BREAKING] Consolidated the BLAKE3, SHA-256 and Keccak application packages into
+  `b-spartan-hashes` with separate algorithm modules and private shared infrastructure.
+  Replace imports from `b_spartan_blake3`, `b_spartan_sha256` and `b_spartan_keccak` with
+  `b_spartan_hashes::{blake3,sha256,keccak}` respectively; each module retains its runner and
+  error type. All three modules are available with empty default features; full proving remains gated.
+
 - Added `b-spartan-sha256` with a raw SHA-256 compression circuit, bounded Boolean
   witness generation and an explicit witness-check command runner. Its candidate uses
   30,464 constraints per compression; the paper's 30,376 count remains unreproduced.

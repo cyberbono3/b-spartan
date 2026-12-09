@@ -448,6 +448,18 @@ Substituting the new replay identity into the capture field or changing the Kecc
 record to an unqualified identity still rejects. This qualification supplies no runtime-profile
 approval or B1–B3 acceptance.
 
+The consolidated hash-application lock is also qualified for replay:
+`c44c54e10a4dff4588cd883a77eede522f9e1de188f4d1a09775338ca03a6753`.
+Relative to the qualified Keccak lock, it replaces the three application package records with
+`b-spartan-hashes`, reducing the record count from 129 to 127. All 126 retained records and all
+113 PCS-reachable records are unchanged. Isolated PCS verifier/prover feature graphs match the
+qualified Keccak graphs after normalizing only the checkout path. Contracts, frozen verifier
+fixtures, negative controls, prover openings and the separate parser-stress lane pass under this
+lock. The original capture field, fixture manifest/anchor, proof/cut bytes and generator checks
+remain unchanged. The loader retains every historical replay identity; substituting the new
+replay hash into the capture field or changing the unified application package record still
+rejects. This qualification supplies no runtime-profile approval or B1–B3 acceptance.
+
 ```sh
 cargo test -p b-spartan-pcs --release --no-default-features --locked \
     --test contracts --test verifier_fixtures --test negative -- --test-threads=1
