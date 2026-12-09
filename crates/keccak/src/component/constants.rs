@@ -1,4 +1,4 @@
-pub(in crate::component) const ROUND_CONSTANTS: [u64; 24] = [
+pub(super) const ROUND_CONSTANTS: [u64; 24] = [
     0x0000_0000_0000_0001,
     0x0000_0000_0000_8082,
     0x8000_0000_0000_808a,
@@ -25,7 +25,7 @@ pub(in crate::component) const ROUND_CONSTANTS: [u64; 24] = [
     0x8000_0000_8000_8008,
 ];
 
-pub(in crate::component) const ROTATIONS: [u32; 25] = [
+pub(super) const ROTATIONS: [u32; 25] = [
     0, 1, 62, 28, 27, 36, 44, 6, 55, 20, 3, 10, 43, 25, 39, 41, 45, 15, 21, 8,
     18, 2, 61, 56, 14,
 ];

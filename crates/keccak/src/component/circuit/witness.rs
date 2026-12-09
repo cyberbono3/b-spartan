@@ -13,14 +13,14 @@ const GENERATION_WORK: usize = PRIVATE_BITS
     + 3 * (25 + 24 * ROUND_WORK + 23 * STATE_WRITE_WORK + 25 * 8);
 const PACK_WORK: usize = PRIVATE_BITS * 48 + PRIVATE_BYTES * 8 + 64;
 
-pub(in crate::component) struct Assignment {
+pub(crate) struct Assignment {
     bits: Vec<u8>,
     initialized: Vec<u8>,
     ready: bool,
 }
 
 impl Assignment {
-    pub(in crate::component) fn new(
+    pub(crate) fn new(
         memory: &mut LiveInventory<'_>,
         budget: &mut CodecBudget,
     ) -> Result<Self, KeccakError> {
@@ -40,7 +40,7 @@ impl Assignment {
     }
 
     #[tracing::instrument(skip_all)]
-    pub(in crate::component) fn generate(
+    pub(crate) fn generate(
         &mut self,
         input: &PackedTriple,
         budget: &mut CodecBudget,
@@ -148,7 +148,7 @@ impl Assignment {
         Ok(())
     }
 
-    pub(in crate::component) fn pack_into(
+    pub(crate) fn pack_into(
         &self,
         target: &mut Vec<u8>,
         budget: &mut CodecBudget,
