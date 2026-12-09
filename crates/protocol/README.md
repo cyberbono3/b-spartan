@@ -398,6 +398,22 @@ resource checks, current limits and shared budgets preserved. Test-only stage me
 the actual P3 outer/inner points into the claim for independent checkpoint comparisons;
 normal library builds retain no such diagnostic points.
 
+The prover-only SPAI-001 controls in `testing/envelope/nonzero/` add a fixed nonzero circuit
+with three assignments and three rows, padded to four of each, and four packed witness elements.
+They commit the padded witness, run the real Spartan prover and continue the same transcript
+through ring switching and the direct native opening. Independent dense Boolean and MLE oracles
+check all four cubic outer rounds, eight quadratic inner rounds and both witness handoffs.
+The controls require a nonzero cubic coefficient and transmitted sample at the fixed transcript,
+predict exact outer/inner terminal failures after two deterministic mutations, and verify the
+original bytes again with fresh state. A separate verifier replay obtains the witness claim
+while the producer transcript remains live; returning that claim from the prover is future work.
+
+Run these controls with `cargo test -p b-spartan --lib --no-default-features --features prover
+--locked spai_001_ -- --test-threads=1`. An optional `B_SPARTAN_SPAI_DIAGNOSTICS_DIR` selects an
+existing directory for bounded, create-new TSV diagnostics; ordinary control runs write none.
+These owner-private direct-branch controls do not install portable fixtures, qualify recursive
+composition or raw transcript observations, or approve a runtime profile or security claim.
+
 The private envelope encoder owns its output vector and returns it only on success. Any
 failure after allocation drops that vector, including a failure after prefix writes; no partial
 output is returned or cached. The borrowed envelope remains unchanged and spent allocation/work
