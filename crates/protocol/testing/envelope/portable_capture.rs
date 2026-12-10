@@ -1,5 +1,5 @@
 use std::fs::{File, OpenOptions};
-use std::io::{ErrorKind, Write};
+use std::io::{Cursor, ErrorKind, Write};
 use std::path::Path;
 
 use b_spartan_core::{CryptographicHasher, Keccak256Hash, TowerBytes};
@@ -10,6 +10,8 @@ use crate::r1cs::{SparseEntry, WitnessBatch};
 use crate::sumcheck::prove_reduction;
 
 const SEED: u64 = 0x0d01_2026_1202;
+const AG18_CAPTURE_BYTES: usize = 1_049_014;
+const AG18_METADATA_BYTES: usize = 16 << 10;
 const CASES: [(u32, Variant); 10] = [
     (0, Variant::Main),
     (1, Variant::Main),
@@ -456,11 +458,107 @@ fn raw_n18_aggregate_matches_independent_mles_and_replays() -> TestResult {
         proven.envelope.ring.outgoing_value()
     );
     compare_stages(&decoded.claim, &proven.envelope.claim)?;
-    for _ in 0..4 {
-        let checkpoint = proven.transcript.sample();
-        assert_eq!(checkpoint, typed.sample());
-        assert_eq!(checkpoint, replay.sample());
+    let mut checkpoints = [F::ZERO; 4];
+    for checkpoint in &mut checkpoints {
+        *checkpoint = proven.transcript.sample();
+        assert_eq!(*checkpoint, typed.sample());
+        assert_eq!(*checkpoint, replay.sample());
     }
+    let capture = Ag18Capture {
+        portable: &portable,
+        envelope: &proven.envelope,
+        bytes: &bytes,
+        checkpoints: &checkpoints,
+    };
+    let directory = std::env::var_os("B_SPARTAN_AG18_IDENTITY_DIR");
+    capture.write_optional(directory.as_deref().map(Path::new))?;
+    Ok(())
+}
+
+struct Ag18Capture<'a> {
+    portable: &'a Portable,
+    envelope: &'a Envelope,
+    bytes: &'a [u8],
+    checkpoints: &'a [F; 4],
+}
+
+impl Ag18Capture<'_> {
+    fn write_optional(&self, directory: Option<&Path>) -> TestResult {
+        let Some(directory) = directory else {
+            return Ok(());
+        };
+        check_identity_inputs(self.portable, self.bytes)?;
+        let mut buffer = [0_u8; AG18_METADATA_BYTES];
+        let mut output = Cursor::new(buffer.as_mut_slice());
+        self.metadata(&mut output)?;
+        let written = usize::try_from(output.position())?;
+        std::fs::create_dir(directory)?;
+        write_capture_file(
+            directory,
+            "envelope.bin",
+            self.bytes,
+            AG18_CAPTURE_BYTES,
+        )?;
+        write_capture_file(
+            directory,
+            "identity.tsv",
+            &buffer[..written],
+            AG18_METADATA_BYTES,
+        )?;
+        write_capture_file(directory, "COMPLETE", b"ag18-identity-v1\n", 32)
+    }
+
+    fn metadata(&self, output: &mut impl Write) -> TestResult {
+        writeln!(output, "format\tag18-identity-v1")?;
+        writeln!(output, "digest\tkeccak256")?;
+        writeln!(output, "fields\ttower-le")?;
+        writeln!(output, "packed-elements\t{}", self.portable.case.elements)?;
+        write!(output, "root\t")?;
+        hex(output, &<[u8; 32]>::from(self.envelope.root))?;
+        output.write_all(b"\nbatch-identity\t")?;
+        hex(output, &self.portable.identity)?;
+        output.write_all(b"\n")?;
+        for (name, bytes) in [
+            ("public", self.portable.case.public.as_slice()),
+            ("witness", self.portable.bits.as_slice()),
+            ("envelope", self.bytes),
+        ] {
+            write!(output, "{name}\t{}\t", bytes.len())?;
+            hex(output, &Keccak256Hash.hash_iter(bytes.iter().copied()))?;
+            output.write_all(b"\n")?;
+        }
+        metadata(
+            output,
+            "claims",
+            self.portable,
+            self.envelope,
+            self.checkpoints,
+        )
+    }
+}
+
+fn check_identity_inputs(portable: &Portable, bytes: &[u8]) -> TestResult {
+    if portable.case.elements != 1 << 18
+        || portable.case.public.len() != 1 << 18
+        || portable.bits.len() != 1 << 22
+    {
+        return Err(EnvelopeError::Context.into());
+    }
+    bound(portable.identity.len(), 128, Quantity::Capacity)?;
+    bound(bytes.len(), AG18_CAPTURE_BYTES, Quantity::Capacity)?;
+    Ok(())
+}
+
+fn write_capture_file(
+    directory: &Path,
+    name: &str,
+    bytes: &[u8],
+    maximum: usize,
+) -> TestResult {
+    bound(bytes.len(), maximum, Quantity::Capacity)?;
+    let mut output = create(directory, name)?;
+    output.write_all(bytes)?;
+    output.sync_all()?;
     Ok(())
 }
 
@@ -503,7 +601,7 @@ fn capture(
 }
 
 fn metadata(
-    output: &mut File,
+    output: &mut impl Write,
     name: &str,
     portable: &Portable,
     envelope: &Envelope,
@@ -538,7 +636,7 @@ fn create(directory: &Path, name: &str) -> std::io::Result<File> {
         .open(directory.join(name))
 }
 
-fn fields(output: &mut File, values: &[F]) -> std::io::Result<()> {
+fn fields(output: &mut impl Write, values: &[F]) -> std::io::Result<()> {
     if values.is_empty() {
         output.write_all(b"-")?;
     }
@@ -548,7 +646,7 @@ fn fields(output: &mut File, values: &[F]) -> std::io::Result<()> {
     Ok(())
 }
 
-fn hex(output: &mut File, bytes: &[u8]) -> std::io::Result<()> {
+fn hex(output: &mut impl Write, bytes: &[u8]) -> std::io::Result<()> {
     for byte in bytes {
         write!(output, "{byte:02x}")?;
     }
@@ -608,6 +706,78 @@ fn portable_capture_keeps_its_n17_ceiling() -> TestResult {
         Some(EnvelopeError::Limit { quantity: Quantity::Capacity, actual, limit })
             if *actual == 1 << 18 && *limit == 1 << 17
     ));
+    Ok(())
+}
+
+#[test]
+fn identity_capture_rejects_wrong_shapes_and_oversized_inputs() -> TestResult {
+    let small = Portable::new(0, Variant::Main)?;
+    let error = check_identity_inputs(&small, &[])
+        .err()
+        .ok_or(EnvelopeError::Claim)?;
+    assert!(matches!(
+        error.downcast_ref::<EnvelopeError>(),
+        Some(EnvelopeError::Context)
+    ));
+    let mut portable = Portable::raw_n18()?;
+    check_identity_inputs(&portable, &[])?;
+    portable.identity.resize(129, 0);
+    let error = check_identity_inputs(&portable, &[])
+        .err()
+        .ok_or(EnvelopeError::Claim)?;
+    assert!(matches!(
+        error.downcast_ref::<EnvelopeError>(),
+        Some(EnvelopeError::Limit {
+            quantity: Quantity::Capacity,
+            actual: 129,
+            limit: 128,
+        })
+    ));
+    portable.identity.clear();
+    let oversized = vec![0_u8; AG18_CAPTURE_BYTES + 1];
+    let error = check_identity_inputs(&portable, &oversized)
+        .err()
+        .ok_or(EnvelopeError::Claim)?;
+    assert!(matches!(
+        error.downcast_ref::<EnvelopeError>(),
+        Some(EnvelopeError::Limit { quantity: Quantity::Capacity, actual, limit })
+            if *actual == AG18_CAPTURE_BYTES + 1 && *limit == AG18_CAPTURE_BYTES
+    ));
+    Ok(())
+}
+
+#[test]
+fn identity_files_reject_excess_and_preserve_existing_bytes() -> TestResult {
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_nanos();
+    let directory = std::env::temp_dir().join(format!(
+        "b-spartan-ag18-identity-{}-{nonce}",
+        std::process::id()
+    ));
+    std::fs::create_dir(&directory)?;
+    let error = write_capture_file(&directory, "oversized", &[1, 2], 1)
+        .err()
+        .ok_or(EnvelopeError::Claim)?;
+    assert!(matches!(
+        error.downcast_ref::<EnvelopeError>(),
+        Some(EnvelopeError::Limit {
+            quantity: Quantity::Capacity,
+            actual: 2,
+            limit: 1,
+        })
+    ));
+    assert!(!directory.join("oversized").exists());
+    write_capture_file(&directory, "identity", &[1, 2], 2)?;
+    let error = write_capture_file(&directory, "identity", &[3], 2)
+        .err()
+        .ok_or(EnvelopeError::Claim)?;
+    assert!(matches!(
+        error.downcast_ref::<std::io::Error>(),
+        Some(error) if error.kind() == ErrorKind::AlreadyExists
+    ));
+    assert_eq!(std::fs::read(directory.join("identity"))?, [1, 2]);
+    std::fs::remove_dir_all(directory)?;
     Ok(())
 }
 

@@ -323,6 +323,7 @@ fn check_continuation(variables: u32, preceding: &[u8]) -> TestResult {
 struct RetainedCoreVerification {
     probe: TranscriptProbe,
     diagnostic_samples: [BinaryField128; 4],
+    allocation: b_spartan_core::TranscriptAllocation,
 }
 
 fn verify_retaining_core(
@@ -347,6 +348,7 @@ fn verify_retaining_core(
     Ok(RetainedCoreVerification {
         probe,
         diagnostic_samples,
+        allocation: engine.allocation_snapshot(),
     })
 }
 
@@ -368,7 +370,101 @@ fn check_unscripted_retained_core(variables: u32) -> TestResult {
     for actual in verified.diagnostic_samples {
         assert_eq!(actual, reference.sample()?);
     }
+    capture_unscripted_case(&case, &verified, &limits)
+}
+
+fn capture_unscripted_case(
+    case: &Case,
+    verified: &RetainedCoreVerification,
+    limits: &TestOpeningLimits,
+) -> TestResult {
+    use std::io::Write;
+
+    use sha2::{Digest, Sha256};
+
+    let Some(directory) = std::env::var_os("B_SPARTAN_PCS_CAPTURE_DIR") else {
+        return Ok(());
+    };
+    let directory = std::path::PathBuf::from(directory);
+    let variables = case.geometry.packed_elements().ilog2();
+    if !directory.is_absolute() || ![9, 17].contains(&variables) {
+        return Err(std::io::Error::from(std::io::ErrorKind::InvalidInput).into());
+    }
+    std::fs::create_dir(&directory)?;
+    let mut digest = Sha256::new();
+    for value in table(variables, DataMode::FullField) {
+        digest.update(value.to_repr().to_le_bytes());
+    }
+    let mut context = std::fs::File::create_new(directory.join("context.bin"))?;
+    context.write_all(b"pcs-capture-v1/core-fresh-v1")?;
+    context.write_all(&variables.to_le_bytes())?;
+    context.write_all(&digest.finalize())?;
+    context.write_all(&<[u8; 32]>::from(case.root))?;
+    for value in case.point.iter().chain(std::iter::once(&case.value)) {
+        context.write_all(&value.to_repr().to_le_bytes())?;
+    }
+    write_capture_fields(&directory, "samples.bin", &verified.probe.samples)?;
+    write_capture_fields(
+        &directory,
+        "continuation.bin",
+        &verified.diagnostic_samples,
+    )?;
+    let bytes = capture_proof_bytes(case, verified, limits)?;
+    std::fs::File::create_new(directory.join("proof.bin"))?.write_all(&bytes)?;
     Ok(())
+}
+
+fn write_capture_fields(
+    directory: &std::path::Path,
+    filename: &str,
+    fields: &[BinaryField128],
+) -> TestResult {
+    use std::io::Write;
+
+    if fields.len() > 20_000 {
+        return Err(std::io::Error::from(std::io::ErrorKind::InvalidData).into());
+    }
+    let mut output = std::fs::File::create_new(directory.join(filename))?;
+    for value in fields {
+        output.write_all(&value.to_repr().to_le_bytes())?;
+    }
+    Ok(())
+}
+
+fn capture_proof_bytes(
+    case: &Case,
+    verified: &RetainedCoreVerification,
+    limits: &TestOpeningLimits,
+) -> TestResult<Vec<u8>> {
+    use b_spartan_core::{CodecLimits, CodecWriter};
+
+    let claim = case.claim()?;
+    let mut request = case.request(&claim, limits);
+    request.caller_memory.live_bytes = 8 << 20;
+    let mut budget = CodecBudget::new(CodecLimits {
+        bytes: 2 << 20,
+        allocation: 8 << 20,
+        work: 1 << 32,
+    });
+    let length = wire::encoded_len(
+        &case.proof,
+        &request,
+        &verified.allocation,
+        &mut budget,
+    )?;
+    if length > 1 << 20 {
+        return Err(std::io::Error::from(std::io::ErrorKind::InvalidData).into());
+    }
+    let count = u64::try_from(length)?;
+    let mut bytes = budget.allocate::<u8>(count, count)?;
+    if bytes.capacity() > 2 << 20 {
+        return Err(std::io::Error::from(std::io::ErrorKind::InvalidData).into());
+    }
+    bytes.resize(length, 0);
+    let mut writer = CodecWriter::new(&mut bytes, &mut budget);
+    wire::encode_into(&case.proof, &request, &verified.allocation, &mut writer)?;
+    writer.finish()?;
+    Ok(bytes)
 }
 
 #[test]

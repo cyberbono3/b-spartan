@@ -509,5 +509,11 @@ cargo test -p b-spartan-pcs --release --no-default-features --locked \
 Run this lane under the reviewed parser-stress resource limits and record actual case counts.
 Its results do not replace independent aggregate verification or the large native proof lanes.
 
+Allocation observation can select `accepted_contexts_without_prefix_sweep` in the
+`verifier_fixtures` target. It executes all 18 accepted contexts, including canonical
+roundtrips and typed verification, without the separate prefix sweep's allocation history.
+The original fixture test continues to check every mandatory prefix. Attribute fixture loading,
+decoding, roundtrip output and typed verification separately when measuring this target.
+
 These are component codec and verifier controls. Full S5 acceptance still requires its complete
 validation matrix, coverage/CRAP measurements, final reviews and cross-owner evidence handoffs.
