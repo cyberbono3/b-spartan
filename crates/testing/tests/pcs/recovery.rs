@@ -538,6 +538,79 @@ fn consuming_open_enforces_exact_cumulative_budgets() -> TestResult {
 }
 
 #[test]
+fn post_driver_work_failure_drops_unreleased_capacity_and_recovers()
+-> TestResult {
+    let limits = opening_limits();
+    for variables in [0, 9, 17] {
+        let first = Control::new(variables, 3)?;
+        let changed = Control::new(variables, 5)?;
+        let mut scratch = CommitmentScratch::default();
+        let accepted = first.open_measured(
+            &mut scratch,
+            &limits,
+            TranscriptProbe::default(),
+            Some(CodecResource::Work),
+        )?;
+        let proof = accepted.result?;
+        first.verify(&proof, accepted.root)?;
+        let spent = accepted.spent.ok_or("missing work measurement")?;
+        let state = scratch.commit_component(
+            request(&first.table, &first.geometry, &limits.commitment),
+            &mut crate::opening::tests::budget(),
+        )?;
+        let claim = first.claim()?;
+        let request = OpeningRequest {
+            caller_memory: crate::CallerMemory {
+                live_bytes: 0,
+                retained_bytes: 0,
+            },
+            wire_version: crate::OpeningWireVersion::V1,
+            profile: PcsProfile::LigeritoNativeGf128ExtensionV2,
+            geometry: &first.geometry,
+            root: state.root(),
+            claim: &claim,
+            limits: &limits,
+        };
+        let mut engine = Transcript::fresh();
+        let mut budget = CodecBudget::new(b_spartan_core::CodecLimits {
+            bytes: usize::MAX,
+            allocation: usize::MAX,
+            work: spent.checked_sub(1).ok_or("missing charged work")?,
+        });
+        let final_work = crate::opening::resource::shape_work(&first.geometry);
+        {
+            let mut transcript =
+                PcsTranscript::new(&mut engine, &mut budget, &limits.transcript)?;
+            assert!(matches!(
+                state.open_inner(&request, &mut transcript),
+                Err(OpeningError::Transcript(PcsTranscriptError::Budget(
+                    CodecError::ResourceLimit {
+                        resource: CodecResource::Work,
+                        requested,
+                        remaining,
+                    }
+                ))) if requested == final_work && remaining == final_work - 1
+            ));
+            assert_eq!(transcript.probe.calls, accepted.probe.calls);
+            assert_eq!(transcript.probe.samples, accepted.probe.samples);
+        }
+        assert!(scratch.input.is_empty());
+        assert_eq!(input_capacity(&scratch), 0);
+        assert!(matches!(
+            budget.charge(CodecResource::Work, 0),
+            Err(CodecError::Failed)
+        ));
+        assert_eq!(
+            p3_challenger::CanSample::<BinaryField128>::sample(&mut engine),
+            accepted.continuation.ok_or("missing control continuation")?,
+        );
+        changed.check_reuse(&mut scratch, &limits)?;
+        first.verify(&proof, accepted.root)?;
+    }
+    Ok(())
+}
+
+#[test]
 fn s4_consuming_query_exhaustion_recovers() -> TestResult {
     let limits = opening_limits();
     let control = Control::new(9, 3)?;
