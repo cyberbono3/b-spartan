@@ -103,9 +103,15 @@ cargo +1.98.1 test -p b-spartan-tests --release --no-default-features \
 ```
 
 Require all five names in the list. For each scheduled lane, require exactly one executed test
-and its accepted opening plus three rejection controls; a successful zero-test filter fails
-qualification. Record the source, executable, features and discovered/executed counts. Listing
-tests does not execute them or establish resource acceptance.
+and its accepted opening plus three rejection controls. Require the requested test name in
+the passing output as well as the one-test summary; a successful zero-test filter or a different
+passing test fails qualification. Record the source, executable, features and discovered/executed
+counts. Listing tests does not execute them or establish resource acceptance.
+
+Select the current integration executable from Cargo's compiler-artifact output, bind its hash
+to the source, lockfile, target and resolved features, and repeat the inventory against that
+exact executable. Check the executable and launcher hashes before and after each job. Keep
+live artifacts stable rather than selecting a binary by directory order or modification time.
 
 | Case | Minimum host RAM | Maximum RSS | Deadline |
 | --- | ---: | ---: | ---: |
@@ -119,18 +125,37 @@ The existing local measurement launcher uses macOS `sysctl hw.memsize`, BSD `tim
 maximum RSS in bytes and sampled `ps` RSS in KiB; it is not distributed in this repository.
 Another OS requires a separately qualified launcher. Check bounded success, nonzero failure,
 timeout, cancellation and memory-limit controls, measurement units, process-group cleanup,
-final peak/time checks and exact test selection. Record source, launcher, executable and tool
-identities with the results. A different host/platform or changed monitor requires serial
-dimension-20/22 calibration there before larger cases. Resource
-metadata alone does not install monitoring. Sampled RSS guards can overshoot between samples;
-acceptance also requires final peak RSS and elapsed time within the selected limits. RSS is
-not allocation-event evidence. Preserve the selected query schedule and branch geometry.
+final peak/time checks and exact test selection. Qualify final-RSS rejection after a short job
+exits and final-deadline rejection after cleanup; sampled-limit rejection alone does not exercise
+those checks. Synthetic qualification limits remain separate from the fixed native-case limits.
+
+Check the job's process group after its leader exits, including successful exits with surviving
+children. Use bounded termination and wait steps, and retain an explicit empty-group receipt.
+Qualify supervisor cleanup when the launcher itself stalls or dies, including children that
+ignore termination. Unknown or incomplete cleanup cannot produce an accepted run. Record job
+process identities and persistent log paths so reconnecting observes the existing job without
+relaunching it or resetting its deadline.
+
+Record source, launcher, executable and tool identities with the results. A different
+host/platform or changed monitor requires serial dimension-20/22 calibration there before
+larger cases. Resource metadata alone does not install monitoring. Sampled RSS guards can
+overshoot between samples; acceptance also requires final peak RSS and elapsed time within
+the selected limits. Record sampled process-group RSS and the final platform peak with their
+actual units and measurement scopes. The current macOS measurements establish neither a
+continuous whole-group peak nor allocation events. Preserve the selected query schedule and
+branch geometry.
 
 The qualified launcher supplies `B_SPARTAN_PCS_RESOURCE_RUNNER=host_bytes:rss_bytes:seconds`
 from measured host capacity and enforced limits. Missing or incompatible metadata rejects before
 dense allocation; the value alone cannot enforce monitoring. Execute admitted cases serially
 with the exact test name, `--ignored --exact --test-threads=1`, retaining the selected limits.
 Hosts below the table's capacity leave the corresponding cases outstanding.
+
+Local dimension-20/22 calibration does not qualify another host or replace either three-level
+case. Both dimension-25 and dimension-28 runs need accepted semantic, resource and cleanup
+receipts with independent review. The valid opening exercises the selected levels; the current
+root, point and value mutations reject at level 0, round 0, without establishing adversarial
+coverage of later recursive or terminal checks.
 
 The prover-gated `b1_fixturegen` binary maintains PCS opening fixtures through the actual PCS
 component API. Its only generation options are `--input PATH --output PATH`; `--help` is a
