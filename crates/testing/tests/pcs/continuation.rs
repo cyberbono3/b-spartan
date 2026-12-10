@@ -320,6 +320,67 @@ fn check_continuation(variables: u32, preceding: &[u8]) -> TestResult {
     suffix(&mut engine, &mut reference)
 }
 
+struct RetainedCoreVerification {
+    probe: TranscriptProbe,
+    diagnostic_samples: [BinaryField128; 4],
+}
+
+fn verify_retaining_core(
+    case: &Case,
+    limits: &TestOpeningLimits,
+) -> TestResult<RetainedCoreVerification> {
+    assert!(case.initial_alpha.is_none());
+    let claim = case.claim()?;
+    let request = case.request(&claim, limits);
+    let mut engine = Transcript::fresh();
+    let mut budget = limits.budget();
+    let (result, probe) = {
+        let mut transcript =
+            PcsTranscript::new(&mut engine, &mut budget, &limits.transcript)?;
+        let result = case.proof.verify_inner(&request, &mut transcript);
+        (result, transcript.probe)
+    };
+    let diagnostic_samples = std::array::from_fn(|_| {
+        CanSample::<BinaryField128>::sample(&mut engine)
+    });
+    result?;
+    Ok(RetainedCoreVerification {
+        probe,
+        diagnostic_samples,
+    })
+}
+
+fn check_unscripted_retained_core(variables: u32) -> TestResult {
+    let limits = limits();
+    let case = Case::new(variables, DataMode::FullField, &limits)?;
+    let control = case.attempt(&limits, None)?;
+    control.result?;
+    let verified = verify_retaining_core(&case, &limits)?;
+    assert!(verified.probe.script.is_empty());
+    assert!(verified.probe.failure.is_none());
+    assert_eq!(verified.probe.calls, control.probe.calls);
+    assert_eq!(verified.probe.samples, control.probe.samples);
+    let claim = case.claim()?;
+    let request = case.request(&claim, &limits);
+    let mut reference = Reference::fresh()?;
+    reference.replay(&request, &case.proof, None)?;
+    assert_eq!(verified.probe.samples, reference.samples);
+    for actual in verified.diagnostic_samples {
+        assert_eq!(actual, reference.sample()?);
+    }
+    Ok(())
+}
+
+#[test]
+fn s4_unscripted_verifier_retains_core_n9() -> TestResult {
+    check_unscripted_retained_core(9)
+}
+
+#[test]
+fn s4_unscripted_verifier_retains_core_n17() -> TestResult {
+    check_unscripted_retained_core(17)
+}
+
 #[test]
 fn s4_pcs_continuation_vectors() -> TestResult {
     for variables in [0, 1, 8, 9, 16, 17] {
