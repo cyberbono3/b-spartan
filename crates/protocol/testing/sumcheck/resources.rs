@@ -153,6 +153,16 @@ fn exact_component_caps_succeed_and_one_below_rejects() -> TestResult {
         Operation::Prove {
             witness_bytes: witness.packed().len(),
         },
+        #[cfg(feature = "prover")]
+        Operation::ProveWithClaim {
+            witness_bytes: witness.packed().len(),
+            point_capacity: 0,
+        },
+        #[cfg(feature = "prover")]
+        Operation::ProveWithClaim {
+            witness_bytes: witness.packed().len(),
+            point_capacity: 7,
+        },
     ];
     let cases: [(SpartanQuantity, ComponentCeiling); 4] = [
         (SpartanQuantity::PeakBytes, |limits| {
@@ -393,5 +403,79 @@ fn tightened_frontend_identity_limit_preserves_budget_and_recovers()
             );
         }
     }
+    Ok(())
+}
+
+#[cfg(feature = "prover")]
+#[test]
+fn live_claim_allocation_is_precharged_beyond_proof_only_costs() -> TestResult {
+    let circuit = circuit()?;
+    let statement = statement(&circuit)?;
+    let limits = limits();
+    let request = request(&statement, &limits);
+    let proof_only = Operation::Prove { witness_bytes: 1 };
+    let mut absent = allowances();
+    absent.allocation = 0;
+    let observed = transcript()?;
+    let Err(SpartanError::Budget(CodecError::ResourceLimit {
+        resource: CodecResource::Allocation,
+        requested: proof_allocation,
+        remaining: 0,
+    })) = prepare(
+        &request,
+        proof_only,
+        &observed,
+        &mut CodecBudget::new(absent),
+    )
+    else {
+        return Err("missing proof allocation bound".into());
+    };
+    let mut exact = allowances();
+    exact.allocation = proof_allocation;
+    prepare(
+        &request,
+        proof_only,
+        &observed,
+        &mut CodecBudget::new(exact),
+    )?;
+    for capacity in [0, 6, 7, 14] {
+        let operation = Operation::ProveWithClaim {
+            witness_bytes: 1,
+            point_capacity: capacity,
+        };
+        let mut shared = CodecBudget::new(CodecLimits {
+            allocation: proof_allocation,
+            ..allowances()
+        });
+        let result = prepare(&request, operation, &observed, &mut shared);
+        if capacity < 7 {
+            assert!(
+                matches!(result, Err(SpartanError::Budget(CodecError::ResourceLimit {
+                resource: CodecResource::Allocation, requested, remaining,
+            })) if requested == proof_allocation + 224 && remaining == proof_allocation)
+            );
+            assert!(matches!(
+                shared.charge(CodecResource::Work, 0),
+                Err(CodecError::Failed)
+            ));
+        } else {
+            result?;
+        }
+    }
+    assert!(matches!(
+        prepare(
+            &request,
+            Operation::ProveWithClaim {
+                witness_bytes: 1,
+                point_capacity: 15
+            },
+            &observed,
+            &mut budget()
+        ),
+        Err(SpartanError::Capacity {
+            actual: 15,
+            limit: 14
+        })
+    ));
     Ok(())
 }

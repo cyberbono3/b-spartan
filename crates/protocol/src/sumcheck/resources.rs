@@ -11,6 +11,11 @@ pub(super) enum Operation {
     Prove {
         witness_bytes: usize,
     },
+    #[cfg(feature = "prover")]
+    ProveWithClaim {
+        witness_bytes: usize,
+        point_capacity: usize,
+    },
     Verify {
         proof_bytes: usize,
     },
@@ -88,7 +93,9 @@ pub(super) fn prepare(
 ) -> Result<(), SpartanError> {
     request.statement.binding_len(&request.limits.frontend)?;
     #[cfg(feature = "prover")]
-    if let Operation::Prove { witness_bytes } = operation {
+    if let Operation::Prove { witness_bytes }
+    | Operation::ProveWithClaim { witness_bytes, .. } = operation
+    {
         let statement = request.statement;
         let actual = size(
             statement.circuit().storage_bytes()? as u128
@@ -183,7 +190,8 @@ impl Costs {
         let retained = 256 + 128 * (rounds + 1);
         let (fields, input, work) = match operation {
             #[cfg(feature = "prover")]
-            Operation::Prove { witness_bytes } => (
+            Operation::Prove { witness_bytes }
+            | Operation::ProveWithClaim { witness_bytes, .. } => (
                 8 * (batch * rows + batch * columns + rows + columns + batch),
                 witness_bytes as u128,
                 batch * nonzeros
@@ -208,12 +216,65 @@ impl Costs {
         let allocation = 4 * common + 64 * fields;
         size(live)?;
         size(allocation)?;
-        Ok(Self {
+        let costs = Self {
             live,
             retained: input + retained,
             allocation,
             work: 512 * (work + rounds + 1) + 64 * common,
-        })
+        };
+        #[cfg(feature = "prover")]
+        let costs =
+            if let Operation::ProveWithClaim { point_capacity, .. } = operation
+            {
+                costs.with_claim(request, point_capacity)?
+            } else {
+                costs
+            };
+        Ok(costs)
+    }
+
+    #[cfg(feature = "prover")]
+    fn with_claim(
+        mut self,
+        request: &SpartanRequest<'_>,
+        capacity: usize,
+    ) -> Result<Self, SpartanError> {
+        let dimensions = request.statement.shape().dimensions();
+        let length = size(
+            (u128::from(dimensions.d_t) + u128::from(dimensions.d_y))
+                .checked_sub(1)
+                .ok_or(SpartanError::Overflow)?,
+        )?;
+        let maximum = size(2 * length as u128)?;
+        if capacity > maximum {
+            return Err(SpartanError::Capacity {
+                actual: capacity,
+                limit: maximum,
+            });
+        }
+        let growth = capacity < length;
+        let retained_capacity = if growth { maximum } else { capacity };
+        let retained = size_of::<super::WitnessClaim>() as u128
+            + 16 * retained_capacity as u128;
+        #[cfg(test)]
+        let retained = retained
+            + 32 * (u128::from(dimensions.outer_rounds)
+                + u128::from(dimensions.d_y));
+        let allocation = if growth {
+            16 * retained_capacity as u128
+        } else {
+            0
+        };
+        let previous = if growth { 16 * capacity as u128 } else { 0 };
+        self.live += retained + previous;
+        self.retained += retained;
+        self.allocation += allocation;
+        self.work += length as u128 + capacity as u128;
+        size(self.live)?;
+        size(self.retained)?;
+        size(self.allocation)?;
+        size(self.work)?;
+        Ok(self)
     }
 }
 

@@ -44,6 +44,25 @@ pub struct SpartanProof {
     pub(super) witness: BinaryField128,
 }
 
+#[cfg(feature = "prover")]
+pub(crate) enum ReductionOutput {
+    ProofOnly(SpartanProof),
+    WithClaim {
+        proof: SpartanProof,
+        claim: WitnessClaim,
+    },
+}
+
+#[cfg(feature = "prover")]
+impl ReductionOutput {
+    pub(crate) fn into_parts(self) -> (SpartanProof, Option<WitnessClaim>) {
+        match self {
+            Self::ProofOnly(proof) => (proof, None),
+            Self::WithClaim { proof, claim } => (proof, Some(claim)),
+        }
+    }
+}
+
 /// The exact remaining MSB-order bit-table claim, without application acceptance.
 pub struct WitnessClaim {
     pub(super) point: Vec<BinaryField128>,
