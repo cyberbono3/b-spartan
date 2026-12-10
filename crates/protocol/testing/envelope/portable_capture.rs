@@ -3,6 +3,7 @@ use std::io::{ErrorKind, Write};
 use std::path::Path;
 
 use b_spartan_core::{CryptographicHasher, Keccak256Hash, TowerBytes};
+use b_spartan_pcs::{CandidateGeometry, OpeningWireVersion, component};
 
 use super::*;
 use crate::r1cs::{SparseEntry, WitnessBatch};
@@ -68,6 +69,23 @@ impl Portable {
         bound(elements, 1 << 17, Quantity::Capacity)?;
         let mut spartan = spartan_limits(elements)?;
         spartan.max_peak_bytes = 12_usize << 30;
+        Self::construct(variables, variant, spartan)
+    }
+
+    fn raw_n18() -> TestResult<Self> {
+        let mut spartan = spartan_limits(1 << 18)?;
+        spartan.max_peak_bytes = 24_usize << 30;
+        Self::construct(18, Variant::Main, spartan)
+    }
+
+    fn construct(
+        variables: u32,
+        variant: Variant,
+        spartan: SpartanLimits,
+    ) -> TestResult<Self> {
+        let elements = 1_usize
+            .checked_shl(variables)
+            .ok_or(EnvelopeError::Overflow)?;
         let a = [SparseEntry {
             column: 2,
             coefficient: 1,
@@ -124,21 +142,28 @@ impl Portable {
     }
 
     fn prove(&self, statement: &Statement<'_>) -> TestResult<Proven> {
+        self.prove_with_budget(statement, &mut generation_budget())
+    }
+
+    fn prove_with_budget(
+        &self,
+        statement: &Statement<'_>,
+        budget: &mut CodecBudget,
+    ) -> TestResult<Proven> {
         self.check_relation();
         let request = self.case.request(statement, self.bits.capacity())?;
-        let mut budget = generation_budget();
         let mut transcript = Transcript::fresh();
         let context = Prepared::new(
             &request,
             &transcript.allocation_snapshot(),
             0,
-            &mut budget,
+            budget,
         )?;
         let witness = WitnessBatch::new(
             statement,
             &self.bits,
             &self.case.spartan.frontend,
-            &mut budget,
+            budget,
         )?;
         let mut scratch = CommitmentScratch::default();
         let state = commit_packed(
@@ -149,16 +174,16 @@ impl Portable {
                 caller_memory: context.memory(request.statement_storage()?)?,
             },
             &mut scratch,
-            &mut budget,
+            budget,
         )?;
         let root = state.root();
         let state_bytes = size(PCS_RETAINED as u128 + self.bits.len() as u128)?;
-        context.bind(root, state_bytes, &mut transcript, &mut budget)?;
+        context.bind(root, state_bytes, &mut transcript, budget)?;
         let spartan = prove_reduction(
             &context.spartan_request(state_bytes)?,
             &witness,
             &mut transcript,
-            &mut budget,
+            budget,
         )?;
         let claim = verified_claim(&context, root, &spartan, state_bytes)?;
         assert_eq!(claim.value(), self.evaluate(claim.point()));
@@ -166,7 +191,7 @@ impl Portable {
             state,
             &context.ring_request(root, &claim, spartan.codec_storage()?)?,
             &mut transcript,
-            &mut budget,
+            budget,
         )?;
         Ok(Proven {
             envelope: Envelope {
@@ -222,6 +247,53 @@ fn generation_budget() -> CodecBudget {
         allocation: 32_usize << 30,
         work: 1_000_000_000_000,
     })
+}
+
+fn raw_n18_budget() -> CodecBudget {
+    CodecBudget::new(CodecLimits {
+        bytes: 256 << 20,
+        allocation: 64_usize << 30,
+        work: 1_000_000_000_000,
+    })
+}
+
+fn raw_n18_maximum_bytes(request: &EnvelopeRequest<'_>) -> TestResult<usize> {
+    let elements = request.statement.shape().dimensions().packed_elements;
+    assert_eq!(elements, 1 << 18);
+    let geometry = CandidateGeometry::new(
+        elements,
+        &request.ring.pcs.commitment.geometry,
+    )?;
+    let pcs =
+        component::maximum_encoded_len(&geometry, OpeningWireVersion::V1)?;
+    let spartan = SpartanProof::encoded_len_for(
+        &SpartanRequest {
+            statement: request.statement,
+            limits: request.spartan,
+            caller_memory: request.caller,
+        },
+        &mut generation_budget(),
+    )?;
+    let binding = request.statement.binding_len(&request.spartan.frontend)?;
+    Ok(size(
+        40 + binding as u128
+            + 32
+            + spartan as u128
+            + 2068
+            + 32 * 18
+            + pcs as u128,
+    )?)
+}
+
+fn main_packed_value(point: &[F]) -> F {
+    let mut value = F::ZERO;
+    for column in 0..128 {
+        let mut bytes = [0_u8; 16];
+        bytes[column / 8] = 1 << (column % 8);
+        let basis = F::from(TowerBytes::from(bytes));
+        value += basis * column_value(point, column, Variant::Main);
+    }
+    value
 }
 
 fn assignment(index: usize, variant: Variant) -> usize {
@@ -338,6 +410,57 @@ fn calibrate_portable_aggregate_v1() -> TestResult {
     let bytes = proven.envelope.encode(&request, &mut generation_budget())?;
     verify_envelope_bytes(&bytes, &request, &mut generation_budget())?;
     bound(bytes.len(), 1 << 20, Quantity::Capacity)?;
+    Ok(())
+}
+
+#[test]
+#[ignore = "Requires separate source-bound n18 RSS/time admission and raw-observer qualification."]
+fn raw_n18_aggregate_matches_independent_mles_and_replays() -> TestResult {
+    let portable = Portable::raw_n18()?;
+    let statement = portable
+        .case
+        .statement(&portable.case.public, &portable.identity)?;
+    let request = portable
+        .case
+        .request(&statement, portable.bits.capacity())?;
+    let maximum = raw_n18_maximum_bytes(&request)?;
+    assert_eq!(maximum, 1_049_014);
+    let mut proven =
+        portable.prove_with_budget(&statement, &mut raw_n18_budget())?;
+    assert_eq!(
+        proven.envelope.claim.value(),
+        portable.evaluate(proven.envelope.claim.point())
+    );
+    assert_eq!(
+        proven.envelope.ring.outgoing_value(),
+        main_packed_value(proven.envelope.ring.outgoing_point().into_slice())
+    );
+    let bytes = proven.envelope.encode(&request, &mut generation_budget())?;
+    bound(bytes.len(), maximum, Quantity::Capacity)?;
+    let mut typed =
+        proven.envelope.verify(&request, &mut generation_budget())?;
+    let (decoded, mut replay) = Envelope::decode_and_verify(
+        &bytes,
+        &request,
+        &mut generation_budget(),
+    )?;
+    assert_eq!(decoded.encode(&request, &mut generation_budget())?, bytes);
+    assert_eq!(decoded.claim.point(), proven.envelope.claim.point());
+    assert_eq!(decoded.claim.value(), proven.envelope.claim.value());
+    assert_eq!(
+        decoded.ring.outgoing_point().into_slice(),
+        proven.envelope.ring.outgoing_point().into_slice()
+    );
+    assert_eq!(
+        decoded.ring.outgoing_value(),
+        proven.envelope.ring.outgoing_value()
+    );
+    compare_stages(&decoded.claim, &proven.envelope.claim)?;
+    for _ in 0..4 {
+        let checkpoint = proven.transcript.sample();
+        assert_eq!(checkpoint, typed.sample());
+        assert_eq!(checkpoint, replay.sample());
+    }
     Ok(())
 }
 
@@ -471,6 +594,56 @@ fn portable_boolean_columns_match_independent_dense_mles() -> TestResult {
             let constant = u8::from(variant == Variant::Circuit);
             assert_eq!((row[0] & 1) ^ public ^ constant, 0);
         }
+    }
+    Ok(())
+}
+
+#[test]
+fn portable_capture_keeps_its_n17_ceiling() -> TestResult {
+    let error = Portable::new(18, Variant::Main)
+        .err()
+        .ok_or(EnvelopeError::Claim)?;
+    assert!(matches!(
+        error.downcast_ref::<EnvelopeError>(),
+        Some(EnvelopeError::Limit { quantity: Quantity::Capacity, actual, limit })
+            if *actual == 1 << 18 && *limit == 1 << 17
+    ));
+    Ok(())
+}
+
+#[test]
+fn main_packed_oracle_matches_dense_and_high_bit_inputs() -> TestResult {
+    for variables in [1, 9] {
+        let portable = Portable::new(variables, Variant::Main)?;
+        let point: Vec<F> = (3_u128..3 + u128::from(variables))
+            .map(|value| F::from(TowerBytes::from(value.to_le_bytes())))
+            .collect();
+        let mut dense: Vec<F> = portable
+            .bits
+            .as_chunks::<16>()
+            .0
+            .iter()
+            .map(|&bytes| F::from(TowerBytes::from(bytes)))
+            .collect();
+        for coordinate in point.iter().rev() {
+            for index in 0..dense.len() / 2 {
+                dense[index] = dense[2 * index]
+                    + *coordinate * (dense[2 * index] + dense[2 * index + 1]);
+            }
+            dense.truncate(dense.len() / 2);
+        }
+        assert_eq!(dense, [main_packed_value(&point)]);
+    }
+    for instance in [0, 1, 1 << 17, (1 << 18) - 1] {
+        let point: [F; 18] = core::array::from_fn(|index| {
+            F::from_bool(instance & (1 << (17 - index)) != 0)
+        });
+        let mut bytes = [0_u8; 16];
+        for column in 0..128 {
+            bytes[column / 8] |=
+                private_bit(instance, column, Variant::Main) << (column % 8);
+        }
+        assert_eq!(main_packed_value(&point), F::from(TowerBytes::from(bytes)));
     }
     Ok(())
 }
