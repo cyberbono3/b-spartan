@@ -16,15 +16,27 @@ pub(super) enum Operation {
     },
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum Output {
+    None,
+    #[cfg(feature = "prover")]
+    Claim {
+        point_capacity: usize,
+    },
+}
+
 pub(super) fn size(value: u128) -> Result<usize, SpartanError> {
     let value = usize::try_from(value).map_err(|_| SpartanError::Overflow)?;
     isize::try_from(value).map_err(|_| SpartanError::Overflow)?;
     Ok(value)
 }
 
-pub(super) fn buffer<T>(length: usize) -> Result<Vec<T>, SpartanError> {
+pub(super) fn buffer<T>(
+    length: usize,
+    mut output: Vec<T>,
+) -> Result<Vec<T>, SpartanError> {
     let bytes = size(length as u128 * size_of::<T>() as u128)?;
-    let mut output = Vec::new();
+    output.clear();
     output
         .try_reserve_exact(length)
         .map_err(|source| SpartanError::Allocation { bytes, source })?;
@@ -83,6 +95,7 @@ pub(super) fn input_storage(
 pub(super) fn prepare(
     request: &SpartanRequest<'_>,
     operation: Operation,
+    output: Output,
     transcript: &Transcript,
     budget: &mut CodecBudget,
 ) -> Result<(), SpartanError> {
@@ -114,6 +127,10 @@ pub(super) fn prepare(
         });
     }
     let costs = Costs::new(request, operation)?;
+    #[cfg(feature = "prover")]
+    let costs = costs.with_output(output, request)?;
+    #[cfg(not(feature = "prover"))]
+    let Output::None = output;
     let observed = observation_bytes(request)?;
     let engine = transcript.allocation_bound(observed)?;
     limit(
@@ -214,6 +231,64 @@ impl Costs {
             allocation,
             work: 512 * (work + rounds + 1) + 64 * common,
         })
+    }
+
+    #[cfg(feature = "prover")]
+    fn with_output(
+        self,
+        output: Output,
+        request: &SpartanRequest<'_>,
+    ) -> Result<Self, SpartanError> {
+        match output {
+            Output::None => Ok(self),
+            Output::Claim { point_capacity } => {
+                self.with_claim(request, point_capacity)
+            }
+        }
+    }
+
+    #[cfg(feature = "prover")]
+    fn with_claim(
+        mut self,
+        request: &SpartanRequest<'_>,
+        capacity: usize,
+    ) -> Result<Self, SpartanError> {
+        let dimensions = request.statement.shape().dimensions();
+        let length = size(
+            (u128::from(dimensions.d_t) + u128::from(dimensions.d_y))
+                .checked_sub(1)
+                .ok_or(SpartanError::Overflow)?,
+        )?;
+        let maximum = size(2 * length as u128)?;
+        if capacity > maximum {
+            return Err(SpartanError::Capacity {
+                actual: capacity,
+                limit: maximum,
+            });
+        }
+        let growth = capacity < length;
+        let retained_capacity = if growth { maximum } else { capacity };
+        let retained = size_of::<super::WitnessClaim>() as u128
+            + 16 * retained_capacity as u128;
+        #[cfg(test)]
+        let retained = retained
+            + 32 * (u128::from(dimensions.outer_rounds)
+                + u128::from(dimensions.d_y));
+        let allocation = if growth {
+            16 * retained_capacity as u128
+        } else {
+            0
+        };
+        let previous = if growth { 16 * capacity as u128 } else { 0 };
+        self.live += retained + previous;
+        self.retained += retained;
+        self.allocation += allocation;
+        self.work += length as u128 + capacity as u128;
+        size(self.live)?;
+        size(self.retained)?;
+        size(self.allocation)?;
+        size(self.work)?;
+        Ok(self)
     }
 }
 

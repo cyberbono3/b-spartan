@@ -54,7 +54,7 @@ pub(super) fn tau(
     rounds: usize,
     transcript: &mut Transcript,
 ) -> Result<Vec<BinaryField128>, SpartanError> {
-    let mut point = buffer(rounds)?;
+    let mut point = buffer(rounds, Vec::new())?;
     for _ in 0..rounds {
         point.push(transcript.sample());
     }

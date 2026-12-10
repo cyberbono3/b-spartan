@@ -1,7 +1,7 @@
 use super::super::*;
 use super::oracle::Oracle;
 use crate::r1cs::{SparseEntry, WitnessBatch};
-use crate::sumcheck::prove_reduction;
+use crate::sumcheck::prove_reduction_with_claim;
 
 pub(super) const IDENTITY: &[u8] = b"spai-001/nonzero-continuous/v1";
 pub(super) const PRIVATE: [u8; 3] = [0x03, 0x06, 0x01];
@@ -145,15 +145,14 @@ impl FixedCase {
         let root = state.root();
         let retained = size(PCS_RETAINED as u128 + 64)?;
         context.bind(root, retained, &mut transcript, shared)?;
-        let spartan = prove_reduction(
+        let (spartan, claim) = prove_reduction_with_claim(
             &context.spartan_request(retained)?,
             &witness,
             &mut transcript,
             shared,
-        )?;
-        let suspended =
-            size(retained as u128 + transcript.allocation_bound(0)? as u128)?;
-        let claim = claim_replay(&context, root, &spartan, suspended)?;
+            Vec::new(),
+        )?
+        .into_parts();
         assert_eq!(claim.point().len(), 9);
         assert_eq!(claim.value(), Oracle::new().witness(claim.point()));
         let ring = prove_ring_opening(
@@ -173,28 +172,6 @@ impl FixedCase {
             transcript,
         })
     }
-}
-
-fn claim_replay(
-    context: &Prepared<'_>,
-    root: CommitmentRoot,
-    proof: &SpartanProof,
-    suspended: usize,
-) -> TestResult<WitnessClaim> {
-    let mut verifier = Transcript::fresh();
-    let mut shared = budget()?;
-    context.bind(
-        root,
-        size(suspended as u128 + proof.codec_storage()? as u128)?,
-        &mut verifier,
-        &mut shared,
-    )?;
-    Ok(verify_reduction(
-        proof,
-        &context.spartan_request(suspended)?,
-        &mut verifier,
-        &mut shared,
-    )?)
 }
 
 fn assert_geometry(context: &Prepared<'_>) -> TestResult {

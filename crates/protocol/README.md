@@ -142,6 +142,14 @@ This honest initialization does not prove that unconstrained private padding is 
 The witness view itself remains available without proving; a paired doctest checks that
 the materialization method is unavailable without `prover` and available with it.
 
+The allocating method shares an internal fill path with owner-local capacity reuse. That path
+checks current limits against existing capacity and any overlapping growth allocation, then
+initializes every active byte before copying rows. Reuse needs no new allocation allowance;
+growth charges the complete new allocation through the shared budget. Errors clear the logical
+output while retaining its capacity for a separately authorized retry. Inactive backing bytes
+are not erased. This internal operation does not supply a public prover workspace or its
+circuit/profile compatibility contract.
+
 ### Candidate circuit bytes and identity
 
 PR1 introduces candidate circuit grammar revision 1, layout ID 1 and tower-basis ID 1.
@@ -236,6 +244,19 @@ opaque `SpartanProof`. `verify_reduction` takes that proof and the caller's expe
 `WitnessClaim`. Its point is MSB-first, batch coordinates followed by half-table coordinates;
 it excludes the row coordinates and public/private selector. The claim still needs the ring
 reduction and opening against the original commitment. Application admission remains closed.
+
+The internal live prover returns a concrete proof and claim from the original execution.
+It owns the supplied point buffer while the shared engine checks both terminal identities.
+Preflight includes the buffer's capacity, allocation and work costs before proving; reservation
+and filling with `r_t || r_y[1..]` happen only after terminal success. Sufficient capacity is
+reused, growth may reallocate, and errors drop the transferred buffer. The existing bounded
+allocator checks the resulting capacity for both fresh and reused storage.
+
+The public proof-only wrapper uses the same engine without allocating a claim. A private
+dispatcher selects the output contract once; the checked engine result and its terminal points
+remain driver-private and are immediately consumed. No extra absorb, sample or verifier replay
+is needed. The live interface is crate-private and prover-gated; it does not enable an
+application profile or public aggregate API.
 
 Before either call, the caller must bind the expected public context and original witness
 commitment root into the supplied transcript, before tau is sampled. This is an explicit
@@ -442,8 +463,8 @@ through ring switching and the direct native opening. Independent dense Boolean 
 check all four cubic outer rounds, eight quadratic inner rounds and both witness handoffs.
 The controls require a nonzero cubic coefficient and transmitted sample at the fixed transcript,
 predict exact outer/inner terminal failures after two deterministic mutations, and verify the
-original bytes again with fresh state. A separate verifier replay obtains the witness claim
-while the producer transcript remains live; returning that claim from the prover is future work.
+original bytes again with fresh state. The prover returns the live witness claim directly to
+ring switching; separate verification remains an independent comparison after proof construction.
 
 Run these controls with `cargo test -p b-spartan --lib --no-default-features --features prover
 --locked spai_001_ -- --test-threads=1`. An optional `B_SPARTAN_SPAI_DIAGNOSTICS_DIR` selects an

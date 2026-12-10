@@ -124,7 +124,7 @@ pub(super) fn table_count(
 
 #[cfg(feature = "prover")]
 fn fields(length: usize) -> Result<Vec<F>, SpartanError> {
-    let mut values = super::resources::buffer(length)?;
+    let mut values = super::resources::buffer(length, Vec::new())?;
     values.resize(length, F::ZERO);
     Ok(values)
 }
