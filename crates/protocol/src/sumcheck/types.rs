@@ -45,21 +45,34 @@ pub struct SpartanProof {
 }
 
 #[cfg(feature = "prover")]
-pub(crate) enum ReductionOutput {
+pub(super) enum ReductionOutput {
     ProofOnly(SpartanProof),
-    WithClaim {
-        proof: SpartanProof,
-        claim: WitnessClaim,
-    },
+    WithClaim(LiveReduction),
 }
 
 #[cfg(feature = "prover")]
 impl ReductionOutput {
-    pub(crate) fn into_parts(self) -> (SpartanProof, Option<WitnessClaim>) {
+    pub(super) fn into_parts(self) -> (SpartanProof, Option<WitnessClaim>) {
         match self {
             Self::ProofOnly(proof) => (proof, None),
-            Self::WithClaim { proof, claim } => (proof, Some(claim)),
+            Self::WithClaim(live) => {
+                let (proof, claim) = live.into_parts();
+                (proof, Some(claim))
+            }
         }
+    }
+}
+
+#[cfg(feature = "prover")]
+pub(crate) struct LiveReduction {
+    pub(super) proof: SpartanProof,
+    pub(super) claim: WitnessClaim,
+}
+
+#[cfg(feature = "prover")]
+impl LiveReduction {
+    pub(crate) fn into_parts(self) -> (SpartanProof, WitnessClaim) {
+        (self.proof, self.claim)
     }
 }
 

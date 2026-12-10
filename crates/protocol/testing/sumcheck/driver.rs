@@ -695,7 +695,7 @@ mod live {
 
     use super::*;
     use crate::r1cs::{FrontendError, WitnessBatch};
-    use crate::sumcheck::{ReductionOutput, prove_reduction_output};
+    use crate::sumcheck::prove_reduction_with_claim;
 
     fn copy_circuit() -> TestResult<Circuit> {
         let wires = core::array::from_fn::<_, 3, _>(|column| SparseEntry {
@@ -770,17 +770,15 @@ mod live {
             &mut budget(),
         )?;
         let mut live = transcript()?;
-        let ReductionOutput::WithClaim { proof, claim } =
-            prove_reduction_output(
-                &request,
-                &witness,
-                &mut live,
-                &mut budget(),
-                Some(Vec::new()),
-            )?
-        else {
-            return Err("missing live output".into());
-        };
+        let (proof, claim) = prove_reduction_output(
+            &request,
+            &witness,
+            &mut live,
+            &mut budget(),
+            Some(Vec::new()),
+        )?
+        .into_parts();
+        let claim = claim.ok_or("missing live witness claim")?;
         let mut proof_only = transcript()?;
         let original = prove_reduction(
             &request,
@@ -834,33 +832,26 @@ mod live {
             &mut budget(),
         )?;
         let mut fresh_budget = budget();
-        let fresh = prove_reduction_output(
+        let fresh = prove_reduction_with_claim(
             &request,
             &witness,
             &mut transcript()?,
             &mut fresh_budget,
-            Some(Vec::new()),
+            Vec::new(),
         )?;
-        let ReductionOutput::WithClaim {
-            claim: expected, ..
-        } = fresh
-        else {
-            return Err("missing fresh claim".into());
-        };
+        let (_, expected) = fresh.into_parts();
         let point = vec![F::ONE; 16];
         let capacity = point.capacity();
         let address = point.as_ptr();
         let mut reused_budget = budget();
-        let reused = prove_reduction_output(
+        let reused = prove_reduction_with_claim(
             &request,
             &witness,
             &mut transcript()?,
             &mut reused_budget,
-            Some(point),
+            point,
         )?;
-        let ReductionOutput::WithClaim { claim, .. } = reused else {
-            return Err("missing reused claim".into());
-        };
+        let (_, claim) = reused.into_parts();
         assert_eq!(claim.point(), expected.point());
         assert_eq!(claim.value(), expected.value());
         assert_eq!(claim.point.as_ptr(), address);
@@ -888,32 +879,32 @@ mod live {
             quantity: SpartanQuantity::RetainedBytes,
             actual,
             limit: 0,
-        }) = prove_reduction_output(
+        }) = prove_reduction_with_claim(
             &request(&statement, &limits),
             &witness,
             &mut transcript()?,
             &mut budget(),
-            Some(vec![F::ZERO; 7]),
+            vec![F::ZERO; 7],
         )
         else {
             return Err("missing retained bound".into());
         };
         limits.max_retained_bytes = actual;
-        prove_reduction_output(
+        prove_reduction_with_claim(
             &request(&statement, &limits),
             &witness,
             &mut transcript()?,
             &mut budget(),
-            Some(vec![F::ZERO; 7]),
+            vec![F::ZERO; 7],
         )?;
         let mut observed = transcript()?;
         assert!(matches!(
-            prove_reduction_output(
+            prove_reduction_with_claim(
                 &request(&statement, &limits),
                 &witness,
                 &mut observed,
                 &mut budget(),
-                Some(Vec::with_capacity(14))
+                Vec::with_capacity(14)
             ),
             Err(SpartanError::Limit {
                 quantity: SpartanQuantity::RetainedBytes,
@@ -947,12 +938,12 @@ mod live {
         });
         let mut observed = transcript()?;
         assert!(matches!(
-            prove_reduction_output(
+            prove_reduction_with_claim(
                 &request,
                 &witness,
                 &mut observed,
                 &mut insufficient,
-                Some(Vec::new())
+                Vec::new()
             ),
             Err(SpartanError::Budget(CodecError::ResourceLimit {
                 resource: CodecResource::Allocation,
@@ -967,16 +958,15 @@ mod live {
             CanSample::<F>::sample(&mut observed),
             CanSample::<F>::sample(&mut transcript()?)
         );
-        assert!(matches!(
-            prove_reduction_output(
-                &request,
-                &witness,
-                &mut transcript()?,
-                &mut budget(),
-                Some(Vec::new())
-            )?,
-            ReductionOutput::WithClaim { .. }
-        ));
+        let (_, claim) = prove_reduction_with_claim(
+            &request,
+            &witness,
+            &mut transcript()?,
+            &mut budget(),
+            Vec::new(),
+        )?
+        .into_parts();
+        assert_eq!(claim.point().len(), 7);
         Ok(())
     }
 
@@ -994,12 +984,12 @@ mod live {
             &mut budget(),
         )?;
         assert!(matches!(
-            prove_reduction_output(
+            prove_reduction_with_claim(
                 &request,
                 &invalid,
                 &mut transcript()?,
                 &mut budget(),
-                Some(Vec::new())
+                Vec::new()
             ),
             Err(SpartanError::InitialClaim {
                 stage: SpartanStage::Outer
@@ -1010,12 +1000,12 @@ mod live {
             WitnessBatch::new(&other, &[1], &limits.frontend, &mut budget())?;
         let mut observed = transcript()?;
         assert!(matches!(
-            prove_reduction_output(
+            prove_reduction_with_claim(
                 &request,
                 &foreign,
                 &mut observed,
                 &mut budget(),
-                Some(Vec::new())
+                Vec::new()
             ),
             Err(SpartanError::Frontend(FrontendError::WitnessMismatch))
         ));
@@ -1024,5 +1014,102 @@ mod live {
             CanSample::<F>::sample(&mut transcript()?)
         );
         assert_live_case(&[1])
+    }
+
+    #[test]
+    fn live_foreign_witness_precedes_capacity_and_budget_errors() -> TestResult
+    {
+        let circuit = copy_circuit()?;
+        let expected = public_statement(&circuit, &[1])?;
+        let other = public_statement(&circuit, &[1])?;
+        let limits = limits();
+        let request = request(&expected, &limits);
+        let foreign =
+            WitnessBatch::new(&other, &[1], &limits.frontend, &mut budget())?;
+        for resource in [
+            CodecResource::Bytes,
+            CodecResource::Allocation,
+            CodecResource::Work,
+        ] {
+            let remaining = CodecLimits {
+                bytes: 0,
+                allocation: 0,
+                work: 0,
+            };
+            let mut shared = CodecBudget::new(CodecLimits {
+                bytes: 0,
+                allocation: 0,
+                work: 0,
+            });
+            let mut actual = transcript()?;
+            let mut control = transcript()?;
+            let before = actual.allocation_bound(0)?;
+            assert!(matches!(
+                prove_reduction_with_claim(
+                    &request,
+                    &foreign,
+                    &mut actual,
+                    &mut shared,
+                    vec![F::ZERO; 15],
+                ),
+                Err(SpartanError::Frontend(FrontendError::WitnessMismatch))
+            ));
+            assert_preserved_transcript(&mut actual, &mut control, before)?;
+            assert_preserved_budget(&mut shared, &remaining, resource)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn live_caller_memory_precedes_capacity_and_budget_errors() -> TestResult {
+        let circuit = copy_circuit()?;
+        let statement = public_statement(&circuit, &[1])?;
+        let limits = limits();
+        let mut request = request(&statement, &limits);
+        request.caller_memory = CallerMemory {
+            live_bytes: 7,
+            retained_bytes: 8,
+        };
+        let witness = WitnessBatch::new(
+            &statement,
+            &[1],
+            &limits.frontend,
+            &mut budget(),
+        )?;
+        for resource in [
+            CodecResource::Bytes,
+            CodecResource::Allocation,
+            CodecResource::Work,
+        ] {
+            let remaining = CodecLimits {
+                bytes: 0,
+                allocation: 0,
+                work: 0,
+            };
+            let mut shared = CodecBudget::new(CodecLimits {
+                bytes: 0,
+                allocation: 0,
+                work: 0,
+            });
+            let mut actual = transcript()?;
+            let mut control = transcript()?;
+            let before = actual.allocation_bound(0)?;
+            assert!(matches!(
+                prove_reduction_with_claim(
+                    &request,
+                    &witness,
+                    &mut actual,
+                    &mut shared,
+                    vec![F::ZERO; 15],
+                ),
+                Err(SpartanError::CallerMemory {
+                    live: 7,
+                    retained: 8,
+                })
+            ));
+            assert_preserved_transcript(&mut actual, &mut control, before)?;
+            assert_preserved_budget(&mut shared, &remaining, resource)?;
+        }
+        Ok(())
     }
 }

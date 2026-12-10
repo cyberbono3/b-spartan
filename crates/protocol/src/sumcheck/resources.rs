@@ -11,13 +11,17 @@ pub(super) enum Operation {
     Prove {
         witness_bytes: usize,
     },
-    #[cfg(feature = "prover")]
-    ProveWithClaim {
-        witness_bytes: usize,
-        point_capacity: usize,
-    },
     Verify {
         proof_bytes: usize,
+    },
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Output {
+    None,
+    #[cfg(feature = "prover")]
+    Claim {
+        point_capacity: usize,
     },
 }
 
@@ -27,9 +31,12 @@ pub(super) fn size(value: u128) -> Result<usize, SpartanError> {
     Ok(value)
 }
 
-pub(super) fn buffer<T>(length: usize) -> Result<Vec<T>, SpartanError> {
+pub(super) fn buffer<T>(
+    length: usize,
+    mut output: Vec<T>,
+) -> Result<Vec<T>, SpartanError> {
     let bytes = size(length as u128 * size_of::<T>() as u128)?;
-    let mut output = Vec::new();
+    output.clear();
     output
         .try_reserve_exact(length)
         .map_err(|source| SpartanError::Allocation { bytes, source })?;
@@ -88,14 +95,13 @@ pub(super) fn input_storage(
 pub(super) fn prepare(
     request: &SpartanRequest<'_>,
     operation: Operation,
+    output: Output,
     transcript: &Transcript,
     budget: &mut CodecBudget,
 ) -> Result<(), SpartanError> {
     request.statement.binding_len(&request.limits.frontend)?;
     #[cfg(feature = "prover")]
-    if let Operation::Prove { witness_bytes }
-    | Operation::ProveWithClaim { witness_bytes, .. } = operation
-    {
+    if let Operation::Prove { witness_bytes } = operation {
         let statement = request.statement;
         let actual = size(
             statement.circuit().storage_bytes()? as u128
@@ -121,6 +127,10 @@ pub(super) fn prepare(
         });
     }
     let costs = Costs::new(request, operation)?;
+    #[cfg(feature = "prover")]
+    let costs = costs.with_output(output, request)?;
+    #[cfg(not(feature = "prover"))]
+    let Output::None = output;
     let observed = observation_bytes(request)?;
     let engine = transcript.allocation_bound(observed)?;
     limit(
@@ -190,8 +200,7 @@ impl Costs {
         let retained = 256 + 128 * (rounds + 1);
         let (fields, input, work) = match operation {
             #[cfg(feature = "prover")]
-            Operation::Prove { witness_bytes }
-            | Operation::ProveWithClaim { witness_bytes, .. } => (
+            Operation::Prove { witness_bytes } => (
                 8 * (batch * rows + batch * columns + rows + columns + batch),
                 witness_bytes as u128,
                 batch * nonzeros
@@ -216,21 +225,26 @@ impl Costs {
         let allocation = 4 * common + 64 * fields;
         size(live)?;
         size(allocation)?;
-        let costs = Self {
+        Ok(Self {
             live,
             retained: input + retained,
             allocation,
             work: 512 * (work + rounds + 1) + 64 * common,
-        };
-        #[cfg(feature = "prover")]
-        let costs =
-            if let Operation::ProveWithClaim { point_capacity, .. } = operation
-            {
-                costs.with_claim(request, point_capacity)?
-            } else {
-                costs
-            };
-        Ok(costs)
+        })
+    }
+
+    #[cfg(feature = "prover")]
+    fn with_output(
+        self,
+        output: Output,
+        request: &SpartanRequest<'_>,
+    ) -> Result<Self, SpartanError> {
+        match output {
+            Output::None => Ok(self),
+            Output::Claim { point_capacity } => {
+                self.with_claim(request, point_capacity)
+            }
+        }
     }
 
     #[cfg(feature = "prover")]

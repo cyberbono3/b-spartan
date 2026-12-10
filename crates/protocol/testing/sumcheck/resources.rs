@@ -146,23 +146,33 @@ fn exact_component_caps_succeed_and_one_below_rejects() -> TestResult {
         &mut budget(),
     )?;
     let operations = [
-        Operation::Verify {
-            proof_bytes: proof.storage()?,
-        },
+        (
+            Operation::Verify {
+                proof_bytes: proof.storage()?,
+            },
+            Output::None,
+        ),
         #[cfg(feature = "prover")]
-        Operation::Prove {
-            witness_bytes: witness.packed().len(),
-        },
+        (
+            Operation::Prove {
+                witness_bytes: witness.packed().len(),
+            },
+            Output::None,
+        ),
         #[cfg(feature = "prover")]
-        Operation::ProveWithClaim {
-            witness_bytes: witness.packed().len(),
-            point_capacity: 0,
-        },
+        (
+            Operation::Prove {
+                witness_bytes: witness.packed().len(),
+            },
+            Output::Claim { point_capacity: 0 },
+        ),
         #[cfg(feature = "prover")]
-        Operation::ProveWithClaim {
-            witness_bytes: witness.packed().len(),
-            point_capacity: 7,
-        },
+        (
+            Operation::Prove {
+                witness_bytes: witness.packed().len(),
+            },
+            Output::Claim { point_capacity: 7 },
+        ),
     ];
     let cases: [(SpartanQuantity, ComponentCeiling); 4] = [
         (SpartanQuantity::PeakBytes, |limits| {
@@ -178,7 +188,7 @@ fn exact_component_caps_succeed_and_one_below_rejects() -> TestResult {
             &mut limits.max_transcript_bytes
         }),
     ];
-    for operation in operations {
+    for (operation, output) in operations {
         for (quantity, ceiling) in cases {
             let mut limits = limits();
             let mut observed = transcript()?;
@@ -190,6 +200,7 @@ fn exact_component_caps_succeed_and_one_below_rejects() -> TestResult {
             }) = prepare(
                 &request(&statement, &limits),
                 operation,
+                output,
                 &observed,
                 &mut budget(),
             )
@@ -201,13 +212,14 @@ fn exact_component_caps_succeed_and_one_below_rejects() -> TestResult {
             prepare(
                 &request(&statement, &limits),
                 operation,
+                output,
                 &observed,
                 &mut budget(),
             )?;
             let below = actual.checked_sub(1).ok_or("empty resource charge")?;
             *ceiling(&mut limits) = below;
             assert!(matches!(
-                prepare(&request(&statement, &limits), operation, &observed, &mut budget()),
+                prepare(&request(&statement, &limits), operation, output, &observed, &mut budget()),
                 Err(SpartanError::Limit { quantity: reported, actual: charged, limit })
                     if reported == quantity && charged == actual && limit == below
             ));
@@ -246,6 +258,7 @@ fn exact_shared_caps_succeed_and_failures_remain_exhausted() -> TestResult {
         })) = prepare(
             &request,
             operation,
+            Output::None,
             &observed,
             &mut CodecBudget::new(empty),
         )
@@ -255,20 +268,26 @@ fn exact_shared_caps_succeed_and_failures_remain_exhausted() -> TestResult {
         assert_eq!(reported, resource);
         let mut exact = allowances();
         *ceiling(&mut exact) = requested;
-        prepare(&request, operation, &observed, &mut CodecBudget::new(exact))?;
+        prepare(
+            &request,
+            operation,
+            Output::None,
+            &observed,
+            &mut CodecBudget::new(exact),
+        )?;
         let below =
             requested.checked_sub(1).ok_or("empty cumulative charge")?;
         let mut insufficient = allowances();
         *ceiling(&mut insufficient) = below;
         let mut shared = CodecBudget::new(insufficient);
         assert!(matches!(
-            prepare(&request, operation, &observed, &mut shared),
+            prepare(&request, operation, Output::None, &observed, &mut shared),
             Err(SpartanError::Budget(CodecError::ResourceLimit {
                 resource: reported, requested: charged, remaining,
             })) if reported == resource && charged == requested && remaining == below
         ));
         assert!(matches!(
-            prepare(&request, operation, &observed, &mut shared),
+            prepare(&request, operation, Output::None, &observed, &mut shared),
             Err(SpartanError::Budget(CodecError::Failed))
         ));
         assert_eq!(
@@ -300,6 +319,7 @@ fn current_frontend_live_cap_includes_the_borrowed_witness() -> TestResult {
     prepare(
         &request(&statement, &limits),
         operation,
+        Output::None,
         &observed,
         &mut budget(),
     )?;
@@ -307,7 +327,7 @@ fn current_frontend_live_cap_includes_the_borrowed_witness() -> TestResult {
     limits.frontend.max_live_bytes = below;
     statement.binding_len(&limits.frontend)?;
     assert!(matches!(
-        prepare(&request(&statement, &limits), operation, &observed, &mut budget()),
+        prepare(&request(&statement, &limits), operation, Output::None, &observed, &mut budget()),
         Err(SpartanError::Frontend(FrontendError::Limit {
             quantity: FrontendQuantity::LiveBytes, actual: charged, limit,
         })) if charged == actual && limit == below
@@ -329,7 +349,7 @@ fn overflowing_sizes_reject_before_allocation_or_equality_entry() -> TestResult
         Err(SpartanError::Overflow)
     ));
     assert!(matches!(
-        buffer::<F>(usize::MAX),
+        buffer::<F>(usize::MAX, Vec::new()),
         Err(SpartanError::Overflow)
     ));
     let point = [F::ZERO; usize::BITS as usize];
@@ -380,7 +400,7 @@ fn tightened_frontend_identity_limit_preserves_budget_and_recovers()
             let mut control = budget();
             limits.frontend.max_batch_identity_bytes = below;
             assert!(matches!(
-                prepare(&request(&statement, &limits), operation, &observed, &mut shared),
+                prepare(&request(&statement, &limits), operation, Output::None, &observed, &mut shared),
                 Err(SpartanError::Frontend(FrontendError::Limit {
                     quantity: FrontendQuantity::BatchIdentityBytes,
                     actual: reported,
@@ -394,8 +414,20 @@ fn tightened_frontend_identity_limit_preserves_budget_and_recovers()
             if recover {
                 limits.frontend.max_batch_identity_bytes = permitted;
                 let request = request(&statement, &limits);
-                prepare(&request, operation, &observed, &mut shared)?;
-                prepare(&request, operation, &baseline, &mut control)?;
+                prepare(
+                    &request,
+                    operation,
+                    Output::None,
+                    &observed,
+                    &mut shared,
+                )?;
+                prepare(
+                    &request,
+                    operation,
+                    Output::None,
+                    &baseline,
+                    &mut control,
+                )?;
             }
             assert_eq!(
                 remaining(&mut shared, resource)?,
@@ -424,6 +456,7 @@ fn live_claim_allocation_is_precharged_beyond_proof_only_costs() -> TestResult {
     })) = prepare(
         &request,
         proof_only,
+        Output::None,
         &observed,
         &mut CodecBudget::new(absent),
     )
@@ -435,19 +468,20 @@ fn live_claim_allocation_is_precharged_beyond_proof_only_costs() -> TestResult {
     prepare(
         &request,
         proof_only,
+        Output::None,
         &observed,
         &mut CodecBudget::new(exact),
     )?;
     for capacity in [0, 6, 7, 14] {
-        let operation = Operation::ProveWithClaim {
-            witness_bytes: 1,
+        let output = Output::Claim {
             point_capacity: capacity,
         };
         let mut shared = CodecBudget::new(CodecLimits {
             allocation: proof_allocation,
             ..allowances()
         });
-        let result = prepare(&request, operation, &observed, &mut shared);
+        let result =
+            prepare(&request, proof_only, output, &observed, &mut shared);
         if capacity < 7 {
             assert!(
                 matches!(result, Err(SpartanError::Budget(CodecError::ResourceLimit {
@@ -465,10 +499,8 @@ fn live_claim_allocation_is_precharged_beyond_proof_only_costs() -> TestResult {
     assert!(matches!(
         prepare(
             &request,
-            Operation::ProveWithClaim {
-                witness_bytes: 1,
-                point_capacity: 15
-            },
+            proof_only,
+            Output::Claim { point_capacity: 15 },
             &observed,
             &mut budget()
         ),
@@ -477,5 +509,183 @@ fn live_claim_allocation_is_precharged_beyond_proof_only_costs() -> TestResult {
             limit: 14
         })
     ));
+    Ok(())
+}
+
+#[test]
+fn bounded_buffer_reuses_and_grows_owned_storage() -> TestResult {
+    for mut input in [
+        Vec::new(),
+        vec![F::ONE; 6],
+        vec![F::ONE; 7],
+        vec![F::ONE; 14],
+    ] {
+        let capacity = input.capacity();
+        let pointer = input.as_ptr();
+        input = buffer(7, input)?;
+        assert!(input.is_empty());
+        assert!((7..=14).contains(&input.capacity()));
+        if capacity >= 7 {
+            assert_eq!(input.capacity(), capacity);
+            assert_eq!(input.as_ptr(), pointer);
+        }
+        input.extend_from_slice(&[F::ZERO; 7]);
+        assert_eq!(input, [F::ZERO; 7]);
+    }
+    let empty = buffer::<F>(0, Vec::new())?;
+    assert!(empty.is_empty());
+    assert_eq!(empty.capacity(), 0);
+    assert!(matches!(
+        buffer(7, vec![F::ONE; 15]),
+        Err(SpartanError::Capacity {
+            actual: 15,
+            limit: 14
+        })
+    ));
+    Ok(())
+}
+
+#[cfg(feature = "prover")]
+#[test]
+fn claim_costs_distinguish_full_growth_overlap_and_retained_reuse() -> TestResult
+{
+    let circuit = circuit()?;
+    let statement = statement(&circuit)?;
+    let limits = limits();
+    let request = request(&statement, &limits);
+    let operation = Operation::Prove { witness_bytes: 1 };
+    let base = Costs::new(&request, operation)?;
+    let fresh = Costs::new(&request, operation)?
+        .with_output(Output::Claim { point_capacity: 0 }, &request)?;
+    let growing = Costs::new(&request, operation)?
+        .with_output(Output::Claim { point_capacity: 6 }, &request)?;
+    let reused = Costs::new(&request, operation)?
+        .with_output(Output::Claim { point_capacity: 7 }, &request)?;
+    let full = Costs::new(&request, operation)?
+        .with_output(Output::Claim { point_capacity: 14 }, &request)?;
+    assert_eq!(fresh.allocation, base.allocation + 224);
+    assert_eq!(growing.allocation, fresh.allocation);
+    assert_eq!(growing.retained, fresh.retained);
+    assert_eq!(growing.live, fresh.live + 96);
+    assert_eq!(reused.allocation, base.allocation);
+    assert_eq!(full.allocation, base.allocation);
+    assert_eq!(full.retained, reused.retained + 112);
+    assert_eq!(full.live, reused.live + 112);
+    Ok(())
+}
+
+#[cfg(feature = "prover")]
+#[test]
+fn frontend_and_caller_errors_precede_claim_capacity_and_preserve_allowances()
+-> TestResult {
+    let circuit = circuit()?;
+    let statement = statement(&circuit)?;
+    for invalid_caller in [false, true] {
+        for (resource, available) in [
+            (CodecResource::Bytes, 3),
+            (CodecResource::Allocation, 7),
+            (CodecResource::Work, 11),
+        ] {
+            let mut limits = limits();
+            if !invalid_caller {
+                limits.frontend.max_batch_identity_bytes = 0;
+            }
+            let mut request = request(&statement, &limits);
+            request.caller_memory = CallerMemory {
+                live_bytes: 0,
+                retained_bytes: 1,
+            };
+            let mut shared = CodecBudget::new(CodecLimits {
+                bytes: 3,
+                allocation: 7,
+                work: 11,
+            });
+            let mut observed = transcript()?;
+            let result = prepare(
+                &request,
+                Operation::Prove { witness_bytes: 1 },
+                Output::Claim { point_capacity: 15 },
+                &observed,
+                &mut shared,
+            );
+            if invalid_caller {
+                assert!(matches!(
+                    result,
+                    Err(SpartanError::CallerMemory {
+                        live: 0,
+                        retained: 1
+                    })
+                ));
+            } else {
+                assert!(
+                    matches!(result, Err(SpartanError::Frontend(FrontendError::Limit {
+                    quantity: FrontendQuantity::BatchIdentityBytes, actual, limit: 0,
+                })) if actual == statement.batch_identity().as_bytes().len())
+                );
+            }
+            shared.charge(resource, available)?;
+            assert!(matches!(
+                shared.charge(resource, 1),
+                Err(CodecError::ResourceLimit { resource: reported, requested: 1, remaining: 0 })
+                    if reported == resource
+            ));
+            assert_eq!(
+                CanSample::<F>::sample(&mut observed),
+                CanSample::<F>::sample(&mut transcript()?),
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn frame_limits_reject_before_observation_and_allow_recovery() -> TestResult {
+    let circuit = circuit()?;
+    let statement = statement(&circuit)?;
+    let operation = Operation::Verify {
+        proof_bytes: proof().storage()?,
+    };
+    let ceilings: [(ComponentCeiling, SpartanQuantity); 2] = [
+        (
+            |limits| &mut limits.frames.max_frame_bytes,
+            SpartanQuantity::TranscriptBytes,
+        ),
+        (
+            |limits| &mut limits.frames.max_frame_capacity_bytes,
+            SpartanQuantity::Capacity,
+        ),
+    ];
+    for (ceiling, quantity) in ceilings {
+        let mut limits = limits();
+        let permitted = *ceiling(&mut limits);
+        *ceiling(&mut limits) = 0;
+        let mut observed = transcript()?;
+        let mut baseline = transcript()?;
+        let mut shared = budget();
+        assert!(matches!(
+            prepare(
+                &request(&statement, &limits),
+                operation,
+                Output::None,
+                &observed,
+                &mut shared,
+            ),
+            Err(SpartanError::Limit {
+                quantity: reported, actual, limit: 0,
+            }) if reported == quantity && actual > 0
+        ));
+        assert_eq!(
+            CanSample::<F>::sample(&mut observed),
+            CanSample::<F>::sample(&mut baseline),
+        );
+        *ceiling(&mut limits) = permitted;
+        prepare(
+            &request(&statement, &limits),
+            operation,
+            Output::None,
+            &observed,
+            &mut shared,
+        )?;
+    }
     Ok(())
 }

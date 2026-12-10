@@ -245,13 +245,18 @@ opaque `SpartanProof`. `verify_reduction` takes that proof and the caller's expe
 it excludes the row coordinates and public/private selector. The claim still needs the ring
 reduction and opening against the original commitment. Application admission remains closed.
 
-The internal proving driver can also return that exact claim from its original execution after
-the inner terminal check. Composition transfers an optional owned point buffer; the live-output
-path validates and precharges its capacity, allocation and work before proving, then fills it
-with `r_t || r_y[1..]`. Sufficient capacity is reused, and errors drop the transferred buffer.
-The public proof-only wrapper uses the same driver without requesting or allocating a claim.
-No extra absorb, sample or verifier replay is needed to obtain the live result. The result is
-crate-private and prover-gated; it does not enable an application profile or public aggregate API.
+The internal live prover returns a concrete proof and claim from the original execution.
+It owns the supplied point buffer while the shared engine checks both terminal identities.
+Preflight includes the buffer's capacity, allocation and work costs before proving; reservation
+and filling with `r_t || r_y[1..]` happen only after terminal success. Sufficient capacity is
+reused, growth may reallocate, and errors drop the transferred buffer. The existing bounded
+allocator checks the resulting capacity for both fresh and reused storage.
+
+The public proof-only wrapper uses the same engine without allocating a claim. A private
+dispatcher selects the output contract once; the checked engine result and its terminal points
+remain driver-private and are immediately consumed. No extra absorb, sample or verifier replay
+is needed. The live interface is crate-private and prover-gated; it does not enable an
+application profile or public aggregate API.
 
 Before either call, the caller must bind the expected public context and original witness
 commitment root into the supplied transcript, before tau is sampled. This is an explicit

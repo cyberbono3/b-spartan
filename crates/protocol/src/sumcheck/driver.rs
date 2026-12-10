@@ -7,9 +7,9 @@ use p3_multilinear_util::point::Point;
 use p3_sumcheck::generic_degree::{RoundPolyInterpolator, RoundProver};
 
 #[cfg(feature = "prover")]
-use super::ReductionOutput;
+use super::LiveReduction;
 
-use super::resources::{Operation, buffer, prepare};
+use super::resources::{Operation, Output, buffer, prepare};
 use super::tables::{EvaluationPoint, public_values};
 use super::transcript::{Message, append, tau};
 use super::{
@@ -33,6 +33,7 @@ pub fn verify_reduction(
         Operation::Verify {
             proof_bytes: proof.storage()?,
         },
+        Output::None,
         transcript,
         budget,
     )?;
@@ -104,38 +105,112 @@ pub fn prove_reduction(
     transcript: &mut Transcript,
     budget: &mut CodecBudget,
 ) -> Result<SpartanProof, SpartanError> {
-    let (proof, _) = super::prove_reduction_output(
-        request, witness, transcript, budget, None,
-    )?
-    .into_parts();
+    let (proof, _) =
+        prove_reduction_output(request, witness, transcript, budget, None)?
+            .into_parts();
     Ok(proof)
 }
 
 #[cfg(feature = "prover")]
 #[tracing::instrument(skip_all)]
-pub(crate) fn prove_reduction_output(
+fn prove_reduction_output(
     request: &SpartanRequest<'_>,
     witness: &crate::r1cs::WitnessBatch<'_>,
     transcript: &mut Transcript,
     budget: &mut CodecBudget,
     claim_point: Option<Vec<F>>,
-) -> Result<ReductionOutput, SpartanError> {
+) -> Result<super::types::ReductionOutput, SpartanError> {
+    use super::types::ReductionOutput;
+
+    match claim_point {
+        None => Ok(ReductionOutput::ProofOnly(
+            execute_reduction(
+                request,
+                witness,
+                transcript,
+                budget,
+                Output::None,
+            )?
+            .proof,
+        )),
+        Some(point) => Ok(ReductionOutput::WithClaim(
+            super::prove_reduction_with_claim(
+                request, witness, transcript, budget, point,
+            )?,
+        )),
+    }
+}
+
+#[cfg(feature = "prover")]
+#[tracing::instrument(skip_all)]
+pub(crate) fn prove_reduction_with_claim(
+    request: &SpartanRequest<'_>,
+    witness: &crate::r1cs::WitnessBatch<'_>,
+    transcript: &mut Transcript,
+    budget: &mut CodecBudget,
+    claim_point: Vec<F>,
+) -> Result<LiveReduction, SpartanError> {
+    let completed = execute_reduction(
+        request,
+        witness,
+        transcript,
+        budget,
+        Output::Claim {
+            point_capacity: claim_point.capacity(),
+        },
+    )?;
+    let batch_rounds = request.statement.shape().dimensions().d_t as usize;
+    let claim = outgoing(
+        &completed.outer.as_slice()[..batch_rounds],
+        &completed.inner.as_slice()[1..],
+        completed.proof.witness,
+        claim_point,
+    )?;
+    #[cfg(test)]
+    let claim = WitnessClaim {
+        stages: Some(super::types::StagePoints {
+            outer: completed.outer,
+            inner: completed.inner,
+        }),
+        ..claim
+    };
+    Ok(LiveReduction {
+        proof: completed.proof,
+        claim,
+    })
+}
+
+#[cfg(feature = "prover")]
+struct CompletedReduction {
+    proof: SpartanProof,
+    outer: Point<F>,
+    inner: Point<F>,
+}
+
+#[cfg(feature = "prover")]
+#[tracing::instrument(skip_all)]
+fn execute_reduction(
+    request: &SpartanRequest<'_>,
+    witness: &crate::r1cs::WitnessBatch<'_>,
+    transcript: &mut Transcript,
+    budget: &mut CodecBudget,
+    output: Output,
+) -> Result<CompletedReduction, SpartanError> {
     use super::algebra::{InnerState, OuterState};
     use super::tables::{InnerTables, MatrixProducts};
 
     if !std::ptr::eq(witness.statement(), request.statement) {
         return Err(crate::r1cs::FrontendError::WitnessMismatch.into());
     }
-    let operation = match &claim_point {
-        None => Operation::Prove {
+    prepare(
+        request,
+        Operation::Prove {
             witness_bytes: witness.packed().len(),
         },
-        Some(point) => Operation::ProveWithClaim {
-            witness_bytes: witness.packed().len(),
-            point_capacity: point.capacity(),
-        },
-    };
-    prepare(request, operation, transcript, budget)?;
+        output,
+        transcript,
+        budget,
+    )?;
     let d = request.statement.shape().dimensions();
     let products = MatrixProducts::new(request.statement, witness)?;
     append(Message::Tau, &[], request.limits, transcript, budget)?;
@@ -194,25 +269,16 @@ pub(crate) fn prove_reduction_output(
         witness,
         running_claim(&inner, ry.as_slice(), 2)?,
     )?;
-    let proof = SpartanProof {
-        outer,
-        triple,
-        inner,
-        witness,
-    };
-    let Some(point) = claim_point else {
-        return Ok(ReductionOutput::ProofOnly(proof));
-    };
-    let claim = outgoing(rt, &ry.as_slice()[1..], witness, point)?;
-    #[cfg(test)]
-    let claim = WitnessClaim {
-        stages: Some(super::types::StagePoints {
-            outer: r,
-            inner: ry,
-        }),
-        ..claim
-    };
-    Ok(ReductionOutput::WithClaim { proof, claim })
+    Ok(CompletedReduction {
+        proof: SpartanProof {
+            outer,
+            triple,
+            inner,
+            witness,
+        },
+        outer: r,
+        inner: ry,
+    })
 }
 
 fn initial(
@@ -296,21 +362,11 @@ fn outgoing(
     batch: &[F],
     half: &[F],
     value: F,
-    mut point: Vec<F>,
+    point: Vec<F>,
 ) -> Result<WitnessClaim, SpartanError> {
     let count =
         super::resources::size(batch.len() as u128 + half.len() as u128)?;
-    let maximum = super::resources::size(2 * count as u128)?;
-    if point.capacity() > maximum {
-        return Err(SpartanError::Capacity {
-            actual: point.capacity(),
-            limit: maximum,
-        });
-    }
-    if point.capacity() < count {
-        point = buffer(count)?;
-    }
-    point.clear();
+    let mut point = buffer(count, point)?;
     point.extend_from_slice(batch);
     point.extend_from_slice(half);
     Ok(WitnessClaim {

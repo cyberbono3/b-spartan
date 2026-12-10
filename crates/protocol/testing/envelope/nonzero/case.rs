@@ -1,7 +1,7 @@
 use super::super::*;
 use super::oracle::Oracle;
 use crate::r1cs::{SparseEntry, WitnessBatch};
-use crate::sumcheck::{ReductionOutput, prove_reduction_output};
+use crate::sumcheck::prove_reduction_with_claim;
 
 pub(super) const IDENTITY: &[u8] = b"spai-001/nonzero-continuous/v1";
 pub(super) const PRIVATE: [u8; 3] = [0x03, 0x06, 0x01];
@@ -145,19 +145,14 @@ impl FixedCase {
         let root = state.root();
         let retained = size(PCS_RETAINED as u128 + 64)?;
         context.bind(root, retained, &mut transcript, shared)?;
-        let ReductionOutput::WithClaim {
-            proof: spartan,
-            claim,
-        } = prove_reduction_output(
+        let (spartan, claim) = prove_reduction_with_claim(
             &context.spartan_request(retained)?,
             &witness,
             &mut transcript,
             shared,
-            Some(Vec::new()),
+            Vec::new(),
         )?
-        else {
-            return Err("missing live witness claim".into());
-        };
+        .into_parts();
         assert_eq!(claim.point().len(), 9);
         assert_eq!(claim.value(), Oracle::new().witness(claim.point()));
         let ring = prove_ring_opening(
