@@ -422,9 +422,10 @@ the required lint, dependency-policy, isolated-feature or measurement lanes.
 S1 checks and measurement commands are documented in `scripts/README.md`.
 Record their actual scope and outcomes locally, without publishing ignored evidence.
 
-The following are future checks, applicable only after the named workspace, features, targets and
-lockfile exist. Run isolated lanes separately; whole-workspace/all-features success does not prove
-verifier-only isolation:
+The workspace, lockfile and component targets exist, so the following lanes apply to current
+component implementation work. These commands are requirements, not execution results. Run
+isolated lanes separately; whole-workspace/all-features success does not prove verifier-only
+isolation:
 
 ```sh
 cargo check -p b-spartan --no-default-features --locked
@@ -440,6 +441,17 @@ cargo tree -p b-spartan-pcs --no-default-features -e features --locked
 cargo tree -p b-spartan --no-default-features -e features --locked
 cargo tree -p b-spartan-tests --no-default-features -e features --locked
 cargo tree --duplicates
+```
+
+Testing currently registers prover-gated component `integration`, plus `aggregate_fixtures`
+and `aggregate_negative` without a prover requirement. PCS separately owns `negative` and
+`verifier_fixtures`; those names do not establish the future application suites in testing.
+The registered PCS `ligerito` example and testing's `b1_fixturegen` are component consumers.
+
+The following targets and the root `perf` profile remain absent. Preserve these commands as
+downstream requirements, applicable after their targets and accepted contracts exist:
+
+```sh
 cargo bench -p b-spartan-pcs --bench pcs --no-default-features --features prover \
     --profile release --locked
 cargo bench -p b-spartan-pcs --bench pcs --no-default-features --features prover \
@@ -457,6 +469,22 @@ cargo run -p b-spartan --example reuse_workspace --no-default-features --feature
 Both examples must execute and fail on any verification error; compilation alone is insufficient.
 Inspect facade/PCS/native prover-feature absence in isolated runs; an empty upstream verifier-only
 marker does not disable defaults. Testing must explicitly enable its own `prover` feature.
+
+Scope and ownership remain separate from target availability:
+
+| Work | Owner and prerequisite |
+| --- | --- |
+| Live witness claim, reusable protocol workspace and aggregate application APIs | G1/G2 and SIP-F01; their existing contracts and acceptance gates remain required. |
+| Application fixture producer/checker, corpus and `integration`/`e2e`/`negative`/`verifier_fixtures` coverage | G3 under SIP-F01; generation needs reviewed inputs, approved profile and API-ready facade. `spartan_fixturegen` and `spartan_fixturecheck` remain absent. |
+| BLAKE3 proving consumer and the two root facade examples | SIP-F01; required downstream consumers of the accepted application path. |
+| Separate CLI and PCS/protocol release/perf benchmarks | Their CLI and benchmark workstreams; no CLI member, benchmark targets or `perf` profile exists yet. |
+| Allocation, retained-capacity, ownership and recovery measurements | Required in the owning component/workspace milestone; broad benchmark deferral does not defer these checks. |
+
+Spark, masking and grinding remain excluded; the optimizations listed under readiness remain
+deferred. Required parent deliverables and deferred acceptance runs retain their own gates.
+Absent downstream targets do not block unrelated component or documentation disposition, and
+neither an absent target nor a registered but unexecuted lane counts as a pass. Scope documentation
+does not close B1–B3, approve a profile or establish performance/security results.
 
 ## Required future test coverage
 

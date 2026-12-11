@@ -83,14 +83,19 @@ profile.
 
 ## Examples
 
-**TODO — Standalone BLAKE3 and PCS example commands.**
+The prover-gated PCS `ligerito` example exercises native commitment, arbitrary-point opening,
+and verification. The [component example guide](crates/pcs/README.md#component-example)
+provides its commands and resource limits. It supplies no application runtime approval.
+
+**TODO — Standalone hash examples and the protocol `boolean_batch` and `reuse_workspace`
+facade examples.** The facade examples require the aggregate application APIs and an approved
+profile; the PCS component example does not fulfill that requirement.
 
 The [BLAKE3 module guide](crates/hashes/blake3.md) documents the library runner's explicit
 `--check-witness` mode. It checks raw compression witnesses and Boolean relations without generating
 or verifying a proof. Default proving returns `ProvingUnavailable`.
 
-The [PCS component guide](crates/pcs/README.md) documents native commitment, arbitrary-point opening,
-and verification interfaces. Their component scope supplies no application runtime approval.
+The [PCS component guide](crates/pcs/README.md) also documents the underlying component interfaces.
 
 ## Building and testing
 

@@ -4,7 +4,11 @@ Run the [pre-PR checks](../.agents/skills/RUST-RULES.md#before-a-pr) and applica
 [isolated feature lanes](../AGENTS.md#commands-and-validation) with Rust 1.98.1.
 Core has field, layout, packed claim, transcript and codec tests. PCS has candidate geometry,
 resource-count and admission tests. Testing's explicit `prover` feature runs canonical private
-PCS commitment, opening, functional, transcript and recovery controls; protocol remains a scaffold.
+PCS commitment, opening, functional, transcript and recovery controls. Protocol supplies Boolean
+R1CS, caller policy, Spartan sumchecks, ring switching and aggregate component byte verification.
+Testing also registers aggregate fixture and negative component consumers without a prover
+requirement; the public application facade, full application suites and runtime profile approval
+remain pending.
 Testing also owns the explicit prover-gated `b1_fixturegen` maintenance binary described in its
 [README](../crates/testing/README.md). There is no `tooling` feature. No Python or Node source is required.
 

@@ -530,10 +530,13 @@ Spartan, ring and native continuation checks using the existing reference challe
 field/native oracle. Captures use create-new files under an explicitly selected ignored
 evidence directory; ordinary tests generate no capture files. The four final diagnostic
 samples are outside the protocol schedule. The independent local verifier-only consumer uses
-immutable bounded captures through the actual dependency API. Normal testing fixture/negative registration and portable checked-in aggregate
-fixtures, coordinated large protocol vectors, workspace lifetime cases and full facade
-integration remain pending. This component grammar supplies no B3 freeze, runtime-profile
-approval or composed-protocol/security acceptance.
+immutable bounded captures through the actual dependency API. Testing registers the ordinary
+`aggregate_fixtures` and `aggregate_negative` consumers of the checked-in `aggregate-v1` corpus
+without a prover requirement. Their scope and immutable provenance are documented in the
+[fixture guide](../testing/tests/fixtures/aggregate-v1/README.md). Coordinated large protocol
+vectors, workspace lifetime cases and full application facade/suite integration remain pending.
+This component grammar supplies no B3 freeze, runtime-profile approval or composed-protocol/security
+acceptance.
 
 Aggregate resource accounting retains one cumulative budget through expected-header encoding,
 prefix/suffix reads, transcript observation and nested verification. Byte charges for constructing
