@@ -4,7 +4,8 @@
 
 - Added precharged transcript initialization and admitted aggregate context limits before
   constructing the shared transcript. Aggregate verification now includes seed initialization
-  in the caller's byte, allocation and work allowances; proof bytes remained unchanged.
+  in the caller's byte, allocation and work allowances; proof bytes remained unchanged
+  ([#70](https://github.com/cyberbono3/b-spartan/pull/70)).
 
 - Reconciled B1 component readiness guidance with the reviewed local PCS implementation
   and validation, and tracked the user-deferred n25/n28 executions in
