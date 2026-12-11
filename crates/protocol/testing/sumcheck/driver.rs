@@ -819,6 +819,167 @@ mod live {
     }
 
     #[test]
+    fn live_zero_matrix_preserves_nonzero_scalar_witness_claim() -> TestResult {
+        let limits = limits();
+        let circuit = Circuit::new(
+            CircuitInput {
+                dimensions: CircuitDimensions {
+                    rows: 1,
+                    public_bits: 1,
+                    private_bits: 3,
+                },
+                matrices: [&[&[]], &[&[]], &[&[]]],
+            },
+            &limits.frontend,
+            &mut budget(),
+        )?;
+        let statement = public_statement(&circuit, &[1])?;
+        let request = request(&statement, &limits);
+        let witness = WitnessBatch::new(
+            &statement,
+            &[5],
+            &limits.frontend,
+            &mut budget(),
+        )?;
+        let mut live = transcript()?;
+        let (proof, claim) = prove_reduction_with_claim(
+            &request,
+            &witness,
+            &mut live,
+            &mut budget(),
+            Vec::new(),
+        )?
+        .into_parts();
+        assert_eq!(statement.shape().dimensions().n_p, 0);
+        assert!(proof.outer.round_polys.is_empty());
+        assert_eq!(proof.triple, [F::ZERO; 3]);
+        assert_eq!(proof.inner.claimed_sum, F::ZERO);
+        assert_eq!(proof.inner.round_polys.len(), 8);
+        assert!(
+            proof
+                .inner
+                .round_polys
+                .iter()
+                .flatten()
+                .all(|&x| x == F::ZERO)
+        );
+        assert_eq!(claim.point().len(), 7);
+        let expected = claim.point()[..5]
+            .iter()
+            .fold(F::ONE - claim.point()[6], |value, &coordinate| {
+                value * (F::ONE - coordinate)
+            });
+        assert_eq!(claim.value(), expected);
+        assert_ne!(claim.value(), F::ZERO);
+        let stages = claim.component_stages().ok_or("missing live stages")?;
+        assert!(stages.outer().is_empty());
+        assert_eq!(claim.point(), &stages.inner()[1..]);
+        let mut proof_only = transcript()?;
+        let original = prove_reduction(
+            &request,
+            &witness,
+            &mut proof_only,
+            &mut budget(),
+        )?;
+        assert_eq!(encode(&proof, &request)?, encode(&original, &request)?);
+        let mut verifier = transcript()?;
+        let checked =
+            verify_reduction(&proof, &request, &mut verifier, &mut budget())?;
+        assert_eq!(claim.point(), checked.point());
+        assert_eq!(claim.value(), checked.value());
+        let continuation = core::array::from_fn::<F, 4, _>(|_| live.sample());
+        assert_eq!(
+            core::array::from_fn::<F, 4, _>(|_| proof_only.sample()),
+            continuation
+        );
+        assert_eq!(
+            core::array::from_fn::<F, 4, _>(|_| verifier.sample()),
+            continuation
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn live_claim_work_preflight_rejects_and_fresh_retry_succeeds() -> TestResult
+    {
+        let circuit = copy_circuit()?;
+        let statement = public_statement(&circuit, &[1])?;
+        let mut limits = limits();
+        let witness = WitnessBatch::new(
+            &statement,
+            &[1],
+            &limits.frontend,
+            &mut budget(),
+        )?;
+        let operation = Operation::Prove {
+            witness_bytes: witness.packed().len(),
+        };
+        limits.max_work_units = 0;
+        let Err(SpartanError::Limit {
+            quantity: SpartanQuantity::WorkUnits,
+            actual: proof_work,
+            limit: 0,
+        }) = prepare(
+            &request(&statement, &limits),
+            operation,
+            Output::None,
+            &transcript()?,
+            &mut budget(),
+        )
+        else {
+            return Err("missing proof-only work bound".into());
+        };
+        limits.max_work_units = proof_work;
+        prepare(
+            &request(&statement, &limits),
+            operation,
+            Output::None,
+            &transcript()?,
+            &mut budget(),
+        )?;
+        let mut observed = transcript()?;
+        let mut control = transcript()?;
+        let before = observed.allocation_bound(0)?;
+        let Err(SpartanError::Limit {
+            quantity: SpartanQuantity::WorkUnits,
+            actual: claim_work,
+            limit,
+        }) = prove_reduction_with_claim(
+            &request(&statement, &limits),
+            &witness,
+            &mut observed,
+            &mut budget(),
+            Vec::new(),
+        )
+        else {
+            return Err("missing live-claim work bound".into());
+        };
+        assert_eq!(limit, proof_work);
+        assert!(claim_work > proof_work);
+        assert_preserved_transcript(&mut observed, &mut control, before)?;
+        limits.max_work_units = claim_work;
+        let request = request(&statement, &limits);
+        let (proof, claim) = prove_reduction_with_claim(
+            &request,
+            &witness,
+            &mut transcript()?,
+            &mut budget(),
+            Vec::new(),
+        )?
+        .into_parts();
+        let checked = verify_reduction(
+            &proof,
+            &request,
+            &mut transcript()?,
+            &mut budget(),
+        )?;
+        assert_eq!(claim.point().len(), 7);
+        assert_eq!(claim.point(), checked.point());
+        assert_eq!(claim.value(), checked.value());
+        Ok(())
+    }
+
+    #[test]
     fn live_claim_reuses_owned_point_capacity_and_initializes_it() -> TestResult
     {
         let circuit = copy_circuit()?;
