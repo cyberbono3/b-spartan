@@ -758,6 +758,133 @@ mod live {
         Ok(remaining)
     }
 
+    fn with_storage<'a>(
+        request: &SpartanRequest<'a>,
+        storage: &[usize],
+    ) -> TestResult<SpartanRequest<'a>> {
+        let additional = storage.iter().try_fold(0_u128, |total, bytes| {
+            total
+                .checked_add(*bytes as u128)
+                .ok_or(SpartanError::Overflow)
+        })?;
+        let additional = crate::sumcheck::resources::size(additional)? as u128;
+        Ok(SpartanRequest {
+            statement: request.statement,
+            limits: request.limits,
+            caller_memory: CallerMemory {
+                live_bytes: crate::sumcheck::resources::size(
+                    request.caller_memory.live_bytes as u128 + additional,
+                )?,
+                retained_bytes: crate::sumcheck::resources::size(
+                    request.caller_memory.retained_bytes as u128 + additional,
+                )?,
+            },
+        })
+    }
+
+    fn live_storage(live: &LiveReduction) -> TestResult<usize> {
+        Ok(crate::sumcheck::resources::size(
+            live.proof.codec_storage()? as u128
+                + live.claim.component_storage()? as u128,
+        )?)
+    }
+
+    fn assert_same_reduction(
+        reused: &LiveReduction,
+        fresh: &LiveReduction,
+        request: &SpartanRequest<'_>,
+    ) -> TestResult {
+        let claims = with_storage(
+            request,
+            &[
+                reused.claim.component_storage()?,
+                fresh.claim.component_storage()?,
+            ],
+        )?;
+        let reused_request =
+            with_storage(&claims, &[fresh.proof.codec_storage()?])?;
+        let reused_bytes = encode(&reused.proof, &reused_request)?;
+        let fresh_request = with_storage(
+            &claims,
+            &[reused.proof.codec_storage()?, reused_bytes.capacity()],
+        )?;
+        assert_eq!(reused_bytes, encode(&fresh.proof, &fresh_request)?);
+        assert_eq!(reused.claim.point(), fresh.claim.point());
+        assert_eq!(reused.claim.value(), fresh.claim.value());
+        Ok(())
+    }
+
+    fn assert_scratch_matches_fresh(
+        scratch: &mut crate::sumcheck::ReductionScratch,
+        request: &SpartanRequest<'_>,
+        witness: &WitnessBatch<'_>,
+    ) -> TestResult {
+        let mut reused_transcript = transcript()?;
+        let mut fresh_transcript = transcript()?;
+        let reused_request =
+            with_storage(request, &[fresh_transcript.allocation_bound(0)?])?;
+        let reused = scratch.prove(
+            &reused_request,
+            witness,
+            &mut reused_transcript,
+            &mut budget(),
+            Vec::new(),
+        )?;
+        let retained = scratch.storage_bytes()?;
+        let fresh_request = with_storage(
+            request,
+            &[
+                live_storage(&reused)?,
+                retained,
+                reused_transcript.allocation_bound(0)?,
+            ],
+        )?;
+        let fresh = prove_reduction_with_claim(
+            &fresh_request,
+            witness,
+            &mut fresh_transcript,
+            &mut budget(),
+            Vec::new(),
+        )?;
+        assert_eq!(
+            CanSample::<F>::sample(&mut reused_transcript),
+            CanSample::<F>::sample(&mut fresh_transcript)
+        );
+        let comparisons = with_storage(
+            request,
+            &[
+                retained,
+                reused_transcript.allocation_bound(0)?,
+                fresh_transcript.allocation_bound(0)?,
+            ],
+        )?;
+        assert_same_reduction(&reused, &fresh, &comparisons)
+    }
+
+    fn inner_frame_budget(
+        request: &SpartanRequest<'_>,
+        witness: &WitnessBatch<'_>,
+        scratch: &crate::sumcheck::ReductionScratch,
+    ) -> TestResult<CodecBudget> {
+        let mut preparation = budget();
+        prepare(
+            request,
+            Operation::Prove {
+                witness_bytes: witness.packed().len(),
+                scratch: scratch.plan(request.statement.shape())?,
+            },
+            Output::Claim { point_capacity: 0 },
+            &transcript()?,
+            &mut preparation,
+        )?;
+        let charged = 67_108_864 - remaining_allocation(&mut preparation)?;
+        Ok(CodecBudget::new(CodecLimits {
+            bytes: 67_108_864,
+            allocation: charged + 128,
+            work: 1_073_741_824,
+        }))
+    }
+
     fn assert_live_case(public: &[u8]) -> TestResult {
         let circuit = copy_circuit()?;
         let statement = public_statement(&circuit, public)?;
@@ -913,6 +1040,9 @@ mod live {
         )?;
         let operation = Operation::Prove {
             witness_bytes: witness.packed().len(),
+            scratch: crate::sumcheck::scratch::scalar_fixture_plan(
+                statement.shape(),
+            ),
         };
         limits.max_work_units = 0;
         let Err(SpartanError::Limit {
@@ -1271,6 +1401,276 @@ mod live {
             assert_preserved_transcript(&mut actual, &mut control, before)?;
             assert_preserved_budget(&mut shared, &remaining, resource)?;
         }
+        Ok(())
+    }
+
+    #[test]
+    fn scratch_reuse_matches_fresh_and_preserves_an_earlier_proof() -> TestResult
+    {
+        let circuit = copy_circuit()?;
+        let first = public_statement(&circuit, &[1, 0, 1])?;
+        let second = public_statement(&circuit, &[0, 1, 0])?;
+        let limits = limits();
+        let first_witness = WitnessBatch::new(
+            &first,
+            &[1, 0, 1],
+            &limits.frontend,
+            &mut budget(),
+        )?;
+        let second_witness = WitnessBatch::new(
+            &second,
+            &[0, 1, 0],
+            &limits.frontend,
+            &mut budget(),
+        )?;
+        let mut scratch = crate::sumcheck::ReductionScratch::default();
+        let first_request = with_storage(
+            &request(&first, &limits),
+            &[
+                size_of::<crate::sumcheck::ReductionScratch>(),
+                size_of::<Statement<'_>>(),
+                second.public_bits().len(),
+                second_witness.packed().len(),
+            ],
+        )?;
+        let second_request = with_storage(
+            &request(&second, &limits),
+            &[
+                size_of::<crate::sumcheck::ReductionScratch>(),
+                size_of::<Statement<'_>>(),
+                first.public_bits().len(),
+                first_witness.packed().len(),
+            ],
+        )?;
+        let (earlier, earlier_claim) = scratch
+            .prove(
+                &first_request,
+                &first_witness,
+                &mut transcript()?,
+                &mut budget(),
+                Vec::new(),
+            )?
+            .into_parts();
+        let retained = scratch.storage_bytes()?;
+        assert!(retained >= 16 * (3 * 4 + 2 * 256 + 128));
+        let encoding = with_storage(
+            &first_request,
+            &[retained, earlier_claim.component_storage()?],
+        )?;
+        let original_bytes = encode(&earlier, &encoding)?;
+        let earlier_storage = [
+            earlier.codec_storage()?,
+            earlier_claim.component_storage()?,
+            original_bytes.capacity(),
+        ];
+        let held = with_storage(&second_request, &earlier_storage)?;
+        assert_scratch_matches_fresh(&mut scratch, &held, &second_witness)?;
+        assert_eq!(scratch.storage_bytes()?, retained);
+        let checking = with_storage(
+            &first_request,
+            &[
+                retained,
+                earlier_claim.component_storage()?,
+                original_bytes.capacity(),
+            ],
+        )?;
+        let checked = verify_reduction(
+            &earlier,
+            &checking,
+            &mut transcript()?,
+            &mut budget(),
+        )?;
+        assert_eq!(checked.point(), earlier_claim.point());
+        assert_eq!(checked.value(), earlier_claim.value());
+        let encoding =
+            with_storage(&checking, &[checked.component_storage()?])?;
+        assert_eq!(encode(&earlier, &encoding)?, original_bytes);
+        Ok(())
+    }
+
+    #[test]
+    fn scratch_outer_failure_recovers_with_a_fresh_attempt() -> TestResult {
+        let circuit = copy_circuit()?;
+        let statement = public_statement(&circuit, &[1])?;
+        let limits = limits();
+        let valid = WitnessBatch::new(
+            &statement,
+            &[1],
+            &limits.frontend,
+            &mut budget(),
+        )?;
+        let invalid = WitnessBatch::new(
+            &statement,
+            &[0],
+            &limits.frontend,
+            &mut budget(),
+        )?;
+        let request = with_storage(
+            &request(&statement, &limits),
+            &[
+                size_of::<crate::sumcheck::ReductionScratch>(),
+                invalid.packed().len(),
+            ],
+        )?;
+        let mut scratch = crate::sumcheck::ReductionScratch::default();
+        scratch.prove(
+            &request,
+            &valid,
+            &mut transcript()?,
+            &mut budget(),
+            Vec::new(),
+        )?;
+        let retained = scratch.storage_bytes()?;
+        assert!(matches!(
+            scratch.prove(
+                &request,
+                &invalid,
+                &mut transcript()?,
+                &mut budget(),
+                Vec::new()
+            ),
+            Err(SpartanError::InitialClaim {
+                stage: SpartanStage::Outer
+            })
+        ));
+        assert!(scratch.storage_bytes()? <= retained);
+        assert_scratch_matches_fresh(&mut scratch, &request, &valid)?;
+        assert_eq!(scratch.storage_bytes()?, retained);
+        Ok(())
+    }
+
+    #[test]
+    fn cleared_scratch_is_still_charged_against_current_retained_limits()
+    -> TestResult {
+        let circuit = copy_circuit()?;
+        let statement = public_statement(&circuit, &[1])?;
+        let mut limits = limits();
+        let valid = WitnessBatch::new(
+            &statement,
+            &[1],
+            &limits.frontend,
+            &mut budget(),
+        )?;
+        let mut scratch = crate::sumcheck::ReductionScratch::default();
+        scratch.prove(
+            &with_storage(
+                &request(&statement, &limits),
+                &[size_of::<crate::sumcheck::ReductionScratch>()],
+            )?,
+            &valid,
+            &mut transcript()?,
+            &mut budget(),
+            Vec::new(),
+        )?;
+        scratch.clear();
+        let retained = scratch.storage_bytes()?;
+        limits.max_retained_bytes = retained - 1;
+        let mut actual = transcript()?;
+        let mut control = transcript()?;
+        let failure_request = with_storage(
+            &request(&statement, &limits),
+            &[
+                size_of::<crate::sumcheck::ReductionScratch>(),
+                control.allocation_bound(0)?,
+            ],
+        )?;
+        assert!(matches!(
+            scratch.prove(&failure_request, &valid, &mut actual, &mut budget(), Vec::new()),
+            Err(SpartanError::Limit { quantity: SpartanQuantity::RetainedBytes, actual, .. })
+                if actual >= retained
+        ));
+        assert_eq!(
+            CanSample::<F>::sample(&mut actual),
+            CanSample::<F>::sample(&mut control)
+        );
+        assert_eq!(scratch.storage_bytes()?, retained);
+        limits.max_retained_bytes = 67_108_864;
+        scratch.prove(
+            &with_storage(
+                &request(&statement, &limits),
+                &[
+                    size_of::<crate::sumcheck::ReductionScratch>(),
+                    actual.allocation_bound(0)?,
+                    control.allocation_bound(0)?,
+                ],
+            )?,
+            &valid,
+            &mut transcript()?,
+            &mut budget(),
+            Vec::new(),
+        )?;
+        Ok(())
+    }
+
+    #[test]
+    fn scratch_inner_frame_failure_drops_active_tables_and_recovers()
+    -> TestResult {
+        let circuit = copy_circuit()?;
+        let statement = public_statement(&circuit, &[1])?;
+        let limits = limits();
+        let request = with_storage(
+            &request(&statement, &limits),
+            &[size_of::<crate::sumcheck::ReductionScratch>()],
+        )?;
+        let witness = WitnessBatch::new(
+            &statement,
+            &[1],
+            &limits.frontend,
+            &mut budget(),
+        )?;
+        let mut scratch = crate::sumcheck::ReductionScratch::default();
+        let (original, _) = scratch
+            .prove(
+                &request,
+                &witness,
+                &mut transcript()?,
+                &mut budget(),
+                Vec::new(),
+            )?
+            .into_parts();
+        let retained = scratch.storage_bytes()?;
+        let encoding = with_storage(&request, &[retained])?;
+        let original_bytes = encode(&original, &encoding)?;
+        let request = with_storage(
+            &request,
+            &[original.codec_storage()?, original_bytes.capacity()],
+        )?;
+        let mut limited = inner_frame_budget(&request, &witness, &scratch)?;
+        assert!(matches!(
+            scratch.prove(
+                &request,
+                &witness,
+                &mut transcript()?,
+                &mut limited,
+                Vec::new()
+            ),
+            Err(SpartanError::Transcript(
+                b_spartan_core::TranscriptError::Budget(
+                    CodecError::ResourceLimit {
+                        resource: CodecResource::Allocation,
+                        requested: 17,
+                        remaining: 0,
+                    }
+                )
+            ))
+        ));
+        assert_eq!(scratch.storage_bytes()?, 48);
+        assert!(matches!(
+            limited.charge(CodecResource::Work, 0),
+            Err(CodecError::Failed)
+        ));
+        let (recovered, _) = scratch
+            .prove(
+                &request,
+                &witness,
+                &mut transcript()?,
+                &mut budget(),
+                Vec::new(),
+            )?
+            .into_parts();
+        let encoding = with_storage(&request, &[scratch.storage_bytes()?])?;
+        assert_eq!(encode(&recovered, &encoding)?, original_bytes);
+        assert_eq!(scratch.storage_bytes()?, retained);
         Ok(())
     }
 }

@@ -736,3 +736,28 @@ fn commitment_allocation_exhaustion_discards_new_capacity_and_recovers()
     }
     Ok(())
 }
+
+#[test]
+fn scratch_storage_reports_only_currently_owned_input_capacity() -> TestResult {
+    let current = limits();
+    let geometry = CandidateGeometry::new(4, &current.geometry)?;
+    let table = [BinaryField128::from_repr(1); 4];
+    let mut scratch = CommitmentScratch::default();
+    assert_eq!(scratch.storage_bytes()?, 0);
+    let state = scratch.commit_component(
+        request(&table, &geometry, &current),
+        &mut crate::opening::tests::budget(),
+    )?;
+    assert_eq!(state.lease.scratch.storage_bytes()?, 0);
+    let bytes = state.retained.input.capacity() * size_of::<BinaryElem128>();
+    state.release(&current)?;
+    assert_eq!(scratch.storage_bytes()?, bytes);
+    let state = scratch.commit_component(
+        request(&table, &geometry, &current),
+        &mut crate::opening::tests::budget(),
+    )?;
+    assert_eq!(state.lease.scratch.storage_bytes()?, 0);
+    drop(state);
+    assert_eq!(scratch.storage_bytes()?, 0);
+    Ok(())
+}

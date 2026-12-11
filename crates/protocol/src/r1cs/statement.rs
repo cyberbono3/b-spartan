@@ -6,6 +6,13 @@ use b_spartan_core::CapacityRequest;
 use super::resources::{bound, checked, count, work};
 use super::{Circuit, FrontendError, FrontendLimits, FrontendQuantity};
 
+#[cfg(feature = "prover")]
+#[derive(Clone, Copy)]
+pub(crate) struct PackingMemory {
+    pub other_bytes: usize,
+    pub max_live_bytes: usize,
+}
+
 /// Caller-owned batch identity, separately bound from circuit identity.
 #[derive(Clone, Copy)]
 pub struct BatchIdentity<'a>(&'a [u8]);
@@ -267,7 +274,27 @@ impl<'a> WitnessBatch<'a> {
         limits: &FrontendLimits,
         budget: &mut CodecBudget,
     ) -> Result<(), FrontendError> {
-        let result = self.fill_private_table(output, limits, budget);
+        self.pack_private_table_with_memory(
+            output,
+            PackingMemory {
+                other_bytes: 0,
+                max_live_bytes: limits.max_live_bytes,
+            },
+            limits,
+            budget,
+        )
+    }
+
+    #[cfg(feature = "prover")]
+    #[tracing::instrument(skip_all)]
+    pub(crate) fn pack_private_table_with_memory(
+        &self,
+        output: &mut Vec<u8>,
+        memory: PackingMemory,
+        limits: &FrontendLimits,
+        budget: &mut CodecBudget,
+    ) -> Result<(), FrontendError> {
+        let result = self.fill_private_table(output, memory, limits, budget);
         if result.is_err() {
             output.clear();
         }
@@ -278,6 +305,7 @@ impl<'a> WitnessBatch<'a> {
     fn fill_private_table(
         &self,
         output: &mut Vec<u8>,
+        memory: PackingMemory,
         limits: &FrontendLimits,
         budget: &mut CodecBudget,
     ) -> Result<(), FrontendError> {
@@ -291,6 +319,7 @@ impl<'a> WitnessBatch<'a> {
                     .retained_elements()
                     .checked_add(reservation.replacement_elements()),
             )?,
+            memory,
             limits,
         )?;
         let loops =
@@ -305,7 +334,7 @@ impl<'a> WitnessBatch<'a> {
         work(loops, limits, budget)?;
         u64::try_from(bytes).map_err(|_| FrontendError::Overflow)?;
         let output = reservation.reserve(budget, bytes)?;
-        self.check_packing_capacity(output.capacity(), limits)?;
+        self.check_packing_capacity(output.capacity(), memory, limits)?;
         output.clear();
         output.resize(bytes, 0);
         self.copy_private_rows(output)
@@ -315,12 +344,18 @@ impl<'a> WitnessBatch<'a> {
     fn check_packing_capacity(
         &self,
         capacity: usize,
+        memory: PackingMemory,
         limits: &FrontendLimits,
     ) -> Result<(), FrontendError> {
-        let extra = checked(self.packed.len().checked_add(capacity))?;
+        let extra = checked(
+            self.packed
+                .len()
+                .checked_add(capacity)
+                .and_then(|bytes| bytes.checked_add(memory.other_bytes)),
+        )?;
         bound(
             self.statement.live_bytes(extra)?,
-            limits.max_live_bytes,
+            limits.max_live_bytes.min(memory.max_live_bytes),
             FrontendQuantity::LiveBytes,
         )
     }

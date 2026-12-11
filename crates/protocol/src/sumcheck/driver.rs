@@ -7,7 +7,7 @@ use p3_multilinear_util::point::Point;
 use p3_sumcheck::generic_degree::{RoundPolyInterpolator, RoundProver};
 
 #[cfg(feature = "prover")]
-use super::LiveReduction;
+use super::{LiveReduction, ReductionScratch};
 
 use super::resources::{Operation, Output, buffer, prepare};
 use super::tables::{EvaluationPoint, public_values};
@@ -130,6 +130,7 @@ fn prove_reduction_output(
                 transcript,
                 budget,
                 Output::None,
+                &mut ReductionScratch::default(),
             )?
             .proof,
         )),
@@ -150,6 +151,25 @@ pub(crate) fn prove_reduction_with_claim(
     budget: &mut CodecBudget,
     claim_point: Vec<F>,
 ) -> Result<LiveReduction, SpartanError> {
+    ReductionScratch::default().prove(
+        request,
+        witness,
+        transcript,
+        budget,
+        claim_point,
+    )
+}
+
+#[cfg(feature = "prover")]
+#[tracing::instrument(skip_all)]
+pub(super) fn prove_reduction_with_scratch(
+    request: &SpartanRequest<'_>,
+    witness: &crate::r1cs::WitnessBatch<'_>,
+    transcript: &mut Transcript,
+    budget: &mut CodecBudget,
+    scratch: &mut ReductionScratch,
+    claim_point: Vec<F>,
+) -> Result<LiveReduction, SpartanError> {
     let completed = execute_reduction(
         request,
         witness,
@@ -158,6 +178,7 @@ pub(crate) fn prove_reduction_with_claim(
         Output::Claim {
             point_capacity: claim_point.capacity(),
         },
+        scratch,
     )?;
     let batch_rounds = request.statement.shape().dimensions().d_t as usize;
     let claim = outgoing(
@@ -195,9 +216,9 @@ fn execute_reduction(
     transcript: &mut Transcript,
     budget: &mut CodecBudget,
     output: Output,
+    scratch: &mut ReductionScratch,
 ) -> Result<CompletedReduction, SpartanError> {
     use super::algebra::{InnerState, OuterState};
-    use super::tables::{InnerTables, MatrixProducts};
 
     if !std::ptr::eq(witness.statement(), request.statement) {
         return Err(crate::r1cs::FrontendError::WitnessMismatch.into());
@@ -206,13 +227,16 @@ fn execute_reduction(
         request,
         Operation::Prove {
             witness_bytes: witness.packed().len(),
+            scratch: scratch.plan(request.statement.shape())?,
         },
         output,
         transcript,
         budget,
     )?;
     let d = request.statement.shape().dimensions();
-    let products = MatrixProducts::new(request.statement, witness)?;
+    scratch.reserve(request.statement.shape(), budget)?;
+    let products = std::mem::take(&mut scratch.products)
+        .fill(request.statement, witness)?;
     append(Message::Tau, &[], request.limits, transcript, budget)?;
     let tau = tau(d.outer_rounds as usize, transcript)?;
     let mut state = OuterState::new(products, &tau)?;
@@ -233,12 +257,18 @@ fn execute_reduction(
         triple,
         running_claim(&outer, r.as_slice(), 3)?,
     )?;
-    drop(state);
+    scratch.products = state.into_products();
     append(Message::Rho, &[], request.limits, transcript, budget)?;
     let rho = transcript.sample();
     let expected = batch(triple, rho);
     let (rt, rx) = r.as_slice().split_at(d.d_t as usize);
-    let tables = InnerTables::new(request.statement, witness, rt, rx, rho)?;
+    let tables = std::mem::take(&mut scratch.inner).fill(
+        request.statement,
+        witness,
+        rt,
+        rx,
+        rho,
+    )?;
     let mut state = InnerState::new(tables)?;
     initial(state.initial_sum(), expected, SpartanStage::Inner)?;
     append(Message::Inner, &[], request.limits, transcript, budget)?;
@@ -269,6 +299,7 @@ fn execute_reduction(
         witness,
         running_claim(&inner, ry.as_slice(), 2)?,
     )?;
+    scratch.inner = state.into_tables();
     Ok(CompletedReduction {
         proof: SpartanProof {
             outer,

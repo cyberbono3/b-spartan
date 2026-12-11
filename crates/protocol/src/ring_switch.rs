@@ -32,6 +32,8 @@ pub use context::{RingClaim, RingContext, RingLimits, RingRequest};
 pub use error::{RingCodecError, RingError, RingPart, RingQuantity};
 pub use frame::bind_context;
 #[cfg(feature = "prover")]
+pub(crate) use prover::RingScratch;
+#[cfg(feature = "prover")]
 pub use prover::{RingCommitment, commit_packed, prove_ring_opening};
 pub use resource::RingResourceError;
 pub use wire::decode_and_verify;

@@ -576,3 +576,52 @@ A codec budget failure remains latched. Any semantic failure also ends the attem
 that budget is not latched. The staged decoder may advance its private transcript before an
 EOF or native verification failure; it discards that transcript, without rollback or replay.
 A separately authorized top-level retry starts fresh; nested operations never reset budgets.
+
+## Reusable protocol workspace
+
+With `prover`, `prover::ProverWorkspace` owns padded witness bytes, six Spartan field buffers,
+a tower-packing buffer and opaque PCS scratch. `new` records the canonical circuit digest,
+original and padded dimensions, protocol version, field/basis/layout convention and complete
+candidate PCS geometry. `validate` rechecks the expected context and current limits, including
+retained capacity. Incompatible context requires a new workspace, even when original dimensions
+round to the same padded dimensions. These preparatory methods do not approve a profile or
+produce an aggregate proof; public facade orchestration remains pending.
+
+`WorkspaceRequest::caller_memory` supplies other live/retained allocations and backing slack,
+excluding the workspace, its request/statement handles, circuit-owned storage and public/batch
+slice lengths. `prepare_witness` additionally counts the supplied private input slice. Include
+earlier live proofs, transcripts and excess caller backing capacity explicitly. `storage_bytes`
+reports the workspace handle plus its currently owned backing capacities; it excludes caller
+storage, proof-owned data and native input moved into a live commitment or direct proof.
+
+`prepare_witness` validates witness association and current limits before using storage. The
+frontend applies its existing `CapacityRequest` to the actual vector, with other workspace and
+caller storage included in the packing check. Packing conservatively applies the tighter
+enclosing peak/retained ceiling to all participating live storage. It initializes the active
+length and all padding. A checked internal call guard supplies an immutable packed slice and
+disjoint opaque reduction/ring/PCS borrows to the receiving prover. Dropping that guard on success
+or error clears active protocol lengths while retaining eligible capacity. The public preparation
+method closes its guard before returning; it primes capacity without retaining an active call.
+Clearing or folding a vector does not remove its capacity from current memory accounting.
+
+The internal Spartan path fills and reclaims A/B/C and K/Z/W through the existing polynomial
+ownership APIs. P3 equality, round and interpolation allocations remain bounded transients.
+Prover preflight separates these transient allowances from reusable reservations; core alone
+charges full replacement capacity, returned excess and reservation work. Verifier formulas and
+the live G1 claim contract remain separate. The resulting prover budget bounds differ from the
+earlier all-temporary model; callers may need to update limits even though proof bytes are unchanged.
+
+Ring commitment can borrow the exact workspace tower table until its reduction completes.
+The native state exclusively borrows PCS scratch; moving either state clones no payload.
+The existing owned component API uses the same execution logic. Fresh tower packing now charges
+`32P+256` loop-work units plus `P` reservation-work units; sufficient-capacity reuse charges only
+the loop work. The borrowed path retains tower capacity through nested PCS accounting after the
+view is released. Direct opening moves native input into its proof; recursive completion can
+return unique cleared input to scratch. Some error paths drop capacity instead of reclaiming it.
+
+Every independent attempt rebinds public inputs and batch identity, recomputes witness-dependent
+tables and commitments, and uses a fresh transcript and budget supplied by its orchestrator.
+No transcript, root, claim or valid commitment is cached in the workspace. These ownership and
+requested-buffer bounds imply neither allocation-free proving nor zero-copy conversion, erasure,
+process-RSS limits or recovery from native allocator failure. Full public lifecycle acceptance
+and runtime admission remain separate from owner-component controls.

@@ -44,6 +44,17 @@ impl CommitmentScratch {
         clippy::missing_errors_doc,
         reason = "Contracts are in crates/pcs/README.md."
     )]
+    pub fn storage_bytes(&self) -> Result<usize, CommitmentError> {
+        bounded_size(
+            self.input.capacity() as u128 * size_of::<BinaryElem128>() as u128,
+            CommitmentQuantity::RetainedBytes,
+        )
+    }
+
+    #[expect(
+        clippy::missing_errors_doc,
+        reason = "Contracts are in crates/pcs/README.md."
+    )]
     pub fn commit(
         &mut self,
         request: CommitmentRequest<'_>,
