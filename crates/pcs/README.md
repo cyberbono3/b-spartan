@@ -291,7 +291,11 @@ The original converted input, encoding and tree move into opening. The driver co
 later folded tables; it never rebuilds the original commitment. Successful direct opening moves
 the input allocation into the proof, leaving no input capacity in scratch. Recursive completion
 and driver errors return only the uniquely owned input allocation, cleared before reuse.
-Preflight errors drop the consumed state. Proof-owned and live state buffers never become scratch.
+Preflight errors drop the consumed state. After the driver returns a proof, opening still charges
+shape-validation work and checks proof shape and current retained/peak storage. A rejection in
+those final checks drops the proof and unreleased input instead of returning capacity to scratch.
+Budget exhaustion remains latched even when all transcript callbacks have already completed.
+Proof-owned and live state buffers never become scratch.
 Errors end the attempt immediately; callers start a new transcript and commitment for a new proof.
 
 `OpeningLimits` contains current peak/retained/work and transcript frame/buffer/draw caps.

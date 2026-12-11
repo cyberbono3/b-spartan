@@ -83,6 +83,12 @@ query schedule and include 511 native unit encodings, four independent direct-ro
 checks and cover typed callback failures, current limits and fresh/reused recovery. These
 component results do not approve application profiles or establish composed security.
 
+The private recovery suite also covers final work-budget exhaustion after all opening callbacks
+at dimensions 0, 9 and 17. It checks the exact final charge, dropped unreleased capacity, latched
+budget failure, matching diagnostic continuation and changed-input recovery while an earlier
+proof remains valid. Diagnostic sampling does not resume the failed attempt. These controls
+establish cleanup behavior, not allocation counts or runtime-profile acceptance.
+
 Nine private checks load the installed full-field opening fixtures at dimensions 9, 16 and 17.
 Each accepts the canonical decoded proof before separately testing query association, the final
 row relation and the residual identity. They reuse the canonical owner implementation and its
