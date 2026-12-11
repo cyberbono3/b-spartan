@@ -436,35 +436,10 @@ fn capture_proof_bytes(
     verified: &RetainedCoreVerification,
     limits: &TestOpeningLimits,
 ) -> TestResult<Vec<u8>> {
-    use b_spartan_core::{CodecLimits, CodecWriter};
-
     let claim = case.claim()?;
     let mut request = case.request(&claim, limits);
     request.caller_memory.live_bytes = 8 << 20;
-    let mut budget = CodecBudget::new(CodecLimits {
-        bytes: 2 << 20,
-        allocation: 8 << 20,
-        work: 1 << 32,
-    });
-    let length = wire::encoded_len(
-        &case.proof,
-        &request,
-        &verified.allocation,
-        &mut budget,
-    )?;
-    if length > 1 << 20 {
-        return Err(std::io::Error::from(std::io::ErrorKind::InvalidData).into());
-    }
-    let count = u64::try_from(length)?;
-    let mut bytes = budget.allocate::<u8>(count, count)?;
-    if bytes.capacity() > 2 << 20 {
-        return Err(std::io::Error::from(std::io::ErrorKind::InvalidData).into());
-    }
-    bytes.resize(length, 0);
-    let mut writer = CodecWriter::new(&mut bytes, &mut budget);
-    wire::encode_into(&case.proof, &request, &verified.allocation, &mut writer)?;
-    writer.finish()?;
-    Ok(bytes)
+    encode_capture_proof(&case.proof, &request, &verified.allocation)
 }
 
 #[test]

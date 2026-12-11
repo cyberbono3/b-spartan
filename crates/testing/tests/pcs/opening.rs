@@ -1,7 +1,8 @@
 use std::error::Error;
 
 use b_spartan_core::{
-    BinaryField128, LayoutLimits, OriginalDimensions, PackedShape,
+    BinaryField128, CodecLimits, CodecWriter, LayoutLimits, OriginalDimensions,
+    PackedShape, TranscriptAllocation,
 };
 use p3_binary_field::{Ghash128, TowerLevel};
 use p3_multilinear_util::point::PointView;
@@ -75,6 +76,32 @@ pub(crate) fn verify_control(
         transcript,
         &mut crate::opening::tests::budget(),
     )
+}
+
+pub(crate) fn encode_capture_proof(
+    proof: &OpeningProof,
+    request: &OpeningRequest<'_>,
+    allocation: &TranscriptAllocation,
+) -> TestResult<Vec<u8>> {
+    let mut budget = CodecBudget::new(CodecLimits {
+        bytes: 2 << 20,
+        allocation: 8 << 20,
+        work: 1 << 32,
+    });
+    let length = wire::encoded_len(proof, request, allocation, &mut budget)?;
+    if length > 1 << 20 {
+        return Err(std::io::Error::from(std::io::ErrorKind::InvalidData).into());
+    }
+    let count = u64::try_from(length)?;
+    let mut bytes = budget.allocate::<u8>(count, count)?;
+    if bytes.capacity() > 2 << 20 {
+        return Err(std::io::Error::from(std::io::ErrorKind::InvalidData).into());
+    }
+    bytes.resize(length, 0);
+    let mut writer = CodecWriter::new(&mut bytes, &mut budget);
+    wire::encode_into(proof, request, allocation, &mut writer)?;
+    writer.finish()?;
+    Ok(bytes)
 }
 
 pub(crate) fn assert_same_proof(

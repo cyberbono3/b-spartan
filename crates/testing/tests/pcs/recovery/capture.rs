@@ -1,13 +1,13 @@
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use b_spartan_core::{CodecBudget, CodecLimits, CodecResource, CodecWriter};
+use b_spartan_core::{CodecLimits, CodecResource};
 use p3_binary_field::TowerLevel;
 use sha2::{Digest, Sha256};
 
 use super::{Attempt, Control, TestResult};
-use crate::opening::tests::TestOpeningLimits;
-use crate::opening::{OpeningRequest, wire};
+use crate::opening::OpeningRequest;
+use crate::opening::tests::{TestOpeningLimits, encode_capture_proof};
 use crate::transcript::TranscriptCall;
 use crate::{
     CallerMemory, OpeningProof, OpeningWireVersion, PcsBranch, PcsProfile,
@@ -263,29 +263,7 @@ fn write_proof(
         claim: &claim,
         limits: observation.limits,
     };
-    let mut budget = CodecBudget::new(CodecLimits {
-        bytes: 2 << 20,
-        allocation: 8 << 20,
-        work: 1 << 32,
-    });
-    let length = wire::encoded_len(
-        proof,
-        &request,
-        &observation.allocation,
-        &mut budget,
-    )?;
-    if length > 1 << 20 {
-        return Err(io::Error::from(io::ErrorKind::InvalidData).into());
-    }
-    let count = u64::try_from(length)?;
-    let mut bytes = budget.allocate::<u8>(count, count)?;
-    if bytes.capacity() > 2 << 20 {
-        return Err(io::Error::from(io::ErrorKind::InvalidData).into());
-    }
-    bytes.resize(length, 0);
-    let mut writer = CodecWriter::new(&mut bytes, &mut budget);
-    wire::encode_into(proof, &request, &observation.allocation, &mut writer)?;
-    writer.finish()?;
+    let bytes = encode_capture_proof(proof, &request, &observation.allocation)?;
     std::fs::File::create_new(directory.join("proof.bin"))?
         .write_all(&bytes)?;
     Ok(())
