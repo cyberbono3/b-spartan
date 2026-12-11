@@ -296,6 +296,12 @@ remain driver-private and are immediately consumed. No extra absorb, sample or v
 is needed. The live interface is crate-private and prover-gated; it does not enable an
 application profile or public aggregate API.
 
+Owner controls exercise a zero matrix with a nonzero private witness through the live producer.
+They check the independent witness MLE, seven-coordinate scalar handoff, proof-only byte
+compatibility and transcript continuation. A separate control isolates claim-output work
+admission before transcript observation and verifies a fresh retry at the admitted bound.
+These component checks do not discharge the remaining witness opening or approve a profile.
+
 Before either call, the caller must bind the expected public context and original witness
 commitment root into the supplied transcript, before tau is sampled. This is an explicit
 component precondition; these functions do not bind or validate a root or provide the full
