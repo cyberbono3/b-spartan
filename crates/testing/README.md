@@ -74,10 +74,24 @@ cargo test -p b-spartan-tests --no-default-features --locked
 cargo tree -p b-spartan-tests --no-default-features -e features --locked
 ```
 
-This crate registers no default runtime test target. PCS geometry, admission and verifier-only
-fixture tests remain in PCS. Ring fixture installation and independent verifier-only ring
-acceptance remain pending, alongside whole-proof integration, E2E, whole-proof fixture suites
-and B1–B3 technical acceptance. Opening controls use the full selected
+This crate registers `aggregate_fixtures` and `aggregate_negative` without a prover requirement.
+They load the bounded checked-in `tests/fixtures/aggregate-v1/` corpus through the actual protocol
+component API. These are aggregate component consumers, separate from PCS geometry, admission
+and verifier-only fixture targets in PCS. Run them separately with:
+
+```sh
+cargo test -p b-spartan-tests --no-default-features --locked --test aggregate_fixtures
+cargo test -p b-spartan-tests --no-default-features --locked --test aggregate_negative
+```
+
+The full application `integration`/`e2e`/`negative`/`verifier_fixtures` quartet remains downstream
+SIP-F01/G3 work. Only component `integration` exists under that name today; the other three
+application targets and `spartan_fixturegen`/`spartan_fixturecheck` are absent. Generation requires
+the API-ready facade, approved profile, reviewed inputs and fixture destination. Existing component
+fixtures and `b1_fixturegen` do not supply those application deliverables. Standalone ring fixture
+installation and independent verifier-only ring acceptance also remain pending.
+
+The prover-gated opening controls use the full selected
 query schedule and include 511 native unit encodings, four independent direct-root vectors and
 54 three-mode positive cases at dimensions 0 through 17. They isolate both recursive terminal
 checks and cover typed callback failures, current limits and fresh/reused recovery. These
