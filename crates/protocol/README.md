@@ -427,6 +427,14 @@ It carries no witness, externally supplied opening point or approval token. Proo
 cannot override that caller authority. Errors preserve typed codec, context, resource,
 transcript and component causes.
 
+Aggregate byte verification checks the expected context, geometry and current memory/transcript
+limits against core's derived fresh allocation before constructing the transcript. It then debits
+the shared budget for seed initialization before decoding proof messages: 64 observation bytes,
+2048 work units and the conservative 224-byte allocation bound. Insufficient initialization
+budget fails the attempt without a usable transcript. These charges also apply to the private
+aggregate producer and typed controls. The component wire bytes, seed and challenge order are
+unchanged; callers must include initialization in their resource allowances.
+
 This is a component conformance API. It supplies no runtime admission or security bound;
 `VerifierPolicy::admit` and PCS profile admission remain closed. There is no exported
 aggregate proof, unverified decoder, encoding/proving entry point or full facade API.

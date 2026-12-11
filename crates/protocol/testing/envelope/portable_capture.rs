@@ -154,13 +154,13 @@ impl Portable {
     ) -> TestResult<Proven> {
         self.check_relation();
         let request = self.case.request(statement, self.bits.capacity())?;
-        let mut transcript = Transcript::fresh();
         let context = Prepared::new(
             &request,
-            &transcript.allocation_snapshot(),
+            &Transcript::fresh_allocation(),
             0,
             budget,
         )?;
+        let mut transcript = Transcript::fresh_budgeted(budget)?;
         let witness = WitnessBatch::new(
             statement,
             &self.bits,
@@ -232,8 +232,8 @@ fn verified_claim(
     proof: &SpartanProof,
     live: usize,
 ) -> TestResult<WitnessClaim> {
-    let mut verifier = Transcript::fresh();
     let mut budget = generation_budget();
+    let mut verifier = Transcript::fresh_budgeted(&mut budget)?;
     context.bind(root, live, &mut verifier, &mut budget)?;
     Ok(verify_reduction(
         proof,

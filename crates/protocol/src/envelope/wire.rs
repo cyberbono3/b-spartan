@@ -11,13 +11,13 @@ impl Envelope {
         request: &EnvelopeRequest<'_>,
         budget: &mut CodecBudget,
     ) -> Result<(Self, Transcript), EnvelopeError> {
-        let mut transcript = Transcript::fresh();
         let context = Prepared::new(
             request,
-            &transcript.allocation_snapshot(),
+            &Transcript::fresh_allocation(),
             input.len(),
             budget,
         )?;
+        let mut transcript = Transcript::fresh_budgeted(budget)?;
         let span = prefix_length(&context, budget)?;
         let (prefix, suffix) = input.split_at(span.min(input.len()));
         request.check_memory(size(

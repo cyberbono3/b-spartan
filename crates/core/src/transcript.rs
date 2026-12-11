@@ -12,6 +12,10 @@ use thiserror::Error;
 
 use crate::{BinaryField128, CodecBudget, CodecError, CodecResource};
 
+const INITIAL_SEED: &[u8] = b"binary-spartan/fiat-shamir/core-1-s3-v1";
+const INITIAL_OBSERVED_BYTES: usize =
+    16 * (1 + INITIAL_SEED.len().div_ceil(16));
+
 /// One exclusively owned, provisional Fiat–Shamir engine shared by borrowed drivers.
 pub struct Transcript {
     engine:
@@ -24,7 +28,7 @@ struct BufferAccounting {
     high_water_bytes: usize,
 }
 
-/// Immutable buffer accounting captured from an actual transcript without its engine.
+/// Immutable buffer accounting captured from a transcript or derived for its fresh seed.
 #[derive(Clone, Copy)]
 pub struct TranscriptAllocation {
     pending_bytes: Option<usize>,
@@ -185,7 +189,7 @@ pub enum TranscriptError {
     FrameLimit { length: usize, limit: usize },
     #[error("transcript frame capacity {capacity} exceeds limit {limit}")]
     FrameCapacity { capacity: usize, limit: usize },
-    #[error("transcript frame budget failed: {0}")]
+    #[error("transcript budget failed: {0}")]
     Budget(#[from] CodecError),
     #[error("could not reserve {bytes} transcript frame bytes")]
     Allocation {
@@ -197,6 +201,32 @@ pub enum TranscriptError {
 
 impl Transcript {
     #[must_use]
+    pub const fn fresh_allocation() -> TranscriptAllocation {
+        TranscriptAllocation {
+            pending_bytes: Some(INITIAL_OBSERVED_BYTES),
+            high_water_bytes: INITIAL_OBSERVED_BYTES,
+        }
+    }
+
+    #[expect(
+        clippy::missing_errors_doc,
+        reason = "Error contracts are in crates/core/README.md per the comment policy."
+    )]
+    pub fn fresh_budgeted(
+        budget: &mut CodecBudget,
+    ) -> Result<Self, TranscriptError> {
+        let allocation = Self::fresh_allocation().allocation_bound(0)?;
+        let work = usize::try_from(TranscriptWork::observe(
+            INITIAL_OBSERVED_BYTES as u128,
+        )?)
+        .map_err(|_| TranscriptError::WorkOverflow)?;
+        budget.charge(CodecResource::Bytes, INITIAL_OBSERVED_BYTES)?;
+        budget.charge(CodecResource::Work, work)?;
+        budget.charge(CodecResource::Allocation, allocation)?;
+        Ok(Self::fresh())
+    }
+
+    #[must_use]
     pub fn fresh() -> Self {
         let mut transcript = Self {
             engine: BinaryChallenger::from_hasher(Vec::new(), Keccak256Hash),
@@ -205,10 +235,7 @@ impl Transcript {
                 high_water_bytes: 0,
             },
         };
-        BinaryField128::observe_seed(
-            &mut transcript,
-            b"binary-spartan/fiat-shamir/core-1-s3-v1",
-        );
+        BinaryField128::observe_seed(&mut transcript, INITIAL_SEED);
         transcript
     }
 
@@ -546,10 +573,99 @@ mod allocation_tests {
     use p3_challenger::{CanObserve, CanSample};
     use p3_field::PrimeCharacteristicRing;
 
-    use super::{Transcript, TranscriptError};
-    use crate::BinaryField128;
+    use super::{Transcript, TranscriptAllocation, TranscriptError};
+    use crate::{
+        BinaryField128, CodecBudget, CodecError, CodecLimits, CodecResource,
+    };
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    #[test]
+    fn fresh_prediction_matches_the_observed_seed() -> TestResult {
+        const EXPECTED: TranscriptAllocation = Transcript::fresh_allocation();
+        let transcript = Transcript::fresh();
+        let actual = transcript.allocation_snapshot();
+        assert_eq!(EXPECTED.pending_bytes, Some(64));
+        assert_eq!(EXPECTED.high_water_bytes, 64);
+        assert_eq!(EXPECTED.pending_bytes, actual.pending_bytes);
+        assert_eq!(EXPECTED.high_water_bytes, actual.high_water_bytes);
+        for additional in [0, 1, 32, 8192] {
+            assert_eq!(
+                EXPECTED.allocation_bound(additional)?,
+                actual.allocation_bound(additional)?,
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn budgeted_seed_preserves_stream_and_spends_each_allowance() -> TestResult
+    {
+        for resource in [
+            CodecResource::Bytes,
+            CodecResource::Work,
+            CodecResource::Allocation,
+        ] {
+            let mut budget = CodecBudget::new(CodecLimits {
+                bytes: 64,
+                allocation: 224,
+                work: 2048,
+            });
+            let mut transcript = Transcript::fresh_budgeted(&mut budget)?;
+            let mut reference = Transcript::fresh();
+            assert_eq!(
+                CanSample::<BinaryField128>::sample_array::<4>(&mut transcript),
+                CanSample::<BinaryField128>::sample_array::<4>(&mut reference),
+            );
+            assert!(matches!(
+                budget.charge(resource, 1),
+                Err(CodecError::ResourceLimit {
+                    resource: actual,
+                    requested: 1,
+                    remaining: 0,
+                }) if actual == resource
+            ));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn insufficient_seed_budget_latches_and_fresh_retry_succeeds() -> TestResult
+    {
+        for (bytes, allocation, work, resource) in [
+            (63, 224, 2048, CodecResource::Bytes),
+            (64, 223, 2048, CodecResource::Allocation),
+            (64, 224, 2047, CodecResource::Work),
+        ] {
+            let mut budget = CodecBudget::new(CodecLimits {
+                bytes,
+                allocation,
+                work,
+            });
+            assert!(matches!(
+                Transcript::fresh_budgeted(&mut budget),
+                Err(TranscriptError::Budget(CodecError::ResourceLimit {
+                    resource: actual,
+                    ..
+                })) if actual == resource
+            ));
+            assert!(matches!(
+                Transcript::fresh_budgeted(&mut budget),
+                Err(TranscriptError::Budget(CodecError::Failed))
+            ));
+        }
+        let mut budget = CodecBudget::new(CodecLimits {
+            bytes: 64,
+            allocation: 224,
+            work: 2048,
+        });
+        let mut retry = Transcript::fresh_budgeted(&mut budget)?;
+        assert_eq!(
+            CanSample::<BinaryField128>::sample(&mut retry),
+            CanSample::<BinaryField128>::sample(&mut Transcript::fresh()),
+        );
+        Ok(())
+    }
 
     fn check_live_equivalence(transcript: &Transcript) -> TestResult {
         let allocation = transcript.allocation_snapshot();
