@@ -16,6 +16,7 @@ pub(super) struct EvaluationPoint<'a> {
 }
 
 #[cfg(feature = "prover")]
+#[derive(Default)]
 pub(super) struct MatrixProducts {
     pub a: Vec<F>,
     pub b: Vec<F>,
@@ -24,20 +25,35 @@ pub(super) struct MatrixProducts {
 
 #[cfg(feature = "prover")]
 impl MatrixProducts {
+    #[cfg(test)]
     pub fn new(
         statement: &Statement<'_>,
         witness: &WitnessBatch<'_>,
     ) -> Result<Self, SpartanError> {
+        let length = statement.shape().dimensions().row_elements;
+        Self {
+            a: fields(length)?,
+            b: fields(length)?,
+            c: fields(length)?,
+        }
+        .fill(statement, witness)
+    }
+
+    pub fn fill(
+        mut self,
+        statement: &Statement<'_>,
+        witness: &WitnessBatch<'_>,
+    ) -> Result<Self, SpartanError> {
         check_witness(statement, witness)?;
-        Ok(Self {
-            a: matrix_products(statement, witness, MatrixId::A)?,
-            b: matrix_products(statement, witness, MatrixId::B)?,
-            c: matrix_products(statement, witness, MatrixId::C)?,
-        })
+        matrix_products(statement, witness, MatrixId::A, &mut self.a)?;
+        matrix_products(statement, witness, MatrixId::B, &mut self.b)?;
+        matrix_products(statement, witness, MatrixId::C, &mut self.c)?;
+        Ok(self)
     }
 }
 
 #[cfg(feature = "prover")]
+#[derive(Default)]
 pub(super) struct InnerTables {
     pub k: Vec<F>,
     pub z: Vec<F>,
@@ -46,7 +62,25 @@ pub(super) struct InnerTables {
 
 #[cfg(feature = "prover")]
 impl InnerTables {
+    #[cfg(test)]
     pub fn new(
+        statement: &Statement<'_>,
+        witness: &WitnessBatch<'_>,
+        batch: &[F],
+        rows: &[F],
+        rho: F,
+    ) -> Result<Self, SpartanError> {
+        let dimensions = statement.shape().dimensions();
+        Self {
+            k: fields(dimensions.columns)?,
+            z: fields(dimensions.columns)?,
+            w: fields(dimensions.half_width)?,
+        }
+        .fill(statement, witness, batch, rows, rho)
+    }
+
+    pub fn fill(
+        mut self,
         statement: &Statement<'_>,
         witness: &WitnessBatch<'_>,
         batch: &[F],
@@ -55,20 +89,23 @@ impl InnerTables {
     ) -> Result<Self, SpartanError> {
         check_witness(statement, witness)?;
         let dimensions = statement.shape().dimensions();
+        table_count(self.k.len(), dimensions.columns)?;
+        table_count(self.z.len(), dimensions.columns)?;
+        table_count(self.w.len(), dimensions.half_width)?;
+        self.z.fill(F::ZERO);
+        self.w.fill(F::ZERO);
         let row_weights = equality_weights(rows, dimensions.rows)?;
         let batch_weights = equality_weights(batch, dimensions.batch_size)?;
-        let k = matrix_columns(statement, &row_weights, rho)?;
-        let mut z = fields(dimensions.columns)?;
-        let mut w = fields(dimensions.half_width)?;
+        matrix_columns(statement, &row_weights, rho, &mut self.k)?;
         contract_assignments(
             statement,
             witness,
             &batch_weights,
-            &mut z,
-            &mut w,
+            &mut self.z,
+            &mut self.w,
         )?;
-        z[dimensions.half_width..].copy_from_slice(&w);
-        Ok(Self { k, z, w })
+        self.z[dimensions.half_width..].copy_from_slice(&self.w);
+        Ok(self)
     }
 }
 
@@ -122,7 +159,7 @@ pub(super) fn table_count(
     Ok(())
 }
 
-#[cfg(feature = "prover")]
+#[cfg(all(test, feature = "prover"))]
 fn fields(length: usize) -> Result<Vec<F>, SpartanError> {
     let mut values = super::resources::buffer(length, Vec::new())?;
     values.resize(length, F::ZERO);
@@ -204,10 +241,12 @@ fn matrix_products(
     statement: &Statement<'_>,
     witness: &WitnessBatch<'_>,
     matrix: MatrixId,
-) -> Result<Vec<F>, SpartanError> {
+    values: &mut [F],
+) -> Result<(), SpartanError> {
     let dimensions = statement.shape().dimensions();
     let original = statement.shape().original();
-    let mut values = fields(dimensions.row_elements)?;
+    table_count(values.len(), dimensions.row_elements)?;
+    values.fill(F::ZERO);
     for instance in 0..original.batch_size {
         for row in 0..original.rows {
             let value = row_product(statement, witness, matrix, instance, row)?;
@@ -215,7 +254,7 @@ fn matrix_products(
                 F::from_bool(value != 0);
         }
     }
-    Ok(values)
+    Ok(())
 }
 
 #[cfg(feature = "prover")]
@@ -254,16 +293,18 @@ fn matrix_columns(
     statement: &Statement<'_>,
     rows: &[F],
     rho: F,
-) -> Result<Vec<F>, SpartanError> {
-    let mut values = fields(statement.shape().dimensions().columns)?;
+    values: &mut [F],
+) -> Result<(), SpartanError> {
+    table_count(values.len(), statement.shape().dimensions().columns)?;
+    values.fill(F::ZERO);
     for (matrix, coefficient) in [
         (MatrixId::A, F::ONE),
         (MatrixId::B, rho),
         (MatrixId::C, rho.square()),
     ] {
-        accumulate_columns(statement, rows, matrix, coefficient, &mut values)?;
+        accumulate_columns(statement, rows, matrix, coefficient, values)?;
     }
-    Ok(values)
+    Ok(())
 }
 
 #[cfg(feature = "prover")]

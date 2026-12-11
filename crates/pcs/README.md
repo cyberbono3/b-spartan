@@ -263,6 +263,13 @@ state. The caller owns aggregate accounting across independent workspaces, its t
 other application buffers. PCS limits describe the charged buffers of this component operation;
 they are not process RSS or allocator-metadata limits.
 
+`CommitmentScratch::storage_bytes()` reports checked bytes of the input backing allocation
+currently owned by that scratch. It allocates nothing and excludes the scratch handle, native
+state, encoding/tree and proof-owned storage. Obtain a fresh value after consuming/releasing
+state; a pre-commit snapshot cannot describe input that has moved elsewhere. The exclusive state
+lease prevents inspecting or reusing the scratch while that state remains live. The report is
+an accounting input, never profile admission or permission to inspect native buffers.
+
 `CommitmentError` distinguishes admission, current geometry, table-length/context mismatch,
 unsupported native layout, size overflow, resource-cap failure and local reservation failure.
 The native dependencies still make infallible allocations: local fallible reservation does not

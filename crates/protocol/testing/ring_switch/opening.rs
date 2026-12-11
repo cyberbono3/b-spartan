@@ -60,7 +60,7 @@ fn caller_memory() -> CallerMemory {
     }
 }
 
-fn limits(elements: usize) -> TestResult<RingLimits> {
+pub(super) fn limits(elements: usize) -> TestResult<RingLimits> {
     let work = usize::try_from(20_000_000_000_u64)?;
     Ok(RingLimits {
         layout: LayoutLimits {
@@ -1416,3 +1416,6 @@ mod qualification;
 
 #[path = "encoding_recovery.rs"]
 mod encoding_recovery;
+
+#[path = "scratch.rs"]
+mod scratch;

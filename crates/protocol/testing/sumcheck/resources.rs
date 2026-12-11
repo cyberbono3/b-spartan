@@ -145,6 +145,13 @@ fn exact_component_caps_succeed_and_one_below_rejects() -> TestResult {
         &limits().frontend,
         &mut budget(),
     )?;
+    #[cfg(feature = "prover")]
+    let proving = Operation::Prove {
+        witness_bytes: witness.packed().len(),
+        scratch: crate::sumcheck::scratch::scalar_fixture_plan(
+            statement.shape(),
+        ),
+    };
     let operations = [
         (
             Operation::Verify {
@@ -153,26 +160,11 @@ fn exact_component_caps_succeed_and_one_below_rejects() -> TestResult {
             Output::None,
         ),
         #[cfg(feature = "prover")]
-        (
-            Operation::Prove {
-                witness_bytes: witness.packed().len(),
-            },
-            Output::None,
-        ),
+        (proving, Output::None),
         #[cfg(feature = "prover")]
-        (
-            Operation::Prove {
-                witness_bytes: witness.packed().len(),
-            },
-            Output::Claim { point_capacity: 0 },
-        ),
+        (proving, Output::Claim { point_capacity: 0 }),
         #[cfg(feature = "prover")]
-        (
-            Operation::Prove {
-                witness_bytes: witness.packed().len(),
-            },
-            Output::Claim { point_capacity: 7 },
-        ),
+        (proving, Output::Claim { point_capacity: 7 }),
     ];
     let cases: [(SpartanQuantity, ComponentCeiling); 4] = [
         (SpartanQuantity::PeakBytes, |limits| {
@@ -309,6 +301,9 @@ fn current_frontend_live_cap_includes_the_borrowed_witness() -> TestResult {
     assert_eq!(witness.packed().len(), 1);
     let operation = Operation::Prove {
         witness_bytes: witness.packed().len(),
+        scratch: crate::sumcheck::scratch::scalar_fixture_plan(
+            statement.shape(),
+        ),
     };
     let actual = statement.circuit().storage_bytes()?
         + statement.public_bits().len()
@@ -445,7 +440,12 @@ fn live_claim_allocation_is_precharged_beyond_proof_only_costs() -> TestResult {
     let statement = statement(&circuit)?;
     let limits = limits();
     let request = request(&statement, &limits);
-    let proof_only = Operation::Prove { witness_bytes: 1 };
+    let proof_only = Operation::Prove {
+        witness_bytes: 1,
+        scratch: crate::sumcheck::scratch::scalar_fixture_plan(
+            statement.shape(),
+        ),
+    };
     let mut absent = allowances();
     absent.allocation = 0;
     let observed = transcript()?;
@@ -553,7 +553,12 @@ fn claim_costs_distinguish_full_growth_overlap_and_retained_reuse() -> TestResul
     let statement = statement(&circuit)?;
     let limits = limits();
     let request = request(&statement, &limits);
-    let operation = Operation::Prove { witness_bytes: 1 };
+    let operation = Operation::Prove {
+        witness_bytes: 1,
+        scratch: crate::sumcheck::scratch::scalar_fixture_plan(
+            statement.shape(),
+        ),
+    };
     let base = Costs::new(&request, operation)?;
     let fresh = Costs::new(&request, operation)?
         .with_output(Output::Claim { point_capacity: 0 }, &request)?;
@@ -603,7 +608,12 @@ fn frontend_and_caller_errors_precede_claim_capacity_and_preserve_allowances()
             let mut observed = transcript()?;
             let result = prepare(
                 &request,
-                Operation::Prove { witness_bytes: 1 },
+                Operation::Prove {
+                    witness_bytes: 1,
+                    scratch: crate::sumcheck::scratch::scalar_fixture_plan(
+                        statement.shape(),
+                    ),
+                },
                 Output::Claim { point_capacity: 15 },
                 &observed,
                 &mut shared,
@@ -686,6 +696,43 @@ fn frame_limits_reject_before_observation_and_allow_recovery() -> TestResult {
             &observed,
             &mut shared,
         )?;
+    }
+    Ok(())
+}
+
+#[cfg(feature = "prover")]
+#[test]
+fn reservation_work_overflow_preserves_transcript_and_shared_allowances()
+-> TestResult {
+    let circuit = circuit()?;
+    let statement = statement(&circuit)?;
+    let limits = limits();
+    let request = request(&statement, &limits);
+    let operation = Operation::Prove {
+        witness_bytes: 1,
+        scratch: ScratchPlan {
+            reservation_work: usize::MAX,
+            ..crate::sumcheck::scratch::scalar_fixture_plan(statement.shape())
+        },
+    };
+    for (resource, available) in [
+        (CodecResource::Bytes, allowances().bytes),
+        (CodecResource::Allocation, allowances().allocation),
+        (CodecResource::Work, allowances().work),
+    ] {
+        let mut observed = transcript()?;
+        let mut shared = budget();
+        assert!(matches!(
+            prepare(&request, operation, Output::None, &observed, &mut shared),
+            Err(SpartanError::Overflow)
+        ));
+        assert_eq!(
+            CanSample::<F>::sample(&mut observed),
+            CanSample::<F>::sample(&mut transcript()?)
+        );
+        shared.charge(resource, available)?;
+        assert!(matches!(shared.charge(resource, 1),
+            Err(CodecError::ResourceLimit { resource: actual, requested: 1, remaining: 0 }) if actual == resource));
     }
     Ok(())
 }

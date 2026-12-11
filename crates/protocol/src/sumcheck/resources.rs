@@ -2,6 +2,8 @@ use b_spartan_core::{
     CodecBudget, CodecResource, Transcript, TranscriptFrameSize, TranscriptWork,
 };
 
+#[cfg(feature = "prover")]
+use super::scratch::ScratchPlan;
 use super::transcript::Message;
 use super::{SpartanError, SpartanPart, SpartanQuantity, SpartanRequest};
 
@@ -10,6 +12,7 @@ pub(super) enum Operation {
     #[cfg(feature = "prover")]
     Prove {
         witness_bytes: usize,
+        scratch: ScratchPlan,
     },
     Verify {
         proof_bytes: usize,
@@ -101,7 +104,7 @@ pub(super) fn prepare(
 ) -> Result<(), SpartanError> {
     request.statement.binding_len(&request.limits.frontend)?;
     #[cfg(feature = "prover")]
-    if let Operation::Prove { witness_bytes } = operation {
+    if let Operation::Prove { witness_bytes, .. } = operation {
         let statement = request.statement;
         let actual = size(
             statement.circuit().storage_bytes()? as u128
@@ -164,7 +167,7 @@ pub(super) fn prepare(
                 * TranscriptWork::draw(engine as u128 + observed as u128 + 32)?,
     )?;
     limit(
-        work,
+        size(work as u128 + costs.reservation_work as u128)?,
         request.limits.max_work_units,
         SpartanQuantity::WorkUnits,
     )?;
@@ -181,12 +184,31 @@ struct Costs {
     retained: u128,
     allocation: u128,
     work: u128,
+    reservation_work: usize,
 }
 
 impl Costs {
     fn new(
         request: &SpartanRequest<'_>,
         operation: Operation,
+    ) -> Result<Self, SpartanError> {
+        match operation {
+            #[cfg(feature = "prover")]
+            Operation::Prove {
+                witness_bytes,
+                scratch,
+            } => Self::prover(request, witness_bytes, scratch),
+            Operation::Verify { proof_bytes } => {
+                Self::verifier(request, proof_bytes)
+            }
+        }
+    }
+
+    #[cfg(feature = "prover")]
+    fn prover(
+        request: &SpartanRequest<'_>,
+        witness_bytes: usize,
+        scratch: ScratchPlan,
     ) -> Result<Self, SpartanError> {
         let statement = request.statement;
         let dimensions = statement.shape().dimensions();
@@ -197,39 +219,62 @@ impl Costs {
         let rounds =
             u128::from(dimensions.outer_rounds) + u128::from(dimensions.d_y);
         let common = 4096 * (rounds + 1);
-        let retained = 256 + 128 * (rounds + 1);
-        let (fields, input, work) = match operation {
-            #[cfg(feature = "prover")]
-            Operation::Prove { witness_bytes } => (
-                8 * (batch * rows + batch * columns + rows + columns + batch),
-                witness_bytes as u128,
-                batch * nonzeros
-                    + batch * rows
-                    + batch * columns
-                    + nonzeros
-                    + rows
-                    + columns
-                    + batch,
-            ),
-            Operation::Verify { proof_bytes } => (
-                8 * (rows + columns + batch),
-                proof_bytes as u128,
-                nonzeros
-                    + rows
-                    + columns
-                    + batch
-                    + statement.public_bits().len() as u128,
-            ),
-        };
-        let live = input + common + 32 * fields;
+        let equality = batch * rows + 2 * (rows + batch + columns);
+        let work = batch * nonzeros
+            + batch * rows
+            + batch * columns
+            + nonzeros
+            + rows
+            + columns
+            + batch;
+        let live = witness_bytes as u128
+            + common
+            + 128 * equality
+            + scratch.peak_bytes as u128;
+        let allocation = 4 * common + 256 * equality;
+        size(live)?;
+        size(allocation)?;
+        Ok(Self {
+            live,
+            retained: witness_bytes as u128
+                + 256
+                + 128 * (rounds + 1)
+                + scratch.retained_bytes as u128,
+            allocation,
+            work: 512 * (work + rounds + 1) + 64 * common,
+            reservation_work: scratch.reservation_work,
+        })
+    }
+
+    fn verifier(
+        request: &SpartanRequest<'_>,
+        proof_bytes: usize,
+    ) -> Result<Self, SpartanError> {
+        let statement = request.statement;
+        let dimensions = statement.shape().dimensions();
+        let batch = dimensions.batch_size as u128;
+        let rows = dimensions.rows as u128;
+        let columns = dimensions.columns as u128;
+        let nonzeros = statement.circuit().nonzeros() as u128;
+        let rounds =
+            u128::from(dimensions.outer_rounds) + u128::from(dimensions.d_y);
+        let common = 4096 * (rounds + 1);
+        let fields = 8 * (rows + columns + batch);
+        let work = nonzeros
+            + rows
+            + columns
+            + batch
+            + statement.public_bits().len() as u128;
+        let live = proof_bytes as u128 + common + 32 * fields;
         let allocation = 4 * common + 64 * fields;
         size(live)?;
         size(allocation)?;
         Ok(Self {
             live,
-            retained: input + retained,
+            retained: proof_bytes as u128 + 256 + 128 * (rounds + 1),
             allocation,
             work: 512 * (work + rounds + 1) + 64 * common,
+            reservation_work: 0,
         })
     }
 

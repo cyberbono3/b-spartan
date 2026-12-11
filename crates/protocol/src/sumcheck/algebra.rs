@@ -31,6 +31,14 @@ impl OuterState {
         })
     }
 
+    pub fn into_products(self) -> MatrixProducts {
+        MatrixProducts {
+            a: self.a.into_evals(),
+            b: self.b.into_evals(),
+            c: self.c.into_evals(),
+        }
+    }
+
     pub fn initial_sum(&self) -> F {
         self.equality
             .iter()
@@ -97,6 +105,14 @@ impl InnerState {
             z: Poly::new(tables.z),
             witness: tables.w,
         })
+    }
+
+    pub fn into_tables(self) -> InnerTables {
+        InnerTables {
+            k: self.k.into_evals(),
+            z: self.z.into_evals(),
+            w: self.witness,
+        }
     }
 
     pub fn initial_sum(&self) -> F {

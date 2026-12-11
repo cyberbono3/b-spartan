@@ -11,5 +11,7 @@ pub use circuit::{
 pub use error::{FrontendError, FrontendQuantity};
 pub use evaluation::MatrixPoint;
 pub use resources::FrontendLimits;
+#[cfg(feature = "prover")]
+pub(crate) use statement::PackingMemory;
 pub use statement::{BatchIdentity, Statement, StatementInput, WitnessBatch};
 pub use wire::CircuitDigest;

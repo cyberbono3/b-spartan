@@ -150,7 +150,7 @@ impl RingRequest<'_> {
 }
 
 impl RingLimits {
-    pub(super) fn check_pcs_limits(&self) -> Result<(), RingError> {
+    pub(crate) fn check_pcs_limits(&self) -> Result<(), RingError> {
         check_limit(
             self.pcs.commitment.max_peak_bytes,
             self.max_peak_bytes,

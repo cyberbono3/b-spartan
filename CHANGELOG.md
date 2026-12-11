@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added prover-gated protocol workspace preparation with canonical context checks, retained
+  capacity accounting, reusable witness/sumcheck/tower storage and opaque PCS scratch reporting.
+  Split reusable reservations from transient prover allowances and charged tower reservation
+  work explicitly; callers may need larger current or cumulative limits. Aggregate public
+  proving and runtime profile admission remained pending.
+
 - [BREAKING] Added a borrowed core `CapacityRequest` that shares reservation planning with
   witness packing. Added `CodecError::CapacityLimit` for native target-count limits;
   downstream exhaustive error matches must handle the new variant. Existing wire-count
