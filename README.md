@@ -32,6 +32,10 @@ verification. Application admission still rejects the unapproved profile. The BL
 Keccak modules in `b-spartan-hashes` provide circuits, witness generation, and Boolean relation
 checks; full application proving remains TODO.
 
+The [PCS acceptance status](crates/pcs/README.md#b1-acceptance-status) records completed local
+implementation reviews and validation. The two large n25/n28 runs are deferred to
+[issue #69](https://github.com/cyberbono3/b-spartan/issues/69); full SIP-B1 acceptance remains open.
+
 ## Repository layout
 
 | Path | Package | Responsibility |

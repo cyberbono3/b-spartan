@@ -90,6 +90,14 @@ B1, B2 and B3 are resolved in the decision register through plan adoption. Their
 acceptance requirements remain pending and continue to gate runtime/profile approval and full
 implementation. Preserve both facts; plan adoption does not supply implementation evidence.
 
+The [current B1 component status](crates/pcs/README.md#b1-acceptance-status) records reviewed
+implementation and finite evidence at `2042b6f6d6bfa5ee3a1f4b3b44b459e789d9fd80`.
+The user deferred n25/n28 execution to [issue #69](https://github.com/cyberbono3/b-spartan/issues/69)
+and authorized the remaining evidence assessment, progress documentation and readback.
+The implementation assessment is complete with those two deferred tests. Record those actions
+separately from all-PASS technical closure. The deferred tests remain
+unexecuted; full B1 acceptance, B2/B3 and runtime/profile approval remain open.
+
 - **B1 — PCS correctness and retained state:** review the complete arbitrary-point recurrence,
   native encoder/tensor correspondence, generalized equality pairs, initial claim coefficient,
   powers-of-alpha row batching and beta gluing. Establish binding to the original root for
@@ -111,10 +119,11 @@ grinding are excluded. Skipping, chaining, advanced equality/byte-table optimiza
 and explicit hardware tuning remain deferred. These instructions do not approve a runtime profile.
 
 The user selected local PCS ownership on 2026-11-21. Native PCS stage S2 accepts real
-commitment/state behavior and reviewed future opening/transcript contracts; S3 must implement
-and test every transferred consuming-opening, callback, resource and recovery obligation.
-Contract review is not runtime evidence. Preserve the historical external work and its exact
-acceptance limits; neither ownership reconciliation nor S2 acceptance closes B1.
+commitment/state behavior and reviewed future opening/transcript contracts. The S3 transferred
+consuming-opening, callback, resource and recovery obligations now have accepted finite
+component evidence at the recorded B1 revision. Preserve those obligations for later changes,
+the historical external work and its exact acceptance limits. Contract review alone is not
+runtime evidence; neither ownership reconciliation nor S2 acceptance closes B1.
 
 ## Planned architecture and dependency reuse
 

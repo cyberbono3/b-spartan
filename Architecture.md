@@ -1,6 +1,7 @@
 # Binary Spartan architecture
 
-Status: **proposed architecture; full implementation blocked by B1–B3**.
+Status: **implemented research components with a planned application architecture;
+full technical acceptance and runtime/profile approval remain pending**.
 Derived from [Spec.md](.codex/Spec.md), with the O2 selection synchronized on 2026-11-17.
 The specification governs
 mathematical definitions, dependency evidence and acceptance criteria; this document
@@ -28,6 +29,12 @@ evaluations and candidate circuit bytes/identity, plus PR2 caller-policy preflig
 event diagnostics. Testing runs PCS component controls, independent frontend Boolean/dense/MLE
 checks and caller-policy controls. The composed proof, CLI and remaining APIs below
 are target designs. B1–B3 technical acceptance remains pending.
+
+The [B1 component status](crates/pcs/README.md#b1-acceptance-status) records the reviewed local
+PCS implementation, finite contracts, transferred lifecycle obligations and completed local
+validation. The user deferred the n25/n28 boundary runs to
+[issue #69](https://github.com/cyberbono3/b-spartan/issues/69). Evidence assessment and progress
+documentation retain that gap; full B1 acceptance still awaits those results and final review.
 
 The `b-spartan-hashes` application member owns separate BLAKE3 and SHA-256 raw compression
 modules and a Keccak-f triple-permutation module. Each retains its circuit, witness state, input
@@ -516,13 +523,13 @@ establish these obligations. Direct reveal needs its own branch accounting.
 
 | Gate | Affected owners | Evidence required before implementation readiness |
 | --- | --- | --- |
-| B1: complete native construction | PCS and native dependency reviewers | Reviewed arbitrary-point recurrence, tensor/generator ordering, direct/scalar and O2 small two-commitment branches against one immutable first-party/dependency identity. |
+| B1: complete native construction | PCS and native dependency reviewers | Local recurrence, encoder, direct/scalar, recursive and lifecycle evidence is reviewed at the recorded identity. Deferred n25/n28 results and their final acceptance remain outstanding; see the PCS status above. |
 | B2: security/profile approval | PCS parameters and facade policy | Approved per-size schedule, theorem applicability, complete algebraic/binding composition, claimed property/model and hash/FS budgets. |
 | B3: transcript and bytes | Core, PCS and protocol | Frozen call mapping, messages, encodings, query sampling and bounds; validated native byte layout; hand-derived cross-layer transcript/commitment vectors. |
 
 These gates preserve [Spec §10.2](.codex/Spec.md#102-blocking-decisions). Documentation may
-describe the target contracts while they remain open; it cannot present a working backend
-or supported security profile. [Spec §7](.codex/Spec.md#7-parameters-security-model-and-soundness-ledger)
+describe implemented components and target contracts at their actual evidence scope; it cannot
+approve an application or security profile. [Spec §7](.codex/Spec.md#7-parameters-security-model-and-soundness-ledger)
 remains the source for conditional calculations. The retained-state API is an additional
 required integration/performance deliverable; buffer reuse alone cannot resolve B1.
 
@@ -672,8 +679,9 @@ S3 implements the consuming driver and closes every transferred callback, resour
 and recovery runtime obligation. S4 qualifies the same implementation rather than adding a
 second driver. These component exits do not approve an application profile or close B1 alone.
 
-Existing research evidence consists of source inspection, adjacent primitive compilation,
-bounded native dependency tests and utility probes. S1–S4 add the component workspace, core
-contracts and owner-local tests; `scripts/README.md` documents reproducible local checks.
-These do not establish a Binary Spartan proof, arbitrary-point extension, complete cross-layer
-transcript or performance result. Those remain explicit acceptance gates for future work.
+Historical research evidence consists of source inspection, adjacent primitive compilation,
+bounded native dependency tests and utility probes. Later component work adds the local
+arbitrary-point driver, independent controls, finite cross-layer correspondence and scoped
+resource observations; the PCS status above records their reviewed identity and limits.
+`scripts/README.md` documents reproducible local checks. These results do not approve a full
+application profile, complete B2/B3, or replace the deferred large-boundary runs.
