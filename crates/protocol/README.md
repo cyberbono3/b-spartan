@@ -23,9 +23,47 @@ It performs fresh preflight with current memory on every call and returns a diag
 These echoes define no whole-proof wire format and freeze no B3 transcript grammar.
 
 `VerifierPolicy::admit` performs preflight and echo validation, then requires PCS admission.
-The recognized draft PCS profile currently rejects every application call. A separate final
-application rejection remains even if PCS admission later changes: positive application
-mapping requires matching B1–B3 technical acceptance and a separately reviewed implementation.
+For a valid diagnostic context, the recognized draft profile currently returns
+`PolicyError::Admission(AdmissionError::UnapprovedProfile { .. })`. The later
+`PolicyError::UnapprovedApplication` guard remains in source but is unreachable while PCS
+rejects. Public rejection controls establish the first guard; they do not execute the second.
+Both guards remain: positive application mapping requires matching B1–B3 technical acceptance
+and a separately reviewed implementation.
+
+### Intentional admission disposition
+
+**ENGINEERING CHOICE (SIP-I01):** successful policy construction, preflight and context validation
+are diagnostic results. They do not authorize proving or verification. Recognized models and
+nonzero requested minima remain representable without a certified bound, including minima
+above 128 bits. An echo must match the caller's exact request: a weaker minimum returns
+`SecurityDowngrade`, a changed model returns `SecurityModel`, and a stronger minimum returns
+`Context { field: SecurityMinimum }`.
+
+The caller also owns the circuit, original/padded shape, layout/basis, ordered public inputs,
+batch identity, current limits and reported live/retained capacity. Echo fields cannot replace
+those expectations. `ContextEcho` contains no resource-policy override. Fresh preflight checks
+current limits on each call; the cumulative budget remains failed after exhaustion. These
+diagnostics neither reserve future native resources nor establish whole-application memory bounds.
+
+The existing [public policy controls](../testing/tests/pr2_policy.rs) cover diagnostic success,
+ordinary admission rejection, exact security echoes, statement substitution, unknown/missing
+configuration, current resource caps and cumulative-budget failure/recovery. They call the actual
+protocol dependency through testing's prover-required `integration` target:
+
+```sh
+cargo test -p b-spartan-tests --no-default-features --features prover --locked \
+    --test integration pr2_policy::
+```
+
+There is no standalone `pr2_policy` Cargo target; testing without its own `prover` feature does
+not run these controls. The policy itself requires no proving feature. PCS has separate
+[ordinary admission controls](../pcs/README.md#admission-boundary), including verifier-only
+codec and verification rejection. Successful checked component verification remains component
+conformance and cannot replace evidence at an ordinary admission boundary.
+
+SIP-I01 preserves and documents this boundary. Enabling an explicitly approved application
+mapping remains SIP-F01 work after its prerequisites; this disposition supplies no runtime
+approval, successful application proving, B1/B2/B3 closure or security certificate.
 
 ### Conditional accounting
 
