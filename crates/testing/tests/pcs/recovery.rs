@@ -12,6 +12,10 @@ use crate::opening::tests::{
 };
 use crate::transcript::{PcsTranscriptError, TranscriptCall, TranscriptProbe};
 
+mod capture {
+    include!("recovery/capture.rs");
+}
+
 struct Control {
     table: Vec<BinaryField128>,
     point: Vec<BinaryField128>,
@@ -74,6 +78,8 @@ impl Control {
         probe: TranscriptProbe,
         resource: Option<CodecResource>,
     ) -> TestResult<Attempt> {
+        let initial_script_len = probe.script.len();
+        let initial_scratch_capacity = scratch.input.capacity();
         let initial = opening_limits();
         let state = scratch.commit_component(
             request(&self.table, &self.geometry, &initial.commitment),
@@ -106,13 +112,29 @@ impl Control {
         let continuation = result
             .is_ok()
             .then(|| p3_challenger::CanSample::sample(&mut engine));
-        Ok(Attempt {
+        let attempt = Attempt {
             root,
             result,
             probe,
             spent,
             continuation,
-        })
+        };
+        capture::record(&capture::Observation {
+            control: self,
+            limits,
+            attempt: &attempt,
+            allocation: engine.allocation_snapshot(),
+            initial_script_len,
+            initial_scratch_capacity,
+            final_scratch_capacity: scratch.input.capacity(),
+            resource,
+            budget_limits: b_spartan_core::CodecLimits {
+                bytes: limits.cumulative.bytes,
+                allocation: limits.cumulative.allocation,
+                work: limits.cumulative.work,
+            },
+        })?;
+        Ok(attempt)
     }
 
     fn verify(&self, proof: &OpeningProof, root: CommitmentRoot) -> TestResult {
@@ -554,6 +576,7 @@ fn post_driver_work_failure_drops_unreleased_capacity_and_recovers()
         let proof = accepted.result?;
         first.verify(&proof, accepted.root)?;
         let spent = accepted.spent.ok_or("missing work measurement")?;
+        let failed_initial_capacity = scratch.input.capacity();
         let state = scratch.commit_component(
             request(&first.table, &first.geometry, &limits.commitment),
             &mut crate::opening::tests::budget(),
@@ -572,38 +595,68 @@ fn post_driver_work_failure_drops_unreleased_capacity_and_recovers()
             limits: &limits,
         };
         let mut engine = Transcript::fresh();
+        let work_limit = spent.checked_sub(1).ok_or("missing charged work")?;
         let mut budget = CodecBudget::new(b_spartan_core::CodecLimits {
             bytes: usize::MAX,
             allocation: usize::MAX,
-            work: spent.checked_sub(1).ok_or("missing charged work")?,
+            work: work_limit,
         });
         let final_work = crate::opening::resource::shape_work(&first.geometry);
-        {
-            let mut transcript =
-                PcsTranscript::new(&mut engine, &mut budget, &limits.transcript)?;
+        let (result, probe) = {
+            let mut transcript = PcsTranscript::new(
+                &mut engine,
+                &mut budget,
+                &limits.transcript,
+            )?;
+            let result = state.open_inner(&request, &mut transcript);
             assert!(matches!(
-                state.open_inner(&request, &mut transcript),
+                &result,
                 Err(OpeningError::Transcript(PcsTranscriptError::Budget(
                     CodecError::ResourceLimit {
                         resource: CodecResource::Work,
                         requested,
                         remaining,
                     }
-                ))) if requested == final_work && remaining == final_work - 1
+                ))) if *requested == final_work && *remaining == final_work - 1
             ));
             assert_eq!(transcript.probe.calls, accepted.probe.calls);
             assert_eq!(transcript.probe.samples, accepted.probe.samples);
-        }
+            (result, transcript.probe)
+        };
         assert!(scratch.input.is_empty());
         assert_eq!(input_capacity(&scratch), 0);
         assert!(matches!(
             budget.charge(CodecResource::Work, 0),
             Err(CodecError::Failed)
         ));
+        let continuation = p3_challenger::CanSample::sample(&mut engine);
         assert_eq!(
-            p3_challenger::CanSample::<BinaryField128>::sample(&mut engine),
-            accepted.continuation.ok_or("missing control continuation")?,
+            continuation,
+            accepted
+                .continuation
+                .ok_or("missing control continuation")?,
         );
+        capture::record(&capture::Observation {
+            control: &first,
+            limits: &limits,
+            attempt: &Attempt {
+                root: request.root,
+                result,
+                probe,
+                spent: None,
+                continuation: Some(continuation),
+            },
+            allocation: engine.allocation_snapshot(),
+            initial_script_len: 0,
+            initial_scratch_capacity: failed_initial_capacity,
+            final_scratch_capacity: scratch.input.capacity(),
+            resource: Some(CodecResource::Work),
+            budget_limits: b_spartan_core::CodecLimits {
+                bytes: usize::MAX,
+                allocation: usize::MAX,
+                work: work_limit,
+            },
+        })?;
         changed.check_reuse(&mut scratch, &limits)?;
         first.verify(&proof, accepted.root)?;
     }
@@ -702,7 +755,9 @@ fn opening_tree_work_exhaustion_consumes_state_before_callbacks_and_recovers()
     ));
     assert_eq!(
         p3_challenger::CanSample::<BinaryField128>::sample(&mut engine),
-        p3_challenger::CanSample::<BinaryField128>::sample(&mut Transcript::fresh()),
+        p3_challenger::CanSample::<BinaryField128>::sample(
+            &mut Transcript::fresh()
+        ),
     );
     changed.check_reuse(&mut scratch, &limits)?;
     Ok(())

@@ -90,6 +90,11 @@ B1, B2 and B3 are resolved in the decision register through plan adoption. Their
 acceptance requirements remain pending and continue to gate runtime/profile approval and full
 implementation. Preserve both facts; plan adoption does not supply implementation evidence.
 
+Use the [current B1 component status](crates/pcs/README.md#b1-acceptance-status) for reviewed
+revisions, evidence scope and outstanding work. Record implementation assessment separately
+from full technical acceptance. Deferred tests remain outstanding until their results are
+accepted; progress documentation does not supply execution evidence or runtime/profile approval.
+
 - **B1 — PCS correctness and retained state:** review the complete arbitrary-point recurrence,
   native encoder/tensor correspondence, generalized equality pairs, initial claim coefficient,
   powers-of-alpha row batching and beta gluing. Establish binding to the original root for
@@ -111,10 +116,11 @@ grinding are excluded. Skipping, chaining, advanced equality/byte-table optimiza
 and explicit hardware tuning remain deferred. These instructions do not approve a runtime profile.
 
 The user selected local PCS ownership on 2026-11-21. Native PCS stage S2 accepts real
-commitment/state behavior and reviewed future opening/transcript contracts; S3 must implement
-and test every transferred consuming-opening, callback, resource and recovery obligation.
-Contract review is not runtime evidence. Preserve the historical external work and its exact
-acceptance limits; neither ownership reconciliation nor S2 acceptance closes B1.
+commitment/state behavior and reviewed future opening/transcript contracts. The S3 transferred
+consuming-opening, callback, resource and recovery obligations now have accepted finite
+component evidence at the recorded B1 revision. Preserve those obligations for later changes,
+the historical external work and its exact acceptance limits. Contract review alone is not
+runtime evidence; neither ownership reconciliation nor S2 acceptance closes B1.
 
 ## Planned architecture and dependency reuse
 

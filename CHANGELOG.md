@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Reconciled B1 component readiness guidance with the reviewed local PCS implementation
+  and validation, and tracked the user-deferred n25/n28 executions in
+  [#69](https://github.com/cyberbono3/b-spartan/issues/69). Full technical acceptance and
+  runtime admission remained open. [#68](https://github.com/cyberbono3/b-spartan/pull/68)
+
+- Added bounded, opt-in private PCS and aggregate proof captures for passive-observer
+  comparisons, lifecycle recovery evidence, and a separate accepted-fixture measurement test.
+  Restored local B1 research navigation with an explicitly qualified replacement index for
+  the unavailable historical appendix. Technical acceptance and runtime admission remain pending.
+
 - [BREAKING] Consolidated the BLAKE3, SHA-256 and Keccak application packages into
   `b-spartan-hashes` with separate algorithm modules and private shared infrastructure.
   Replace imports from `b_spartan_blake3`, `b_spartan_sha256` and `b_spartan_keccak` with

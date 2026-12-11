@@ -89,6 +89,20 @@ budget failure, matching diagnostic continuation and changed-input recovery whil
 proof remains valid. Diagnostic sampling does not resume the failed attempt. These controls
 establish cleanup behavior, not allocation counts or runtime-profile acceptance.
 
+For matched ordinary/passive lifecycle observations, set `B_SPARTAN_PCS_LIFECYCLE_DIR` to an
+existing empty absolute directory and run one exact recovery test with `--test-threads=1`.
+The owner-private helper writes at most 64 numbered attempt directories after the existing
+opening and continuation operations. Each records the table digest, point/root, geometry,
+current limits, actual scratch capacities, configured fault/script, callback/sample checkpoints
+and continuation. Successful attempts include canonical proof bytes capped at 1 MiB; errors
+use a bounded 8 KiB diagnostic representation while the tests retain their typed assertions.
+Callback/sample/script sequences are capped at 20,000 entries. A final `COMPLETE` marker is
+written only after every file succeeds; partial attempts cannot be accepted as captures.
+The manual post-driver failure also captures its already-required diagnostic continuation.
+Use a new output directory for each run. Attribute helper encoding, hashing, file I/O and
+retained diagnostic probes separately from PCS operation/allocation measurements. These
+optional artifacts add no application error API, runtime admission or memory-reuse guarantee.
+
 Nine private checks load the installed full-field opening fixtures at dimensions 9, 16 and 17.
 Each accepts the canonical decoded proof before separately testing query association, the final
 row relation and the residual identity. They reuse the canonical owner implementation and its
@@ -236,3 +250,21 @@ empty default features; `opening` explicitly requires `prover`. Verification rea
 bounded assets and never regenerates them. Generator inputs and witnesses stay separate from
 the verifier corpus. Component access preserves current resource and protocol checks while
 ordinary application profile admission remains closed.
+
+Private capture controls support ordinary-versus-passive observer comparisons. Set
+`B_SPARTAN_PCS_CAPTURE_DIR` to a new absolute directory when selecting exactly
+`opening::tests::continuation::s4_unscripted_verifier_retains_core_n9` or its `n17` counterpart
+in the prover-enabled `integration` target. The control writes `context.bin`, canonical V1
+`proof.bin`, observed `samples.bin` and four diagnostic fields in `continuation.bin` only
+after its existing reference checks pass. Context identifies the fresh core prefix, dimension,
+SHA-256 of the deterministic FullField tower input, original root, MSB point and value.
+Field files use 16-byte little-endian tower values. Proof output is capped at 1 MiB.
+
+For the protocol library's separately admitted ignored test
+`envelope::tests::portable_capture::raw_n18_aggregate_matches_independent_mles_and_replays`,
+`B_SPARTAN_AG18_IDENTITY_DIR` selects a new directory containing the canonical envelope,
+bounded `identity.tsv` and a final `COMPLETE` marker. Its metadata binds actual circuit,
+public-input, witness and batch identities, genuine claims and the same four existing
+continuation checks. Both capture paths preserve create-new semantics and add no production
+interface. Run identical inputs and binary under bounded ordinary and passive executions,
+then compare every artifact; equal bytes alone do not establish allocation noninterference.

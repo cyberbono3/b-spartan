@@ -7,6 +7,30 @@ approval. The prover feature supplies native commitment/state and consuming arbi
 opening components. Direct and recursive component verification is available without proving.
 Runtime profile approval remains pending.
 
+## B1 acceptance status
+
+The local PCS implementation and finite component contracts were reviewed at
+[`2042b6f6`](https://github.com/cyberbono3/b-spartan/commit/2042b6f6d6bfa5ee3a1f4b3b44b459e789d9fd80),
+recorded in [PR #68](https://github.com/cyberbono3/b-spartan/pull/68). Accepted evidence covers
+the conditional local recurrence and encoder correspondence, direct/scalar binding, both
+recursive terminal obligations, consuming state, callbacks, current limits and recovery.
+Finite transcript/byte correspondence and requested-buffer/structural-work reviews retain
+their component scope; they do not approve B2/B3 or a runtime profile.
+
+Local validation completed 36 ordinary lanes, three separately qualified serial coverage
+lanes and seven capture selections. All 31 changed functions meet the CRAP limit of 15;
+nine comparable legacy measurements do not regress. Broader unchanged PCS coverage reports
+retain separate gaps and scope-specific failures. Detailed receipts remain local under the
+repository publication policy; source-equivalent private controls and actual-dependency
+verification remain distinct.
+
+The user deferred `slow_pcs_n25` and `slow_pcs_n28` to
+[issue #69](https://github.com/cyberbono3/b-spartan/issues/69). These cases remain unexecuted.
+The implementation assessment is complete with those two deferred tests explicitly recorded.
+The evidence package, status reconciliation and documentation readback preserve that distinction.
+Full SIP-B1 acceptance still requires their qualified results and the subsequent ordered
+acceptance review. Application admission remains closed.
+
 Parse the expected identifier with `PcsProfile::try_from`, then call `check_admission` before
 geometry-dependent work or allocation in an application path. Unknown identifiers return
 `AdmissionError::UnknownProfile`; the draft `ligerito-native-gf128-extension-v2` returns
@@ -508,6 +532,12 @@ cargo test -p b-spartan-pcs --release --no-default-features --locked \
 
 Run this lane under the reviewed parser-stress resource limits and record actual case counts.
 Its results do not replace independent aggregate verification or the large native proof lanes.
+
+Allocation observation can select `accepted_contexts_without_prefix_sweep` in the
+`verifier_fixtures` target. It executes all 18 accepted contexts, including canonical
+roundtrips and typed verification, without the separate prefix sweep's allocation history.
+The original fixture test continues to check every mandatory prefix. Attribute fixture loading,
+decoding, roundtrip output and typed verification separately when measuring this target.
 
 These are component codec and verifier controls. Full S5 acceptance still requires its complete
 validation matrix, coverage/CRAP measurements, final reviews and cross-owner evidence handoffs.
