@@ -30,11 +30,8 @@ event diagnostics. Testing runs PCS component controls, independent frontend Boo
 checks and caller-policy controls. The composed proof, CLI and remaining APIs below
 are target designs. B1–B3 technical acceptance remains pending.
 
-The [B1 component status](crates/pcs/README.md#b1-acceptance-status) records the reviewed local
-PCS implementation, finite contracts, transferred lifecycle obligations and completed local
-validation. The user deferred the n25/n28 boundary runs to
-[issue #69](https://github.com/cyberbono3/b-spartan/issues/69). Evidence assessment and progress
-documentation retain that gap; full B1 acceptance still awaits those results and final review.
+See the [B1 component status](crates/pcs/README.md#b1-acceptance-status) for reviewed revisions,
+accepted evidence and remaining acceptance work.
 
 The `b-spartan-hashes` application member owns separate BLAKE3 and SHA-256 raw compression
 modules and a Keccak-f triple-permutation module. Each retains its circuit, witness state, input
@@ -523,7 +520,7 @@ establish these obligations. Direct reveal needs its own branch accounting.
 
 | Gate | Affected owners | Evidence required before implementation readiness |
 | --- | --- | --- |
-| B1: complete native construction | PCS and native dependency reviewers | Local recurrence, encoder, direct/scalar, recursive and lifecycle evidence is reviewed at the recorded identity. Deferred n25/n28 results and their final acceptance remain outstanding; see the PCS status above. |
+| B1: complete native construction | PCS and native dependency reviewers | Reviewed local recurrence, encoder, direct/scalar, recursive and lifecycle evidence at an immutable revision, qualified boundary results and final acceptance. See the [current B1 status](crates/pcs/README.md#b1-acceptance-status). |
 | B2: security/profile approval | PCS parameters and facade policy | Approved per-size schedule, theorem applicability, complete algebraic/binding composition, claimed property/model and hash/FS budgets. |
 | B3: transcript and bytes | Core, PCS and protocol | Frozen call mapping, messages, encodings, query sampling and bounds; validated native byte layout; hand-derived cross-layer transcript/commitment vectors. |
 
