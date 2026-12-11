@@ -7,6 +7,43 @@ approval. The prover feature supplies native commitment/state and consuming arbi
 opening components. Direct and recursive component verification is available without proving.
 Runtime profile approval remains pending.
 
+## Admission boundary
+
+**ENGINEERING CHOICE (SIP-I01):** ordinary application admission intentionally remains closed.
+Parse the expected identifier with `PcsProfile::try_from`, then call `check_admission` before
+geometry-dependent work or allocation in an application path. Unknown identifiers return
+`AdmissionError::UnknownProfile`; the recognized draft `ligerito-native-gf128-extension-v2`
+returns `UnapprovedProfile`. The guard depends only on the profile, so all selected O2 branches
+remain unapproved. Neither larger resource limits nor the `prover` feature changes that result.
+
+Keep these interface scopes distinct:
+
+- `CandidateGeometry::new` checks dimensions, schedules and modeled resources. Success supplies
+  diagnostics, not permission to commit, open or verify through ordinary application methods.
+- Ordinary `CommitmentScratch::commit`, consuming `CommitmentState::open`, and
+  `OpeningProof::{verify,decode_from,encoded_len,encode_into}` check profile admission before
+  their dependent native, proof or codec work. Errors preserve the admission cause. Rejected
+  consuming opening still drops its owned state; rejection is not a promise of no side effects.
+- The checked public [`component` interface](src/component.rs) supports scoped conformance with
+  the caller's expected root, claim, geometry and limits. Successful component operations do
+  not admit the profile or make the ordinary methods accept a component-produced proof.
+- Relocated owner controls compile canonical PCS sources privately in testing. Their results
+  are source-equivalent component evidence; calls to the actual dependency are identified
+  separately. No production approval token or new test escape is needed for this distinction.
+
+Existing [public parameter controls](tests/params_public.rs) cover unknown identifiers,
+candidate branches and closed admission in the `params` target. The `contracts` target's
+[`ordinary_` controls](tests/contracts.rs) check ordinary decode, verification, length and
+encoding rejection, including cursor, output, transcript and budget boundaries. The
+prover-required [`opening` target](tests/opening.rs) checks ordinary commitment rejection with
+a zero budget. Consuming-open rejection is covered by the relocated
+[recovery control](../testing/tests/pcs/recovery.rs), at its source-equivalent scope.
+
+The [protocol policy contract](../protocol/README.md#caller-policy) retains caller authority and
+a separate application guard. Enabling an approved mapping belongs to SIP-F01 after its explicit
+technical and policy prerequisites. This informational disposition supplies no profile approval,
+successful application proof, B1/B2/B3 closure or security-level claim.
+
 ## B1 acceptance status
 
 The local PCS implementation and finite component contracts were reviewed at
@@ -30,12 +67,6 @@ The implementation assessment is complete with those two deferred tests explicit
 The evidence package, status reconciliation and documentation readback preserve that distinction.
 Full SIP-B1 acceptance still requires their qualified results and the subsequent ordered
 acceptance review. Application admission remains closed.
-
-Parse the expected identifier with `PcsProfile::try_from`, then call `check_admission` before
-geometry-dependent work or allocation in an application path. Unknown identifiers return
-`AdmissionError::UnknownProfile`; the draft `ligerito-native-gf128-extension-v2` returns
-`UnapprovedProfile`. Neither a large resource limit nor the `prover` feature changes
-admission. Mathematical component callers can inspect candidate schedules independently.
 
 ## Component example
 
