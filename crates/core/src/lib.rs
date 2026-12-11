@@ -9,8 +9,8 @@ pub use p3_symmetric::CryptographicHasher;
 
 pub use claim::{ClaimError, PackedClaim};
 pub use codec::{
-    CodecBudget, CodecError, CodecLimits, CodecReader, CodecResource,
-    CodecWriter,
+    CapacityRequest, CodecBudget, CodecError, CodecLimits, CodecReader,
+    CodecResource, CodecWriter,
 };
 pub use field::{BinaryField128, TowerBytes};
 pub use layout::{

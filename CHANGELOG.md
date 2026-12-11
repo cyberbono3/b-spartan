@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- [BREAKING] Added a borrowed core `CapacityRequest` that shares reservation planning with
+  witness packing. Added `CodecError::CapacityLimit` for native target-count limits;
+  downstream exhaustive error matches must handle the new variant. Existing wire-count
+  reservation diagnostics, budget charges and proof encodings remain unchanged.
+
 - Added precharged transcript initialization and admitted aggregate context limits before
   constructing the shared transcript. Aggregate verification now includes seed initialization
   in the caller's byte, allocation and work allowances; proof bytes remained unchanged

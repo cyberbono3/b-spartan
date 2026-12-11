@@ -318,6 +318,31 @@ and the overlap during growth separately. A failed reservation latches the share
 when PCS commitment scratch requests it. Discard the attempt after failure; allocated capacity may
 have grown before an excess-capacity charge fails.
 
+`CapacityRequest::new(&mut Vec<T>, target)` records the same reuse/growth decision for callers
+that must admit storage before reservation. Construction is infallible, allocation-free and
+budget-free. The request exclusively borrows the vector; its fields are private and it cannot
+be cloned, copied or used to mutate the vector. Dropping it leaves storage and budgets unchanged.
+`retained_elements` reports existing element capacity, `replacement_elements` reports the full
+target on growth and zero on reuse, and `reservation_work` reports the corresponding work.
+These accessors report planning quantities; they charge nothing and do not approve caller limits.
+
+`reserve(self, &mut CodecBudget, maximum)` consumes the request and executes its recorded decision.
+Its target and maximum are native `usize` element counts. It checks the failed-budget latch,
+then rejects a target above maximum with latched `CodecError::CapacityLimit { count, maximum }`
+before any reservation debit, including on reuse. This maximum bounds the requested target,
+not retained vector capacity. The raw-`u64` `reserve_capacity` entry keeps its existing count
+validation and `CountLimit`/`CountOverflow` diagnostics, sharing execution of the recorded decision.
+`allocate` retains its separate empty/zero-sized work semantics.
+
+`CapacityLimit` is an added public error variant; downstream exhaustive `CodecError` matches
+must handle it. Existing operations retain their error behavior and proof encodings.
+
+Callers admit retained capacity plus the requested full replacement and any owner-specific work
+before consuming the request. Only consumption debits reservation work/allocation; callers charge
+their separate initialization/traversal work once. Returned-capacity checks remain the caller's
+responsibility before initialization or use. This requested overlap allowance does not measure
+physical allocator overlap or establish an old-plus-allocator-excess peak bound.
+
 `CodecReader::allocate::<T>(count, maximum, minimum_wire_bytes)` additionally checks that
 `count * minimum_wire_bytes` can fit in the remaining input before charging or reserving.
 The caller supplies the encoded minimum per element from its grammar, not `size_of::<T>()`.

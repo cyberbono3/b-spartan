@@ -1,5 +1,8 @@
 use b_spartan_core::{CodecBudget, OriginalDimensions, PackedShape};
 
+#[cfg(feature = "prover")]
+use b_spartan_core::CapacityRequest;
+
 use super::resources::{bound, checked, count, work};
 use super::{Circuit, FrontendError, FrontendLimits, FrontendQuantity};
 
@@ -281,9 +284,13 @@ impl<'a> WitnessBatch<'a> {
         self.check_limits(self.statement, limits)?;
         let dimensions = self.statement.shape.dimensions();
         let bytes = dimensions.witness_bits / 8;
-        let growth = if output.capacity() < bytes { bytes } else { 0 };
+        let reservation = CapacityRequest::new(output, bytes);
         self.check_packing_capacity(
-            checked(output.capacity().checked_add(growth))?,
+            checked(
+                reservation
+                    .retained_elements()
+                    .checked_add(reservation.replacement_elements()),
+            )?,
             limits,
         )?;
         let loops =
@@ -291,14 +298,13 @@ impl<'a> WitnessBatch<'a> {
                 value.checked_add(self.statement.shape.original().batch_size)
             }))?;
         bound(
-            checked(loops.checked_add(growth))?,
+            checked(loops.checked_add(reservation.reservation_work()))?,
             limits.max_work_units,
             FrontendQuantity::WorkUnits,
         )?;
         work(loops, limits, budget)?;
-        let count =
-            u64::try_from(bytes).map_err(|_| FrontendError::Overflow)?;
-        budget.reserve_capacity(output, count, count)?;
+        u64::try_from(bytes).map_err(|_| FrontendError::Overflow)?;
+        let output = reservation.reserve(budget, bytes)?;
         self.check_packing_capacity(output.capacity(), limits)?;
         output.clear();
         output.resize(bytes, 0);
@@ -686,6 +692,152 @@ pub(super) mod tests {
                 ..
             })
         ));
+        Ok(())
+    }
+
+    #[cfg(feature = "prover")]
+    #[test]
+    fn packing_request_growth_matches_independent_padded_bytes() -> TestResult {
+        let circuit = empty_circuit(0, 9)?;
+        let statement =
+            Statement::new(&circuit, input(&[], 3), &limits(), &mut budget())?;
+        let witness = WitnessBatch::new(
+            &statement,
+            &[129, 1, 0, 1, 255, 0],
+            &limits(),
+            &mut budget(),
+        )?;
+        let mut output = vec![255; 4];
+        assert!(output.capacity() < 64);
+        let mut shared = CodecBudget::new(CodecLimits {
+            bytes: 0,
+            allocation: 1 << 20,
+            work: 137,
+        });
+        let limited = FrontendLimits {
+            max_work_units: 137,
+            ..limits()
+        };
+        witness.pack_private_table_into(&mut output, &limited, &mut shared)?;
+        let mut expected = [0; 64];
+        expected[..2].copy_from_slice(&[129, 1]);
+        expected[16..18].copy_from_slice(&[0, 1]);
+        expected[32..34].copy_from_slice(&[255, 0]);
+        assert_eq!(output, expected);
+        assert!(output.capacity() >= 64);
+        assert_eq!(
+            witness.pack_private_table(&limited, &mut budget())?,
+            expected
+        );
+        assert!(matches!(
+            shared.charge(CodecResource::Work, 1),
+            Err(CodecError::ResourceLimit {
+                resource: CodecResource::Work,
+                requested: 1,
+                remaining: 0,
+            })
+        ));
+        Ok(())
+    }
+
+    #[cfg(feature = "prover")]
+    #[test]
+    fn packing_live_refusal_precedes_work_and_failed_budget() -> TestResult {
+        let circuit = empty_circuit(0, 0)?;
+        let statement =
+            Statement::new(&circuit, input(&[], 1), &limits(), &mut budget())?;
+        let witness =
+            WitnessBatch::new(&statement, &[], &limits(), &mut budget())?;
+        let mut output = vec![255; 64];
+        let capacity = output.capacity();
+        let limited = FrontendLimits {
+            max_live_bytes: statement.live_bytes(16)?,
+            max_work_units: 0,
+            ..limits()
+        };
+        let actual = statement.live_bytes(capacity)?;
+        let mut shared = CodecBudget::new(CodecLimits {
+            bytes: 0,
+            allocation: 0,
+            work: 0,
+        });
+        assert!(matches!(
+            witness.pack_private_table_into(&mut output, &limited, &mut shared),
+            Err(FrontendError::Limit {
+                quantity: FrontendQuantity::LiveBytes, actual: reported, ..
+            }) if reported == actual
+        ));
+        assert!(output.is_empty());
+        assert_eq!(output.capacity(), capacity);
+        shared.charge(CodecResource::Work, 0)?;
+        assert!(matches!(
+            shared.charge(CodecResource::Work, 1),
+            Err(CodecError::ResourceLimit {
+                resource: CodecResource::Work,
+                requested: 1,
+                remaining: 0,
+            })
+        ));
+        assert!(matches!(
+            witness.pack_private_table_into(&mut output, &limited, &mut shared),
+            Err(FrontendError::Limit {
+                quantity: FrontendQuantity::LiveBytes, actual: reported, ..
+            }) if reported == actual
+        ));
+        assert!(matches!(
+            witness.pack_private_table_into(
+                &mut output,
+                &limits(),
+                &mut shared
+            ),
+            Err(FrontendError::Budget(CodecError::Failed))
+        ));
+        witness.pack_private_table_into(
+            &mut output,
+            &limits(),
+            &mut budget(),
+        )?;
+        assert_eq!(output, [0; 16]);
+        assert_eq!(output.capacity(), capacity);
+        Ok(())
+    }
+
+    #[cfg(feature = "prover")]
+    #[test]
+    fn packing_work_refusal_preserves_unspent_budget() -> TestResult {
+        let circuit = empty_circuit(0, 0)?;
+        let statement =
+            Statement::new(&circuit, input(&[], 1), &limits(), &mut budget())?;
+        let witness =
+            WitnessBatch::new(&statement, &[], &limits(), &mut budget())?;
+        let mut output = vec![255; 16];
+        let capacity = output.capacity();
+        let limited = FrontendLimits {
+            max_work_units: 16,
+            ..limits()
+        };
+        let mut shared = CodecBudget::new(CodecLimits {
+            bytes: 0,
+            allocation: 0,
+            work: 17,
+        });
+        assert!(matches!(
+            witness.pack_private_table_into(&mut output, &limited, &mut shared),
+            Err(FrontendError::Limit {
+                quantity: FrontendQuantity::WorkUnits,
+                actual: 17,
+                limit: 16,
+            })
+        ));
+        assert!(output.is_empty());
+        assert_eq!(output.capacity(), capacity);
+        shared.charge(CodecResource::Work, 17)?;
+        witness.pack_private_table_into(
+            &mut output,
+            &limits(),
+            &mut budget(),
+        )?;
+        assert_eq!(output, [0; 16]);
         Ok(())
     }
 
