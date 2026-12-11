@@ -17,9 +17,9 @@ impl Envelope {
         request: &EnvelopeRequest<'_>,
         budget: &mut CodecBudget,
     ) -> Result<Transcript, EnvelopeError> {
-        let mut transcript = Transcript::fresh();
         let context =
-            self.prepare(request, &transcript.allocation_snapshot(), budget)?;
+            self.prepare(request, &Transcript::fresh_allocation(), budget)?;
+        let mut transcript = Transcript::fresh_budgeted(budget)?;
         let stored = self.storage()?;
         context.bind(self.root, stored, &mut transcript, budget)?;
         let other = size(
@@ -105,7 +105,7 @@ fn compare_stages(
 
 use b_spartan_core::{
     BinaryField128 as F, CodecError, CodecLimits, LayoutLimits,
-    TranscriptFrameLimits,
+    TranscriptError, TranscriptFrameLimits,
 };
 use b_spartan_pcs::{
     CommitmentLimits, CommitmentScratch, GeometryLimits, OpeningCodecError,
@@ -335,13 +335,13 @@ impl Case {
         let bits = self.bits(zero)?;
         let request = self.request(statement, bits.capacity())?;
         let mut budget = budget()?;
-        let mut transcript = Transcript::fresh();
         let context = Prepared::new(
             &request,
-            &transcript.allocation_snapshot(),
+            &Transcript::fresh_allocation(),
             0,
             &mut budget,
         )?;
+        let mut transcript = Transcript::fresh_budgeted(&mut budget)?;
         let mut scratch = CommitmentScratch::default();
         let state = commit_packed(
             &RingCommitRequest {
@@ -447,7 +447,7 @@ fn projected_context_work_rejects_before_header_allocation() -> TestResult {
     assert!(matches!(
         Prepared::new(
             &request,
-            &Transcript::fresh().allocation_snapshot(),
+            &Transcript::fresh_allocation(),
             0,
             &mut shared
         ),
@@ -524,6 +524,92 @@ fn expected_header(statement: &Statement<'_>) -> TestResult<Vec<u8>> {
     );
     expected.extend_from_slice(statement.public_bits());
     Ok(expected)
+}
+
+#[test]
+fn caller_transcript_limit_precedes_seed_budget_and_decode() -> TestResult {
+    let case = Case::new(0)?;
+    let statement = case.statement(&case.public, IDENTITY)?;
+    let mut limits = ring_limits(case.elements)?;
+    limits.max_transcript_bytes = 0;
+    let request = EnvelopeRequest {
+        ring: &limits,
+        ..case.request(&statement, 0)?
+    };
+    let mut empty = CodecBudget::new(CodecLimits {
+        bytes: 0,
+        allocation: 0,
+        work: 0,
+    });
+    assert!(matches!(
+        Envelope::decode_and_verify(&[], &request, &mut empty),
+        Err(EnvelopeError::Limit {
+            quantity: Quantity::Transcript,
+            limit: 0,
+            ..
+        })
+    ));
+    empty.charge(CodecResource::Bytes, 0)?;
+    empty.charge(CodecResource::Allocation, 0)?;
+    empty.charge(CodecResource::Work, 0)?;
+    Ok(())
+}
+
+#[test]
+fn seed_budget_failure_precedes_decode_and_a_new_attempt_recovers() -> TestResult
+{
+    let case = Case::new(0)?;
+    let statement = case.statement(&case.public, IDENTITY)?;
+    let request = case.request(&statement, 0)?;
+    let header = expected_header(&statement)?.len();
+    let mut limited = CodecBudget::new(CodecLimits {
+        bytes: header + 63,
+        allocation: 1 << 20,
+        work: 1_000_000_000,
+    });
+    assert!(matches!(
+        Envelope::decode_and_verify(&[], &request, &mut limited),
+        Err(EnvelopeError::Transcript(TranscriptError::Budget(
+            CodecError::ResourceLimit {
+                resource: CodecResource::Bytes,
+                requested: 64,
+                remaining: 63,
+            }
+        )))
+    ));
+    assert!(matches!(
+        Envelope::decode_and_verify(&[], &request, &mut limited),
+        Err(EnvelopeError::Codec(CodecError::Failed))
+    ));
+    let proven = case.prove(&statement, true)?;
+    let mut typed_limited = CodecBudget::new(CodecLimits {
+        bytes: header + 63,
+        allocation: 1 << 20,
+        work: 1_000_000_000,
+    });
+    assert!(matches!(
+        proven.envelope.verify(&request, &mut typed_limited),
+        Err(EnvelopeError::Transcript(TranscriptError::Budget(
+            CodecError::ResourceLimit {
+                resource: CodecResource::Bytes,
+                requested: 64,
+                remaining: 63,
+            }
+        )))
+    ));
+    assert!(matches!(
+        proven.envelope.verify(&request, &mut typed_limited),
+        Err(EnvelopeError::Codec(CodecError::Failed))
+    ));
+    let bytes = proven.envelope.encode(&request, &mut budget()?)?;
+    let (_, mut decoded) =
+        Envelope::decode_and_verify(&bytes, &request, &mut budget()?)?;
+    let mut typed = proven.envelope.verify(&request, &mut budget()?)?;
+    assert_eq!(
+        CanSample::<F>::sample_array::<4>(&mut decoded),
+        CanSample::<F>::sample_array::<4>(&mut typed),
+    );
+    Ok(())
 }
 
 #[test]

@@ -123,13 +123,13 @@ impl FixedCase {
         let witness = self.witness(statement, shared)?;
         let bits = self.packed(&witness, shared)?;
         let request = self.request(statement, bits.capacity())?;
-        let mut transcript = Transcript::fresh();
         let context = Prepared::new(
             &request,
-            &transcript.allocation_snapshot(),
+            &Transcript::fresh_allocation(),
             0,
             shared,
         )?;
+        let mut transcript = Transcript::fresh_budgeted(shared)?;
         assert_geometry(&context)?;
         let mut scratch = CommitmentScratch::default();
         let state = commit_packed(

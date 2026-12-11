@@ -119,7 +119,7 @@ impl Snapshot {
         let mut shared = budget()?;
         let context = Prepared::new(
             request,
-            &Transcript::fresh().allocation_snapshot(),
+            &Transcript::fresh_allocation(),
             input.len(),
             &mut shared,
         )?;
@@ -157,13 +157,13 @@ impl Snapshot {
         request: &EnvelopeRequest<'_>,
     ) -> TestResult<OuterTrace> {
         let mut shared = budget()?;
-        let mut transcript = Transcript::fresh();
         let context = Prepared::new(
             request,
-            &transcript.allocation_snapshot(),
+            &Transcript::fresh_allocation(),
             0,
             &mut shared,
         )?;
+        let mut transcript = Transcript::fresh_budgeted(&mut shared)?;
         context.bind(self.root, 0, &mut transcript, &mut shared)?;
         Frame::Tau.append(&[], request, &mut transcript, &mut shared)?;
         let tau = core::array::from_fn(|_| transcript.sample());

@@ -74,6 +74,25 @@ Initialization observes the fixed bytes `binary-spartan/fiat-shamir/core-1-s3-v1
 protocol and are not implemented here. Neither domain replaces the protocol, layout, basis,
 profile, statement or original-root context that protocol must subsequently bind.
 
+`Transcript::fresh_allocation()` derives the fresh seed's immutable allocation accounting
+without constructing an engine or observing bytes. Callers can use it to check their current
+memory and transcript limits before initialization. It predicts 64 pending/high-water bytes
+and the existing conservative 224-byte allocation bound; it is not a completed-proof snapshot.
+
+`Transcript::fresh_budgeted(&mut CodecBudget)` charges 64 observation bytes, 2048 work units
+and 224 allocation bytes before constructing the engine. A failed charge returns the structured
+budget error, preserves prior debits and leaves the budget failed. A new attempt needs a new
+budget. Successful construction has exactly the same seed, buffer state and challenge stream as
+`fresh()`. The caller still admits its current peak/retained limits before calling it and charges
+later observations and draws. `fresh()` remains the unbudgeted primitive for existing consumers.
+
+The transcript tests pin 53 field samples across 16 independently derived cases: initialization,
+empty and prefix-related labels, frame chunk boundaries, field/digest observations and cached-output
+invalidation. Expected samples use a separate framing/challenger model with OpenSSL Keccak-256;
+the tests do not generate expectations through the production challenger. They also distinguish
+outer little-endian field bytes from P3's typed big-endian encoding. These finite core vectors
+do not freeze the complete protocol/PCS grammar or establish SIP-B3 acceptance.
+
 Core re-exports the selected `Keccak256Hash` primitive and `CryptographicHasher` trait for
 protocol's domain-separated circuit digest. This stateless primitive is independent of the
 mutable proof transcript; protocol owns its candidate circuit encoding and hash invocation.
@@ -323,7 +342,8 @@ require every output byte to be written. Nested consumers must not finish the wh
 These primitives establish the initial core handoff only. S5 still requires the PCS/protocol
 schema and corpus, identical-schema utility comparison, native representations and call mapping,
 real ring/PCS continuation, cross-layer vectors, fixture suites and final B3 reconciliation.
-The transcript's internal buffers and future native allocations are not automatically budgeted.
+Apart from `fresh_budgeted`'s seed charge, transcript operations and native allocations still
+require the owning caller's resource accounting.
 No whole-proof typed validation, runtime/profile approval or B1/B2/B3 technical acceptance follows.
 
 Codec regression schema `core-codec-regressions-v1` uses hand-written 60-byte primitive and

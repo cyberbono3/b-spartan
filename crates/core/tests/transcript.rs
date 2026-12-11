@@ -1,14 +1,14 @@
 use std::error::Error;
 
 use b_spartan_core::{
-    BinaryField128, Transcript, TranscriptError, TranscriptFrameSize,
-    TranscriptLabel, TranscriptWork,
+    BinaryField128, TowerBytes, Transcript, TranscriptError,
+    TranscriptFrameSize, TranscriptLabel, TranscriptWork,
 };
 use p3_binary_field::{BinaryChallenger, TowerLevel};
 use p3_challenger::fs::{
     DomainSeparator, FieldToFieldCodec, FieldUnit, Hierarchy, Interaction,
     InteractionPattern, Kind, Length, ProverState,
-    TranscriptError as DriverError, VerifierState,
+    TranscriptError as DriverError, TranscriptField, VerifierState,
 };
 use p3_challenger::{CanObserve, CanSample};
 use p3_field::PrimeCharacteristicRing;
@@ -526,5 +526,251 @@ fn allocation_bound_keeps_inherited_capacity_after_a_flush() -> TestResult {
     );
     assert_eq!(transcript.allocation_bound(0)?, before);
     assert_eq!(transcript.allocation_bound(32)?, before);
+    Ok(())
+}
+
+fn sample_representations<const N: usize>(
+    transcript: &mut Transcript,
+) -> [u128; N] {
+    CanSample::<Field>::sample_array::<N>(transcript).map(TowerLevel::to_repr)
+}
+
+#[test]
+#[expect(clippy::unnecessary_wraps, reason = "Repository tests return Result.")]
+fn independent_fresh_transcript_vector() -> TestResult {
+    assert_eq!(
+        sample_representations::<4>(&mut Transcript::fresh()),
+        [
+            0x51f7_7e06_ce5a_75cd_af70_6d22_1246_bbf8,
+            0x460d_ad3d_fa30_a58f_3338_4e77_3f2b_fa07,
+            0x8c4d_f75a_eedb_c652_2e9f_5c98_e244_3e31,
+            0xfaed_6a3e_3502_91c9_c3be_2c6e_c843_81e5,
+        ]
+    );
+    Ok(())
+}
+
+struct FramingVector<'a> {
+    label: &'a [u8],
+    payload: &'a [u8],
+    expected: [u128; 3],
+}
+
+#[test]
+fn independent_empty_and_prefix_frame_vectors() -> TestResult {
+    let vectors = [
+        FramingVector {
+            label: b"",
+            payload: b"",
+            expected: [
+                0xa52f_7e94_a219_2085_5c4d_2d0c_ad2a_71f3,
+                0xaa8d_4dce_3488_57be_b727_a66c_5a99_0898,
+                0x4b4a_3a79_c7f0_7df7_0df9_de3b_686d_8a43,
+            ],
+        },
+        FramingVector {
+            label: b"Q",
+            payload: b"\x00\xff\x01",
+            expected: [
+                0x71e5_33ce_b398_2565_0c2e_ac6e_3f14_e9c9,
+                0xdd23_afc5_6393_0fd3_c1e7_0981_28d7_669a,
+                0x9307_2545_9c3f_42cf_682a_2c8b_8042_c55e,
+            ],
+        },
+        FramingVector {
+            label: b"a",
+            payload: b"bc",
+            expected: [
+                0xd7cf_1e60_1bb6_e667_2d6e_f14e_16ca_083f,
+                0x413f_be84_8720_efdf_4839_8a92_e1bd_2b34,
+                0x9508_5ea2_03b4_401d_c0db_3bd2_41b6_8346,
+            ],
+        },
+        FramingVector {
+            label: b"ab",
+            payload: b"c",
+            expected: [
+                0x753c_e3fc_d0ae_a6ee_5c13_334c_232f_8118,
+                0x6a83_a6b9_27da_f4af_53cd_4bde_5dab_bea6,
+                0x7c74_6a8a_b0b7_5ede_aa95_e81a_5168_c04f,
+            ],
+        },
+    ];
+    for vector in vectors {
+        let mut transcript = Transcript::fresh();
+        transcript.append_message(
+            &TranscriptLabel::from(vector.label),
+            vector.payload,
+            16,
+        )?;
+        assert_eq!(
+            sample_representations::<3>(&mut transcript),
+            vector.expected
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn independent_frame_chunk_boundary_vectors() -> TestResult {
+    let payload = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+        20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34,
+    ];
+    for (length, expected) in [
+        (
+            0,
+            [
+                0x4f1d_65e6_a316_9498_d5ee_a15d_f521_8877,
+                0x1bca_4a98_a747_7c7e_3556_ed5d_443b_bba6,
+                0x0757_9846_8b23_4a8c_e323_7933_06f6_83f2,
+            ],
+        ),
+        (
+            2,
+            [
+                0x87cf_1f36_3caf_f842_ff43_7211_ccfd_aec6,
+                0xec2c_bf81_88ee_083d_f761_b535_ab0a_8bf6,
+                0xd2d8_cdf9_e03f_876f_aef0_7d60_d828_9fab,
+            ],
+        ),
+        (
+            3,
+            [
+                0xb410_3266_8957_5ba0_21f2_1c68_85e3_811b,
+                0x8535_8857_28ef_3ace_872b_086d_8127_8733,
+                0xf5c9_80bf_971a_edd5_bbe6_16c9_195c_f4f9,
+            ],
+        ),
+        (
+            4,
+            [
+                0x0407_3cb4_a147_5d8c_81cb_8436_35e8_e1aa,
+                0x0fe1_d06d_2fb7_2fde_db5a_6b62_ab32_c8a5,
+                0xacd6_1995_ab4e_2ffc_5e5d_351b_ca59_dd14,
+            ],
+        ),
+        (
+            18,
+            [
+                0xa5f0_dd6f_af68_9c4f_2106_9615_d791_e14f,
+                0x23e1_b207_d5cd_b09e_d3e4_d489_c24d_fb20,
+                0x8900_d347_7ae4_64c8_f9c1_4a0f_c46c_8020,
+            ],
+        ),
+        (
+            19,
+            [
+                0x1b57_093d_a0dd_c047_37c0_9240_a59e_499f,
+                0x2b99_14ae_92b4_43ed_a860_9bc5_fbe9_973e,
+                0x5a52_fee8_1546_97f8_be50_bc81_0dc8_d10a,
+            ],
+        ),
+        (
+            20,
+            [
+                0xa753_c94d_816f_7820_eb5d_c763_9683_3791,
+                0xdcc7_2be4_dd35_8606_ebb6_16ff_5537_1111,
+                0x8dc7_5648_27ca_ed79_8384_5c6b_9c49_2afa,
+            ],
+        ),
+        (
+            35,
+            [
+                0xdc26_b975_a138_5a81_920e_f4f1_1bd2_e746,
+                0xd06b_59a3_87d2_8a30_62a6_5412_1fcf_a8eb,
+                0x4965_950d_1728_d068_2dd4_bc0d_ee8b_79c9,
+            ],
+        ),
+    ] {
+        let mut transcript = Transcript::fresh();
+        transcript.append_message(
+            &TranscriptLabel::from(b"q".as_slice()),
+            &payload[..length],
+            48,
+        )?;
+        assert_eq!(sample_representations::<3>(&mut transcript), expected);
+    }
+    Ok(())
+}
+
+#[test]
+fn independent_field_and_digest_vectors() -> TestResult {
+    let field_bytes = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    let field = Field::from(TowerBytes::from(field_bytes));
+    assert_eq!(<[u8; 16]>::from(TowerBytes::from(field)), field_bytes);
+    let mut typed = Vec::new();
+    typed.try_reserve_exact(16)?;
+    Field::encode(&field, &mut typed);
+    assert_eq!(
+        typed,
+        [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
+    );
+    let mut transcript = Transcript::fresh();
+    transcript.observe(field);
+    assert_eq!(
+        sample_representations::<3>(&mut transcript),
+        [
+            0x0b15_44e9_53b7_cc9a_1253_fd76_5e18_7628,
+            0xa3d7_6792_412b_eab0_d41f_6293_05cc_0152,
+            0xcd07_8ea3_bb5a_2843_70c6_2f80_ef61_79a8,
+        ]
+    );
+    let digest = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+        20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+    ];
+    let mut transcript = Transcript::fresh();
+    transcript.observe(Hash::<Field, u8, 32>::from(digest));
+    assert_eq!(
+        sample_representations::<3>(&mut transcript),
+        [
+            0x564d_fa9b_0033_cbe7_09af_8d32_7f9d_9981,
+            0x0206_a1b9_678c_af33_b7b8_8b66_68f8_1f3f,
+            0x7507_b3f5_93ad_f108_3251_5c7a_e07a_6521,
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn independent_mixed_observations_invalidate_cached_output() -> TestResult {
+    let mut transcript = Transcript::fresh();
+    assert_eq!(
+        sample_representations::<1>(&mut transcript),
+        [0x51f7_7e06_ce5a_75cd_af70_6d22_1246_bbf8,]
+    );
+    transcript.observe(Field::from(TowerBytes::from([
+        16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+    ])));
+    assert_eq!(
+        sample_representations::<2>(&mut transcript),
+        [
+            0x0e40_7f04_8c68_5374_8602_c9c2_0802_bda9,
+            0xde6e_9e6a_5cf1_746f_76a8_2176_cc57_b05a,
+        ]
+    );
+    transcript.observe(Hash::<Field, u8, 32>::from([
+        128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141,
+        142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155,
+        156, 157, 158, 159,
+    ]));
+    assert_eq!(
+        sample_representations::<1>(&mut transcript),
+        [0xf801_a7ca_1ec3_b44b_431c_3906_7ea3_4158,]
+    );
+    transcript.append_message(
+        &TranscriptLabel::from(b"Q".as_slice()),
+        &[0, 255, 1],
+        16,
+    )?;
+    assert_eq!(
+        sample_representations::<3>(&mut transcript),
+        [
+            0x4031_ad55_ebc0_6a8a_2cc9_477b_b166_4a66,
+            0x1af5_9cd8_bb36_84de_6cc4_3ef2_3358_0ad9,
+            0xbc19_0264_e39b_5f07_aa6c_cb7a_c553_938a,
+        ]
+    );
     Ok(())
 }
