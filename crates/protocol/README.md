@@ -173,6 +173,12 @@ including zero and one. Evaluators use the pinned equality utility without alloc
 generator rows, matrix tables or a full private table. The original private wire `1+l+k`
 maps to padded column `H+k`; the constant and public columns retain their original indices.
 
+Packing admits storage and work from core's borrowed `CapacityRequest`, then consumes that same
+reservation decision. Frontend live/work checks precede packing-loop debits and the existing
+fallible `u64` count compatibility check. Reservation uses native element counts; its charges
+remain with core. Actual capacity is checked before zero
+initialization and row copying; failures clear active output while retaining its capacity.
+
 Under `prover`, `WitnessBatch::pack_private_table` returns `B*H/8=16*P` LSB-first bytes for
 the existing ring component. It initializes unused private slots and padded instances to
 zero. Real public rows have constant one, while padded public rows have constant zero.
